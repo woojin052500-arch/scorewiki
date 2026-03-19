@@ -45,7 +45,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
     }
   }
 
-  const handleSocial = async (provider: 'google' | 'kakao') => {
+  const handleSocial = async (provider: 'google') => {
     await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${window.location.origin}/auth/callback` }
@@ -154,18 +154,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
           </svg>
           Google로 계속하기
-        </button>
-
-        {/* 카카오 */}
-        <button onClick={() => handleSocial('kakao')}
-          style={{ width: '100%', height: '44px', background: '#FEE500', border: 'none',
-            borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-            fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            gap: '8px', color: '#3C1E1E' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24">
-            <path fill="#3C1E1E" d="M12 3C6.48 3 2 6.56 2 10.92c0 2.75 1.73 5.17 4.36 6.6L5.2 21l4.5-2.97c.75.1 1.53.16 2.3.16 5.52 0 10-3.56 10-7.92C22 6.56 17.52 3 12 3z"/>
-          </svg>
-          카카오로 계속하기
         </button>
       </div>
     </div>

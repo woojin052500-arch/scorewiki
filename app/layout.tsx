@@ -29,6 +29,7 @@ export default function RootLayout({ children }: { children: any }) {
   return (
     <html lang="ko">
       <head>
+        <meta name="google-site-verification" content="E5TEsQNn_l2dxapkL1Vjq-2hWVeVh7csifgYXS1CUZo" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#3182f6" />
         <link rel="icon" href="/favicon.ico" />

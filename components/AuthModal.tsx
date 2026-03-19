@@ -56,6 +56,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
     width: '100%', background: '#f2f4f6', border: '1.5px solid #e5e8eb',
     borderRadius: '10px', padding: '12px 14px', fontSize: '14px',
     color: '#191f28', fontFamily: 'inherit', outline: 'none',
+    boxSizing: 'border-box' as const,
   }
 
   return (
@@ -67,14 +68,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
       <div style={{ background: '#fff', borderRadius: '20px', padding: '32px 28px',
         width: '100%', maxWidth: '360px', position: 'relative' }}>
 
-        {/* 닫기 */}
         <button onClick={onClose} style={{ position: 'absolute', top: '18px', right: '18px',
           width: '28px', height: '28px', border: 'none', background: '#f2f4f6',
           borderRadius: '8px', cursor: 'pointer', fontSize: '13px', color: '#8b95a1' }}>
           ✕
         </button>
 
-        {/* 로고 */}
         <div style={{ textAlign: 'center', marginBottom: '4px', fontSize: '20px',
           fontWeight: 800, letterSpacing: '-0.6px' }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
@@ -83,7 +82,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
           {mode === 'login' ? '합격 족보를 함께 만들어가요.' : '지금 가입하고 족보를 공유하세요.'}
         </div>
 
-        {/* 탭 */}
         <div style={{ display: 'flex', background: '#f2f4f6', borderRadius: '10px',
           padding: '3px', gap: '3px', marginBottom: '20px' }}>
           {(['login', 'signup'] as Mode[]).map(m => (
@@ -98,7 +96,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
           ))}
         </div>
 
-        {/* 닉네임 (회원가입) */}
         {mode === 'signup' && (
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>닉네임</div>
@@ -107,14 +104,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
           </div>
         )}
 
-        {/* 이메일 */}
         <div style={{ marginBottom: '12px' }}>
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>이메일</div>
           <input value={email} onChange={e => setEmail(e.target.value)}
             type="email" placeholder="example@email.com" style={inputStyle} />
         </div>
 
-        {/* 비밀번호 */}
         <div style={{ marginBottom: '16px' }}>
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>비밀번호</div>
           <input value={password} onChange={e => setPassword(e.target.value)}
@@ -124,7 +119,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
 
         {error && <div style={{ fontSize: '12px', color: '#f04452', marginBottom: '10px' }}>{error}</div>}
 
-        {/* 제출 */}
         <button onClick={handleSubmit} disabled={loading}
           style={{ width: '100%', height: '48px', background: loading ? '#e5e8eb' : '#3182f6',
             color: loading ? '#8b95a1' : '#fff', border: 'none', borderRadius: '12px',
@@ -133,7 +127,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
           {loading ? '처리 중...' : mode === 'login' ? '로그인' : '가입하기'}
         </button>
 
-        {/* 소셜 구분선 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px',
           margin: '4px 0 12px', fontSize: '11px', color: '#8b95a1' }}>
           <div style={{ flex: 1, height: '1px', background: '#e5e8eb' }} />
@@ -141,12 +134,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
           <div style={{ flex: 1, height: '1px', background: '#e5e8eb' }} />
         </div>
 
-        {/* Google */}
         <button onClick={() => handleSocial('google')}
           style={{ width: '100%', height: '44px', background: '#fff', border: '1px solid #e5e8eb',
             borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
             fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            gap: '8px', marginBottom: '8px', color: '#4e5968' }}>
+            gap: '8px', color: '#4e5968', boxSizing: 'border-box' }}>
           <svg width="16" height="16" viewBox="0 0 24 24">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
             <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>

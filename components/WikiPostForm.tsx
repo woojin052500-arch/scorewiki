@@ -48,6 +48,7 @@ export default function WikiPostForm({ isOpen, onClose, onSuccess }: Props) {
     width: '100%', background: '#f2f4f6', border: '1.5px solid #e5e8eb',
     borderRadius: '10px', padding: '12px 14px', fontSize: '14px',
     color: '#191f28', fontFamily: 'inherit', outline: 'none',
+    boxSizing: 'border-box' as const,
   }
 
   return (
@@ -58,21 +59,18 @@ export default function WikiPostForm({ isOpen, onClose, onSuccess }: Props) {
       <div style={{ background: '#fff', borderRadius: '20px 20px 0 0',
         padding: '24px 20px 36px', width: '100%', maxWidth: '480px' }}>
 
-        {/* 핸들 */}
         <div style={{ width: '36px', height: '4px', background: '#c7cdd4',
           borderRadius: '2px', margin: '0 auto 20px' }} />
 
         <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.3px',
           color: '#191f28', marginBottom: '18px' }}>족보 등록</div>
 
-        {/* 학교 */}
         <div style={{ marginBottom: '14px' }}>
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>학교 이름</div>
           <input value={school} onChange={e => setSchool(e.target.value)}
             placeholder="예) 한성과학고" style={inputStyle} />
         </div>
 
-        {/* 카테고리 */}
         <div style={{ marginBottom: '14px' }}>
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>카테고리</div>
           <select value={category} onChange={e => setCategory(e.target.value as any)} style={inputStyle}>
@@ -82,7 +80,6 @@ export default function WikiPostForm({ isOpen, onClose, onSuccess }: Props) {
           </select>
         </div>
 
-        {/* 내용 */}
         <div style={{ marginBottom: '14px' }}>
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>내용</div>
           <textarea value={content} onChange={e => setContent(e.target.value)}

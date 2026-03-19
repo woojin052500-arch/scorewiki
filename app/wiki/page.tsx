@@ -19,6 +19,14 @@ export default function WikiPage() {
   const [postOpen, setPostOpen] = useState(false)
   const [listKey, setListKey] = useState(0)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUser(data.user))
@@ -47,7 +55,7 @@ export default function WikiPage() {
 
       {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
-        display: 'flex', alignItems: 'center', padding: '0 24px', gap: '12px',
+        display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
         position: 'sticky', top: 0, zIndex: 50 }}>
         <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
@@ -61,12 +69,12 @@ export default function WikiPage() {
                 display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {initials}
               </div>
-              <span style={{ fontSize: '13px', fontWeight: 600 }}>{displayName}</span>
+              {!isMobile && <span style={{ fontSize: '13px', fontWeight: 600 }}>{displayName}</span>}
             </div>
             {userMenuOpen && (
               <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0,
                 background: '#fff', border: '1px solid #e5e8eb', borderRadius: '12px',
-                minWidth: '160px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', overflow: 'hidden' }}>
+                minWidth: '160px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', overflow: 'hidden', zIndex: 100 }}>
                 <div style={{ padding: '11px 14px', fontSize: '12px', color: '#8b95a1',
                   borderBottom: '1px solid #f2f4f6' }}>{user.email}</div>
                 <button onClick={() => { supabase.auth.signOut(); setUserMenuOpen(false) }}
@@ -81,13 +89,13 @@ export default function WikiPage() {
         ) : (
           <div style={{ display: 'flex', gap: '8px' }}>
             <button onClick={() => setAuthOpen(true)}
-              style={{ height: '36px', padding: '0 16px', borderRadius: '8px', border: '1px solid #e5e8eb',
+              style={{ height: '36px', padding: '0 14px', borderRadius: '8px', border: '1px solid #e5e8eb',
                 background: 'transparent', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
                 color: '#4e5968', fontFamily: 'inherit' }}>
               로그인
             </button>
             <button onClick={() => setAuthOpen(true)}
-              style={{ height: '36px', padding: '0 16px', borderRadius: '8px', border: 'none',
+              style={{ height: '36px', padding: '0 14px', borderRadius: '8px', border: 'none',
                 background: '#3182f6', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
                 color: '#fff', fontFamily: 'inherit' }}>
               회원가입
@@ -96,32 +104,50 @@ export default function WikiPage() {
         )}
       </nav>
 
-      {/* LAYOUT */}
-      <div style={{ display: 'flex' }}>
-
-        {/* 사이드바 */}
-        <aside style={{ width: '210px', minWidth: '210px', background: '#fff',
-          borderRight: '1px solid #e5e8eb', minHeight: 'calc(100vh - 56px)',
-          padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
+      {/* 모바일 카테고리 탭 */}
+      {isMobile && (
+        <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
+          display: 'flex', padding: '0 12px', overflowX: 'auto' }}>
           {['전체', '면접', '내신', '팁'].map(tab => (
             <button key={tab} onClick={() => setActiveTab(tab)}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', padding: '9px 10px',
-                borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: activeTab === tab ? 700 : 500,
-                color: activeTab === tab ? '#3182f6' : '#4e5968',
-                background: activeTab === tab ? '#ebf3fe' : 'transparent',
-                cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              style={{ flexShrink: 0, padding: '12px 16px', fontSize: '13px',
+                fontWeight: activeTab === tab ? 700 : 500,
+                color: activeTab === tab ? '#3182f6' : '#8b95a1',
+                border: 'none', background: 'transparent', cursor: 'pointer',
+                fontFamily: 'inherit',
+                borderBottom: `2px solid ${activeTab === tab ? '#3182f6' : 'transparent'}` }}>
               {tab}
             </button>
           ))}
+        </div>
+      )}
 
-          {/* ① 사이드바 광고 - 160x600 */}
-          <div style={{ marginTop: '24px' }}>
-            <KakaoAd adUnit="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
-          </div>
-        </aside>
+      <div style={{ display: 'flex' }}>
+
+        {/* 사이드바 - PC만 */}
+        {!isMobile && (
+          <aside style={{ width: '210px', minWidth: '210px', background: '#fff',
+            borderRight: '1px solid #e5e8eb', minHeight: 'calc(100vh - 56px)',
+            padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
+            {['전체', '면접', '내신', '팁'].map(tab => (
+              <button key={tab} onClick={() => setActiveTab(tab)}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', padding: '9px 10px',
+                  borderRadius: '8px', border: 'none', fontSize: '13px',
+                  fontWeight: activeTab === tab ? 700 : 500,
+                  color: activeTab === tab ? '#3182f6' : '#4e5968',
+                  background: activeTab === tab ? '#ebf3fe' : 'transparent',
+                  cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                {tab}
+              </button>
+            ))}
+            <div style={{ marginTop: '24px' }}>
+              <KakaoAd adUnit="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
+            </div>
+          </aside>
+        )}
 
         {/* 메인 */}
-        <main style={{ flex: 1, padding: '24px 20px', minWidth: 0 }}>
+        <main style={{ flex: 1, padding: isMobile ? '16px 14px' : '24px 20px', minWidth: 0 }}>
 
           {/* 검색 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
@@ -135,20 +161,23 @@ export default function WikiPage() {
                 fontSize: '14px', color: '#191f28', padding: '13px 0', fontFamily: 'inherit' }} />
           </div>
 
-          {/* 탭 */}
-          <div style={{ display: 'flex', borderBottom: '1.5px solid #e5e8eb', marginBottom: '14px' }}>
-            {TABS.map(tab => (
-              <button key={tab} onClick={() => setActiveTab(tab)}
-                style={{ padding: '10px 16px', fontSize: '13px', fontWeight: activeTab === tab ? 700 : 500,
-                  color: activeTab === tab ? '#3182f6' : '#8b95a1', border: 'none', background: 'transparent',
-                  cursor: 'pointer', fontFamily: 'inherit', borderBottom: `2px solid ${activeTab === tab ? '#3182f6' : 'transparent'}`,
-                  marginBottom: '-1.5px', transition: 'all .12s' }}>
-                {tab}
-              </button>
-            ))}
-          </div>
+          {/* 탭 - PC만 */}
+          {!isMobile && (
+            <div style={{ display: 'flex', borderBottom: '1.5px solid #e5e8eb', marginBottom: '14px' }}>
+              {TABS.map(tab => (
+                <button key={tab} onClick={() => setActiveTab(tab)}
+                  style={{ padding: '10px 16px', fontSize: '13px', fontWeight: activeTab === tab ? 700 : 500,
+                    color: activeTab === tab ? '#3182f6' : '#8b95a1', border: 'none', background: 'transparent',
+                    cursor: 'pointer', fontFamily: 'inherit',
+                    borderBottom: `2px solid ${activeTab === tab ? '#3182f6' : 'transparent'}`,
+                    marginBottom: '-1.5px', transition: 'all .12s' }}>
+                  {tab}
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* ② 리스트 상단 광고 - 320x100 */}
+          {/* 광고 - 리스트 상단 */}
           <KakaoAd
             adUnit="DAN-7PA0fLrVXKXNsol4"
             width={320}
@@ -192,8 +221,6 @@ export default function WikiPage() {
                       cursor: 'pointer', fontFamily: 'inherit', marginBottom: '16px' }}>
                     족보 등록하기
                   </button>
-
-                  {/* ③ 잠금 카드 하단 광고 - 300x250 */}
                   <KakaoAd adUnit="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
                 </div>
               </div>

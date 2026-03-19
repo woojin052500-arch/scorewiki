@@ -21,7 +21,17 @@ export default function KakaoAd({ adUnit, width, height, style }: Props) {
   }, [])
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', ...style }}>
+    <div style={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      width: '100%',
+      minHeight: `${height}px`,
+      overflow: 'hidden',
+      borderRadius: '12px',
+      background: '#f8f9fa',
+      ...style
+    }}>
       <ins
         className="kakao_ad_area"
         style={{ display: 'none' }}

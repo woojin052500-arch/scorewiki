@@ -122,6 +122,11 @@ export default function WikiPage() {
         </div>
       )}
 
+      {/* ① 네비 바로 아래 광고 - 항상 노출 */}
+      <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', padding: '10px 0' }}>
+        <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+      </div>
+
       <div style={{ display: 'flex' }}>
 
         {/* 사이드바 - PC만 */}
@@ -140,6 +145,8 @@ export default function WikiPage() {
                 {tab}
               </button>
             ))}
+
+            {/* ② 사이드바 광고 */}
             <div style={{ marginTop: '24px' }}>
               <KakaoAd adUnit="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
             </div>
@@ -177,14 +184,6 @@ export default function WikiPage() {
             </div>
           )}
 
-          {/* 광고 - 리스트 상단 */}
-          <KakaoAd
-            adUnit="DAN-7PA0fLrVXKXNsol4"
-            width={320}
-            height={100}
-            style={{ marginBottom: '14px' }}
-          />
-
           {/* 정렬 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
             <span style={{ fontSize: '12px', color: '#8b95a1' }}>정렬</span>
@@ -203,7 +202,7 @@ export default function WikiPage() {
           <div style={{ position: 'relative', minHeight: isUnlocked ? 'auto' : '420px' }}>
             {!isUnlocked && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex',
-                alignItems: 'center', justifyContent: 'center',
+                flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px',
                 backdropFilter: 'blur(5px)', background: 'rgba(242,244,246,0.8)',
                 borderRadius: '16px' }}>
                 <div style={{ background: '#fff', border: '1px solid #e5e8eb', borderRadius: '20px',
@@ -218,14 +217,34 @@ export default function WikiPage() {
                   <button onClick={handlePostOpen}
                     style={{ width: '100%', height: '48px', background: '#3182f6', color: '#fff',
                       border: 'none', borderRadius: '12px', fontSize: '14px', fontWeight: 700,
-                      cursor: 'pointer', fontFamily: 'inherit', marginBottom: '16px' }}>
+                      cursor: 'pointer', fontFamily: 'inherit' }}>
                     족보 등록하기
                   </button>
-                  <KakaoAd adUnit="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
                 </div>
+
+                {/* ③ 잠금 카드 아래 광고 */}
+                <KakaoAd
+                  adUnit="DAN-Kt2y8MBm5gK6HGPE"
+                  width={300}
+                  height={250}
+                  style={{ maxWidth: '300px' }}
+                />
               </div>
             )}
+
             <WikiList refreshTrigger={listKey} search={search} activeTab={activeTab} sort={sort} isUnlocked={isUnlocked} />
+          </div>
+
+          {/* ④ 리스트 하단 광고 - 항상 노출 */}
+          <div style={{ marginTop: '24px' }}>
+            <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+          </div>
+
+          {/* 푸터 */}
+          <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #e5e8eb',
+            textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2 }}>
+            <div>© 2026 염우진 · All rights reserved</div>
+            <div>woojin052501@gmail.com · @dev_wj25</div>
           </div>
         </main>
       </div>

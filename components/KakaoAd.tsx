@@ -1,5 +1,5 @@
 'use client'
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect } from 'react'
 
 interface Props {
   adUnit: string
@@ -9,15 +9,15 @@ interface Props {
 }
 
 export default function KakaoAd({ adUnit, width, height, style }: Props) {
-  const loaded = useRef(false)
-
   useEffect(() => {
-    if (loaded.current) return
-    loaded.current = true
-    const script = document.createElement('script')
-    script.src = '//t1.daumcdn.net/kas/static/ba.min.js'
-    script.async = true
-    document.head.appendChild(script)
+    const existing = document.querySelector('script[src="//t1.daumcdn.net/kas/static/ba.min.js"]')
+    if (!existing) {
+      const script = document.createElement('script')
+      script.src = '//t1.daumcdn.net/kas/static/ba.min.js'
+      script.async = true
+      script.type = 'text/javascript'
+      document.body.appendChild(script)
+    }
   }, [])
 
   return (

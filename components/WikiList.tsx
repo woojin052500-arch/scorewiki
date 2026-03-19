@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { supabase, WikiPost } from '@/lib/supabase'
 
 interface Props {
+  refreshTrigger: number
   search: string
   activeTab: string
   sort: 'recent' | 'likes'
@@ -11,13 +12,13 @@ interface Props {
 
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 
-export default function WikiList({ search, activeTab, sort, isUnlocked }: Props) {
+export default function WikiList({ refreshTrigger, search, activeTab, sort, isUnlocked }: Props) {
   const [posts, setPosts] = useState<WikiPost[]>([])
   const [loading, setLoading] = useState(true)
   const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
 
   useEffect(() => {
-    const fetch = async () => {
+    const fetchPosts = async () => {
       setLoading(true)
       let q = supabase
         .from('wiki_posts')
@@ -31,8 +32,8 @@ export default function WikiList({ search, activeTab, sort, isUnlocked }: Props)
       if (data) setPosts(data)
       setLoading(false)
     }
-    fetch()
-  }, [search, activeTab, sort])
+    fetchPosts()
+  }, [search, activeTab, sort, refreshTrigger])
 
   const handleLike = async (post: WikiPost) => {
     const { data: { user } } = await supabase.auth.getUser()
@@ -83,12 +84,10 @@ export default function WikiList({ search, activeTab, sort, isUnlocked }: Props)
         return (
           <div key={post.id} style={{ background: '#fff', border: '1px solid #e5e8eb',
             borderRadius: '16px', padding: '18px', cursor: 'pointer',
-            transition: 'border-color .15s',
-            animationDelay: `${i * 0.04}s` }}
+            transition: 'border-color .15s' }}
             onMouseEnter={e => (e.currentTarget.style.borderColor = '#c7cdd4')}
             onMouseLeave={e => (e.currentTarget.style.borderColor = '#e5e8eb')}
           >
-            {/* 상단 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
               <span style={{ background: '#ebf3fe', color: '#1e40af', fontSize: '12px',
                 fontWeight: 700, padding: '3px 9px', borderRadius: '6px' }}>
@@ -100,7 +99,6 @@ export default function WikiList({ search, activeTab, sort, isUnlocked }: Props)
               </span>
             </div>
 
-            {/* 본문 */}
             <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7,
               marginBottom: '14px', display: '-webkit-box', WebkitLineClamp: 3,
               WebkitBoxOrient: 'vertical', overflow: 'hidden',
@@ -108,7 +106,6 @@ export default function WikiList({ search, activeTab, sort, isUnlocked }: Props)
               {post.content}
             </div>
 
-            {/* 하단 */}
             <div style={{ display: 'flex', alignItems: 'center',
               justifyContent: 'space-between', paddingTop: '12px',
               borderTop: '1px solid #f2f4f6' }}>

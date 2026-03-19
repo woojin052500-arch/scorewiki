@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
-import { supabase } from '@/lib/supabase'  // ← 이걸로 교체
+import { supabase } from '@/lib/supabase'
 import AuthModal from '@/components/AuthModal'
 import WikiList from '@/components/WikiList'
 import WikiPostForm from '@/components/WikiPostForm'
+import KakaoAd from '@/components/KakaoAd'
 
 const STORAGE_KEY = 'scorewiki_unlocked'
 const TABS = ['전체', '면접', '내신', '팁'] as const
@@ -44,6 +45,7 @@ export default function WikiPage() {
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
+      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 24px', gap: '12px',
         position: 'sticky', top: 0, zIndex: 50 }}>
@@ -94,7 +96,10 @@ export default function WikiPage() {
         )}
       </nav>
 
+      {/* LAYOUT */}
       <div style={{ display: 'flex' }}>
+
+        {/* 사이드바 */}
         <aside style={{ width: '210px', minWidth: '210px', background: '#fff',
           borderRight: '1px solid #e5e8eb', minHeight: 'calc(100vh - 56px)',
           padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
@@ -108,9 +113,17 @@ export default function WikiPage() {
               {tab}
             </button>
           ))}
+
+          {/* ① 사이드바 광고 - 160x600 */}
+          <div style={{ marginTop: '24px' }}>
+            <KakaoAd adUnit="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
+          </div>
         </aside>
 
+        {/* 메인 */}
         <main style={{ flex: 1, padding: '24px 20px', minWidth: 0 }}>
+
+          {/* 검색 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
             border: '1.5px solid #e5e8eb', borderRadius: '12px', padding: '0 14px', marginBottom: '16px' }}>
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#8b95a1" strokeWidth="1.8">
@@ -122,6 +135,7 @@ export default function WikiPage() {
                 fontSize: '14px', color: '#191f28', padding: '13px 0', fontFamily: 'inherit' }} />
           </div>
 
+          {/* 탭 */}
           <div style={{ display: 'flex', borderBottom: '1.5px solid #e5e8eb', marginBottom: '14px' }}>
             {TABS.map(tab => (
               <button key={tab} onClick={() => setActiveTab(tab)}
@@ -134,6 +148,15 @@ export default function WikiPage() {
             ))}
           </div>
 
+          {/* ② 리스트 상단 광고 - 320x100 */}
+          <KakaoAd
+            adUnit="DAN-7PA0fLrVXKXNsol4"
+            width={320}
+            height={100}
+            style={{ marginBottom: '14px' }}
+          />
+
+          {/* 정렬 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
             <span style={{ fontSize: '12px', color: '#8b95a1' }}>정렬</span>
             {(['recent', 'likes'] as const).map(s => (
@@ -147,6 +170,7 @@ export default function WikiPage() {
             ))}
           </div>
 
+          {/* 게이트 + 리스트 */}
           <div style={{ position: 'relative', minHeight: isUnlocked ? 'auto' : '420px' }}>
             {!isUnlocked && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex',
@@ -165,9 +189,12 @@ export default function WikiPage() {
                   <button onClick={handlePostOpen}
                     style={{ width: '100%', height: '48px', background: '#3182f6', color: '#fff',
                       border: 'none', borderRadius: '12px', fontSize: '14px', fontWeight: 700,
-                      cursor: 'pointer', fontFamily: 'inherit' }}>
+                      cursor: 'pointer', fontFamily: 'inherit', marginBottom: '16px' }}>
                     족보 등록하기
                   </button>
+
+                  {/* ③ 잠금 카드 하단 광고 - 300x250 */}
+                  <KakaoAd adUnit="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
                 </div>
               </div>
             )}
@@ -176,6 +203,7 @@ export default function WikiPage() {
         </main>
       </div>
 
+      {/* FAB */}
       <button onClick={handlePostOpen}
         style={{ position: 'fixed', bottom: '28px', right: '24px', height: '48px',
           padding: '0 22px', background: '#3182f6', color: '#fff', border: 'none',

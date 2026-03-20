@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'ScoreWiki - 특수목적고 입시 족보 공유',
+  title: 'ScoreWiki - 고등학교 입시 족보 공유',
   description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
   keywords: '과학고, 외국어고, 국제고, 자사고, 특목고, 입시, 면접, 내신, 합격, 족보',
   authors: [{ name: '염우진' }],
   openGraph: {
-    title: 'ScoreWiki - 특수목적고 입시 족보 공유',
+    title: 'ScoreWiki - 고등학교 입시 족보 공유',
     description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
     url: 'https://scorewiki.vercel.app',
     siteName: 'ScoreWiki',
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary',
-    title: 'ScoreWiki - 특수목적고 입시 족보 공유',
+    title: 'ScoreWiki - 고등학교 입시 족보 공유',
     description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
   },
   metadataBase: new URL('https://scorewiki.vercel.app'),

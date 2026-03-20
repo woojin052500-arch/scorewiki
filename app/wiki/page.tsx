@@ -5,6 +5,7 @@ import AuthModal from '@/components/AuthModal'
 import WikiList from '@/components/WikiList'
 import WikiPostForm from '@/components/WikiPostForm'
 import KakaoAd from '@/components/KakaoAd'
+import RankingBoard from '@/components/RankingBoard'
 
 const STORAGE_KEY = 'scorewiki_unlocked'
 const TABS = ['전체', '면접', '내신', '팁'] as const
@@ -122,7 +123,7 @@ export default function WikiPage() {
         </div>
       )}
 
-      {/* ① 네비 바로 아래 광고 - 항상 노출 */}
+      {/* ① 네비 바로 아래 광고 */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', padding: '10px 0' }}>
         <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
       </div>
@@ -145,8 +146,6 @@ export default function WikiPage() {
                 {tab}
               </button>
             ))}
-
-            {/* ② 사이드바 광고 */}
             <div style={{ marginTop: '24px' }}>
               <KakaoAd adUnit="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
             </div>
@@ -155,6 +154,9 @@ export default function WikiPage() {
 
         {/* 메인 */}
         <main style={{ flex: 1, padding: isMobile ? '16px 14px' : '24px 20px', minWidth: 0 }}>
+
+          {/* 랭킹 보드 */}
+          <RankingBoard onPostClick={handlePostOpen} />
 
           {/* 검색 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
@@ -221,21 +223,13 @@ export default function WikiPage() {
                     족보 등록하기
                   </button>
                 </div>
-
-                {/* ③ 잠금 카드 아래 광고 */}
-                <KakaoAd
-                  adUnit="DAN-Kt2y8MBm5gK6HGPE"
-                  width={300}
-                  height={250}
-                  style={{ maxWidth: '300px' }}
-                />
+                <KakaoAd adUnit="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} style={{ maxWidth: '300px' }} />
               </div>
             )}
-
             <WikiList refreshTrigger={listKey} search={search} activeTab={activeTab} sort={sort} isUnlocked={isUnlocked} />
           </div>
 
-          {/* ④ 리스트 하단 광고 - 항상 노출 */}
+          {/* ④ 리스트 하단 광고 */}
           <div style={{ marginTop: '24px' }}>
             <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
           </div>

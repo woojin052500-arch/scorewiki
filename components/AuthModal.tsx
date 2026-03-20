@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
 interface Props {
@@ -10,6 +10,14 @@ interface Props {
 
 type Mode = 'login' | 'signup'
 
+function validatePassword(pw: string): string {
+  if (pw.length < 8) return '비밀번호는 8자 이상이어야 해요.'
+  if (/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(pw)) return '비밀번호에 한글은 사용할 수 없어요.'
+  const allowedSpecial = /^[a-zA-Z0-9!@]*$/
+  if (!allowedSpecial.test(pw)) return '특수문자는 !! 와 @@ 만 사용 가능해요.'
+  return ''
+}
+
 export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
@@ -17,13 +25,23 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
   const [nickname, setNickname] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [pwError, setPwError] = useState('')
 
   if (!isOpen) return null
+
+  const handlePasswordChange = (val: string) => {
+    setPassword(val)
+    if (mode === 'signup') setPwError(validatePassword(val))
+  }
 
   const handleSubmit = async () => {
     setError('')
     if (!email || !password) { setError('이메일과 비밀번호를 입력해주세요.'); return }
-    if (mode === 'signup' && !nickname) { setError('닉네임을 입력해주세요.'); return }
+    if (mode === 'signup') {
+      if (!nickname) { setError('닉네임을 입력해주세요.'); return }
+      const pwErr = validatePassword(password)
+      if (pwErr) { setError(pwErr); return }
+    }
     setLoading(true)
     try {
       if (mode === 'login') {
@@ -36,8 +54,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
         })
         if (e) throw e
       }
-      onSuccess()
-      onClose()
+      onSuccess(); onClose()
     } catch (e: any) {
       setError(e.message || '오류가 발생했어요.')
     } finally {
@@ -52,30 +69,24 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
     })
   }
 
-  const inputStyle = {
-    width: '100%', background: '#f2f4f6', border: '1.5px solid #e5e8eb',
-    borderRadius: '10px', padding: '12px 14px', fontSize: '14px',
-    color: '#191f28', fontFamily: 'inherit', outline: 'none',
-    boxSizing: 'border-box' as const,
+  const inputStyle: React.CSSProperties = {
+    width: '100%', boxSizing: 'border-box', background: '#f2f4f6',
+    border: '1.5px solid #e5e8eb', borderRadius: '10px', padding: '12px 14px',
+    fontSize: '14px', color: '#191f28', fontFamily: 'inherit', outline: 'none', display: 'block',
   }
 
   return (
-    <div
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 70,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 70,
+      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
+      onClick={e => e.target === e.currentTarget && onClose()}>
       <div style={{ background: '#fff', borderRadius: '20px', padding: '32px 28px',
         width: '100%', maxWidth: '360px', position: 'relative' }}>
 
         <button onClick={onClose} style={{ position: 'absolute', top: '18px', right: '18px',
           width: '28px', height: '28px', border: 'none', background: '#f2f4f6',
-          borderRadius: '8px', cursor: 'pointer', fontSize: '13px', color: '#8b95a1' }}>
-          ✕
-        </button>
+          borderRadius: '8px', cursor: 'pointer', fontSize: '13px', color: '#8b95a1' }}>✕</button>
 
-        <div style={{ textAlign: 'center', marginBottom: '4px', fontSize: '20px',
-          fontWeight: 800, letterSpacing: '-0.6px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '4px', fontSize: '20px', fontWeight: 800, letterSpacing: '-0.6px' }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </div>
         <div style={{ textAlign: 'center', fontSize: '12px', color: '#8b95a1', marginBottom: '20px' }}>
@@ -85,7 +96,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
         <div style={{ display: 'flex', background: '#f2f4f6', borderRadius: '10px',
           padding: '3px', gap: '3px', marginBottom: '20px' }}>
           {(['login', 'signup'] as Mode[]).map(m => (
-            <button key={m} onClick={() => { setMode(m); setError('') }}
+            <button key={m} onClick={() => { setMode(m); setError(''); setPwError('') }}
               style={{ flex: 1, height: '34px', border: 'none', borderRadius: '8px',
                 fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                 background: mode === m ? '#fff' : 'transparent',
@@ -110,12 +121,18 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
             type="email" placeholder="example@email.com" style={inputStyle} />
         </div>
 
-        <div style={{ marginBottom: '16px' }}>
+        <div style={{ marginBottom: '4px' }}>
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>비밀번호</div>
-          <input value={password} onChange={e => setPassword(e.target.value)}
-            type="password" placeholder="8자 이상" style={inputStyle}
+          <input value={password} onChange={e => handlePasswordChange(e.target.value)}
+            type="password" placeholder="8자 이상, 영문+숫자" style={inputStyle}
             onKeyDown={e => e.key === 'Enter' && handleSubmit()} />
         </div>
+
+        {mode === 'signup' && (
+          <div style={{ fontSize: '11px', color: pwError ? '#f04452' : '#8b95a1', marginBottom: '12px', minHeight: '16px' }}>
+            {pwError || '특수문자는 !! 와 @@ 만 사용 가능해요.'}
+          </div>
+        )}
 
         {error && <div style={{ fontSize: '12px', color: '#f04452', marginBottom: '10px' }}>{error}</div>}
 
@@ -123,7 +140,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
           style={{ width: '100%', height: '48px', background: loading ? '#e5e8eb' : '#3182f6',
             color: loading ? '#8b95a1' : '#fff', border: 'none', borderRadius: '12px',
             fontSize: '14px', fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer',
-            fontFamily: 'inherit', marginBottom: '12px' }}>
+            fontFamily: 'inherit', marginBottom: '12px', boxSizing: 'border-box' }}>
           {loading ? '처리 중...' : mode === 'login' ? '로그인' : '가입하기'}
         </button>
 

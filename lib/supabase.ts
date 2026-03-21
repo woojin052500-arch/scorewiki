@@ -9,12 +9,8 @@ export const supabase = createBrowserClient(
 export async function getUserRole(): Promise<UserRole> {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return 'user'
-
-  // app_meta_data 우선 (서버에서 설정된 값)
   const metaRole = user.app_metadata?.role as UserRole
   if (metaRole) return metaRole
-
-  // fallback: DB 조회
   const { data } = await supabase
     .from('profiles')
     .select('role')
@@ -35,8 +31,8 @@ export interface WikiPost {
   content: string
   likes_count: number
   author_id: string | null
+  author_nickname: string | null
   created_at: string
-  profiles?: { nickname: string }
 }
 
 export interface Profile {

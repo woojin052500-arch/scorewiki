@@ -33,6 +33,11 @@ export default function RootLayout({ children }: { children: any }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#3182f6" />
         <link rel="icon" href="/favicon.ico" />
+        <script
+          type="text/javascript"
+          src="https://t1.daumcdn.net/kas/static/ba.min.js"
+          async
+        />
       </head>
       <body style={{ margin: 0, padding: 0 }}>{children}</body>
     </html>

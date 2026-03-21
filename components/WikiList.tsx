@@ -1,4 +1,3 @@
-
 'use client'
 import React, { useEffect, useState } from 'react'
 import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
@@ -48,7 +47,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       setLoading(true)
       let q = supabase
         .from('wiki_posts')
-        .select('*, profiles(nickname)')
+        .select('*')
         .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
       if (activeTab !== '전체') q = q.eq('category', activeTab)
       if (search) q = q.ilike('school_name', `%${search}%`)
@@ -126,7 +125,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     const { error } = await supabase.from('wiki_posts').delete().eq('id', postId)
     if (error) {
       alert('삭제 실패: ' + error.message)
-      const { data } = await supabase.from('wiki_posts').select('*, profiles(nickname)')
+      const { data } = await supabase.from('wiki_posts').select('*')
         .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
       if (data) setPosts(data)
     }
@@ -236,7 +235,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
         {posts.map((post) => {
           const isLiked = likedIds.has(post.id)
           const color = COLORS[post.id % COLORS.length]
-          const nickname = post.profiles?.nickname ?? '익명'
+          const nickname = '익명'
           const initial = nickname[0].toUpperCase()
           const date = new Date(post.created_at)
           const dateStr = `${date.getMonth() + 1}/${date.getDate()}`
@@ -261,8 +260,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
               </div>
 
               <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7, marginBottom: '14px',
-                display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                filter: isUnlocked ? 'none' : 'blur(4px)', userSelect: isUnlocked ? 'auto' : 'none' }}>
+                display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                 {post.content}
               </div>
 
@@ -351,20 +349,11 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                     background: COLORS[selectedPost.id % COLORS.length], color: '#fff',
                     fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center',
                     justifyContent: 'center', cursor: 'pointer' }}
-                    onClick={() => setProfileUser({
-                      nickname: selectedPost.profiles?.nickname ?? '익명',
-                      color: COLORS[selectedPost.id % COLORS.length]
-                    })}>
-                    {(selectedPost.profiles?.nickname ?? '익명')[0].toUpperCase()}
+                    onClick={() => setProfileUser({ nickname: '익명', color: COLORS[selectedPost.id % COLORS.length] })}>
+                    익
                   </div>
                   <div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28', cursor: 'pointer' }}
-                      onClick={() => setProfileUser({
-                        nickname: selectedPost.profiles?.nickname ?? '익명',
-                        color: COLORS[selectedPost.id % COLORS.length]
-                      })}>
-                      {selectedPost.profiles?.nickname ?? '익명'}
-                    </div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28' }}>익명</div>
                     <div style={{ fontSize: '11px', color: '#8b95a1' }}>
                       {new Date(selectedPost.created_at).toLocaleDateString('ko-KR')}
                     </div>
@@ -430,11 +419,9 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
             <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: profileUser.color,
               color: '#fff', fontSize: '24px', fontWeight: 800, display: 'flex', alignItems: 'center',
               justifyContent: 'center', margin: '0 auto 12px' }}>
-              {profileUser.nickname[0].toUpperCase()}
+              익
             </div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#191f28', marginBottom: '4px' }}>
-              {profileUser.nickname}
-            </div>
+            <div style={{ fontSize: '18px', fontWeight: 800, color: '#191f28', marginBottom: '4px' }}>익명</div>
             <div style={{ fontSize: '12px', color: '#8b95a1', marginBottom: '20px' }}>ScoreWiki 유저</div>
             <button onClick={() => setProfileUser(null)}
               style={{ width: '100%', height: '40px', background: '#f2f4f6', border: 'none',
@@ -445,3 +432,4 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       )}
     </>
   )
+}

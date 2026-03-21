@@ -14,30 +14,23 @@ export default function KakaoAd({ adUnit, width, height, style }: Props) {
   useEffect(() => {
     if (!ref.current) return
 
-    ref.current.innerHTML = ''
+    ref.current.innerHTML = `
+      <ins class="kakao_ad_area" style="display:none;"
+        data-ad-unit="${adUnit}"
+        data-ad-width="${width}"
+        data-ad-height="${height}">
+      </ins>
+    `
 
-    const ins = document.createElement('ins')
-    ins.className = 'kakao_ad_area'
-    ins.style.display = 'none'
-    ins.setAttribute('data-ad-unit', adUnit)
-    ins.setAttribute('data-ad-width', String(width))
-    ins.setAttribute('data-ad-height', String(height))
-    ref.current.appendChild(ins)
+    // 기존 스크립트 제거 후 새로 로드
+    const old = document.querySelector('script[src*="ba.min.js"]')
+    if (old) old.remove()
 
-    const existing = document.querySelector('script[src*="ba.min.js"]')
-    if (existing) {
-      // 이미 로드된 경우 직접 실행
-      try {
-        const w = window as any
-        if (w.adfit) w.adfit.run()
-      } catch (e) {}
-    } else {
-      const script = document.createElement('script')
-      script.type = 'text/javascript'
-      script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
-      script.async = true
-      document.head.appendChild(script)
-    }
+    const script = document.createElement('script')
+    script.type = 'text/javascript'
+    script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
+    script.async = true
+    document.head.appendChild(script)
   }, [adUnit, width, height])
 
   return (

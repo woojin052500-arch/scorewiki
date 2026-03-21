@@ -11,7 +11,7 @@ interface Props {
 let scriptLoaded = false
 
 export default function KakaoAd({ adUnit, width, height, style }: Props) {
-  const insRef = useRef<HTMLInsElement>(null)
+  const insRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!insRef.current) return
@@ -38,7 +38,7 @@ export default function KakaoAd({ adUnit, width, height, style }: Props) {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', width: '100%', minHeight: `${height}px`, ...style }}>
       <ins
-        ref={insRef}
+        ref={insRef as any}
         className="kakao_ad_area"
         style={{ display: 'none' }}
         data-ad-unit={adUnit}

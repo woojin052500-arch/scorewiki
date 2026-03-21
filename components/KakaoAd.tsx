@@ -10,11 +10,9 @@ interface Props {
 
 export default function KakaoAd({ adUnit, width, height, style }: Props) {
   const ref = useRef<HTMLDivElement>(null)
-  const loaded = useRef(false)
 
   useEffect(() => {
-    if (!ref.current || loaded.current) return
-    loaded.current = true
+    if (!ref.current) return
 
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
@@ -24,14 +22,25 @@ export default function KakaoAd({ adUnit, width, height, style }: Props) {
     ins.setAttribute('data-ad-height', String(height))
     ref.current.appendChild(ins)
 
-    const script = document.createElement('script')
-    script.type = 'text/javascript'
-    script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
-    script.async = true
-    ref.current.appendChild(script)
-  }, [])
+    if (!document.querySelector('script[src*="ba.min.js"]')) {
+      const script = document.createElement('script')
+      script.type = 'text/javascript'
+      script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
+      script.async = true
+      document.head.appendChild(script)
+    }
+  }, [adUnit, width, height])
 
   return (
-    <div ref={ref} style={{ display: 'flex', justifyContent: 'center', width: '100%', minHeight: `${height}px`, ...style }} />
+    <div
+      ref={ref}
+      style={{
+        display: 'flex',
+        justifyContent: 'center',
+        width: '100%',
+        minHeight: `${height}px`,
+        ...style
+      }}
+    />
   )
 }

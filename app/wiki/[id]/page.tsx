@@ -10,7 +10,7 @@ interface Comment {
   parent_id: number | null
   content: string
   created_at: string
-  profiles?: { nickname: string }
+  profiles?: { nickname: string; role: string }
   replies?: Comment[]
 }
 
@@ -59,14 +59,18 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
 
   const fetchComments = async () => {
     const { data } = await supabase
-      .from('comments').select('*, profiles(nickname)')
-      .eq('post_id', params.id).is('parent_id', null)
+      .from('comments')
+      .select('*, profiles(nickname, role)')
+      .eq('post_id', params.id)
+      .is('parent_id', null)
       .order('created_at', { ascending: true })
     if (data) {
       const withReplies = await Promise.all(data.map(async (c: Comment) => {
         const { data: replies } = await supabase
-          .from('comments').select('*, profiles(nickname)')
-          .eq('parent_id', c.id).order('created_at', { ascending: true })
+          .from('comments')
+          .select('*, profiles(nickname, role)')
+          .eq('parent_id', c.id)
+          .order('created_at', { ascending: true })
         return { ...c, replies: replies || [] }
       }))
       setComments(withReplies)
@@ -134,6 +138,18 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     fontSize: '13px', color: '#191f28', fontFamily: 'inherit', outline: 'none',
   }
 
+  const RoleBadge = ({ role }: { role?: string }) => {
+    if (!role || role === 'user') return null
+    return (
+      <span style={{
+        fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '99px',
+        background: role === 'admin' ? '#191f28' : '#8b5cf6', color: '#fff'
+      }}>
+        {role === 'admin' ? '관리자' : '부관리자'}
+      </span>
+    )
+  }
+
   const CommentItem = ({ c, depth = 0 }: { c: Comment, depth?: number }) => {
     const nick = c.profiles?.nickname ?? '익명'
     const date = new Date(c.created_at)
@@ -143,13 +159,14 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       <div style={{ marginLeft: depth > 0 ? '24px' : '0', marginBottom: '8px' }}>
         <div style={{ background: depth > 0 ? '#f8f9fa' : '#f2f4f6', borderRadius: '10px',
           padding: '10px 12px', borderLeft: depth > 0 ? '3px solid #3182f6' : 'none' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px', flexWrap: 'wrap' }}>
             <div style={{ width: '16px', height: '16px', borderRadius: '50%',
               background: COLORS[c.id % COLORS.length], color: '#fff', fontSize: '8px', fontWeight: 700,
-              display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               {nick[0].toUpperCase()}
             </div>
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#191f28' }}>{nick}</span>
+            <RoleBadge role={c.profiles?.role} />
             <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>{dateStr}</span>
             {(isOwn || isAdmin) && (
               <button onClick={() => handleDeleteComment(c.id)}
@@ -200,16 +217,13 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
-      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
         position: 'sticky', top: 0, zIndex: 50 }}>
         <button onClick={() => router.back()}
           style={{ width: '32px', height: '32px', border: 'none', background: '#f2f4f6',
             borderRadius: '8px', cursor: 'pointer', fontSize: '16px', display: 'flex',
-            alignItems: 'center', justifyContent: 'center' }}>
-          ←
-        </button>
+            alignItems: 'center', justifyContent: 'center' }}>←</button>
         <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.5px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
@@ -231,11 +245,9 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
 
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px' }}>
 
-        {/* 게시글 카드 */}
         <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
           marginBottom: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
 
-          {/* 태그 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
             <span style={{ background: '#ebf3fe', color: '#1e40af', fontSize: '13px',
               fontWeight: 700, padding: '4px 10px', borderRadius: '6px' }}>
@@ -279,7 +291,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
             </div>
           )}
 
-          {/* 작성자 + 좋아요 */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             paddingTop: '16px', borderTop: '1px solid #f2f4f6' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
@@ -310,7 +321,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {/* 댓글 섹션 */}
         <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
           boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
           <div style={{ fontSize: '15px', fontWeight: 800, color: '#191f28', marginBottom: '16px' }}>

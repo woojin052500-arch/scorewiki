@@ -1,5 +1,6 @@
 'use client'
 import React, { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
 
 interface Props {
@@ -24,6 +25,7 @@ interface Comment {
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 
 export default function WikiList({ refreshTrigger, search, activeTab, sort, isUnlocked }: Props) {
+  const router = useRouter()
   const [posts, setPosts] = useState<WikiPost[]>([])
   const [loading, setLoading] = useState(true)
   const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
@@ -91,9 +93,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
 
   const handlePostClick = (post: WikiPost) => {
     if (!isUnlocked) return
-    setSelectedPost(post)
-    setCommentText(''); setReplyTo(null); setReplyText('')
-    fetchComments(post.id)
+    router.push(`/wiki/${post.id}`)
   }
 
   const handleLike = async (e: React.MouseEvent, post: WikiPost) => {
@@ -229,6 +229,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
           const date = new Date(post.created_at)
           const dateStr = `${date.getMonth() + 1}/${date.getDate()}`
           const cs = catStyle[post.category]
+          const isOwner = currentUser?.id === post.author_id
 
           return (
             <div key={post.id} onClick={() => handlePostClick(post)}
@@ -249,7 +250,8 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
               </div>
 
               <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7, marginBottom: '14px',
-                display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                filter: isUnlocked ? 'none' : 'blur(4px)', userSelect: isUnlocked ? 'auto' : 'none' }}>
                 {post.content}
               </div>
 
@@ -264,7 +266,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                   <span>{nickname}</span><span>·</span><span>{dateStr}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  {isAdmin && (
+                  {(isOwner || isAdmin) && (
                     <button onClick={e => handleDeletePost(e, post.id)}
                       style={{ height: '30px', padding: '0 10px', borderRadius: '8px',
                         border: '1px solid #fecaca', background: '#fff5f5', color: '#f04452',
@@ -289,121 +291,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
           )
         })}
       </div>
-
-      {/* 상세 모달 */}
-      {selectedPost && (
-        <div onClick={() => setSelectedPost(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 60,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div onClick={e => e.stopPropagation()}
-            style={{ background: '#fff', borderRadius: '20px', width: '100%', maxWidth: '520px',
-              maxHeight: '88vh', overflow: 'hidden', display: 'flex', flexDirection: 'column',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
-
-            <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid #f2f4f6', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ background: '#ebf3fe', color: '#1e40af', fontSize: '13px',
-                  fontWeight: 700, padding: '4px 10px', borderRadius: '6px' }}>
-                  {selectedPost.school_name}
-                </span>
-                <span style={{ ...catStyle[selectedPost.category], fontSize: '12px', fontWeight: 600,
-                  padding: '4px 10px', borderRadius: '99px' }}>
-                  {selectedPost.category}
-                </span>
-                <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
-                  {isAdmin && (
-                    <button onClick={e => { handleDeletePost(e, selectedPost.id); setSelectedPost(null) }}
-                      style={{ height: '28px', padding: '0 10px', border: '1px solid #fecaca',
-                        background: '#fff5f5', color: '#f04452', borderRadius: '8px',
-                        fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                      🗑 삭제
-                    </button>
-                  )}
-                  <button onClick={() => setSelectedPost(null)}
-                    style={{ width: '28px', height: '28px', border: 'none', background: '#f2f4f6',
-                      borderRadius: '8px', cursor: 'pointer', fontSize: '13px', color: '#8b95a1' }}>✕</button>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
-              <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9, whiteSpace: 'pre-wrap',
-                marginBottom: '20px', padding: '16px', background: '#f8f9fa', borderRadius: '12px' }}>
-                {selectedPost.content}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ width: '32px', height: '32px', borderRadius: '50%',
-                    background: COLORS[selectedPost.id % COLORS.length], color: '#fff',
-                    fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', cursor: 'pointer' }}
-                    onClick={() => setProfileUser({
-                      nickname: selectedPost.author_nickname ?? '익명',
-                      color: COLORS[selectedPost.id % COLORS.length]
-                    })}>
-                    {(selectedPost.author_nickname ?? '익명')[0].toUpperCase()}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28', cursor: 'pointer' }}
-                      onClick={() => setProfileUser({
-                        nickname: selectedPost.author_nickname ?? '익명',
-                        color: COLORS[selectedPost.id % COLORS.length]
-                      })}>
-                      {selectedPost.author_nickname ?? '익명'}
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#8b95a1' }}>
-                      {new Date(selectedPost.created_at).toLocaleDateString('ko-KR')}
-                    </div>
-                  </div>
-                </div>
-                <button onClick={e => handleLike(e, selectedPost)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '36px',
-                    padding: '0 16px', borderRadius: '10px',
-                    border: `1.5px solid ${likedIds.has(selectedPost.id) ? '#f04452' : '#e5e8eb'}`,
-                    background: likedIds.has(selectedPost.id) ? '#fff0f1' : '#fff',
-                    color: likedIds.has(selectedPost.id) ? '#f04452' : '#8b95a1',
-                    fontSize: '13px', fontWeight: 700,
-                    cursor: likedIds.has(selectedPost.id) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-                  {likedIds.has(selectedPost.id) ? '♥' : '♡'} {selectedPost.likes_count}
-                  {likedIds.has(selectedPost.id) && <span style={{ fontSize: '10px' }}>완료</span>}
-                </button>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#191f28', marginBottom: '12px' }}>
-                  댓글 {comments.length}개
-                </div>
-                {currentUser ? (
-                  <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-                    <input value={commentText} onChange={e => setCommentText(e.target.value)}
-                      placeholder="댓글을 입력하세요..." onKeyDown={e => e.key === 'Enter' && handleComment()}
-                      style={{ flex: 1, background: '#f2f4f6', border: '1.5px solid #e5e8eb',
-                        borderRadius: '10px', padding: '10px 12px', fontSize: '13px',
-                        fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
-                    <button onClick={handleComment}
-                      style={{ height: '40px', padding: '0 14px', background: '#3182f6', color: '#fff',
-                        border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: 600,
-                        cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>등록</button>
-                  </div>
-                ) : (
-                  <div style={{ fontSize: '12px', color: '#8b95a1', marginBottom: '16px',
-                    padding: '10px', background: '#f2f4f6', borderRadius: '8px', textAlign: 'center' }}>
-                    댓글을 달려면 로그인해주세요
-                  </div>
-                )}
-                {commentLoading ? (
-                  <div style={{ textAlign: 'center', padding: '20px', color: '#8b95a1', fontSize: '13px' }}>로딩 중...</div>
-                ) : comments.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '20px', color: '#8b95a1', fontSize: '13px' }}>첫 댓글을 남겨보세요!</div>
-                ) : (
-                  comments.map(c => <div key={c.id}><CommentItem c={c} /></div>)
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 프로필 모달 */}
       {profileUser && (

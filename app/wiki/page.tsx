@@ -17,7 +17,7 @@ export default function WikiPage() {
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState('전체')
   const [sort, setSort] = useState<'recent' | 'likes'>('recent')
-  const [isUnlocked, setIsUnlocked] = useState(false)
+  const [isUnlocked, setIsUnlocked] = useState(true) // 디버그용 true
   const [authOpen, setAuthOpen] = useState(false)
   const [postOpen, setPostOpen] = useState(false)
   const [listKey, setListKey] = useState(0)
@@ -49,6 +49,7 @@ export default function WikiPage() {
 
   const handleSuccess = useCallback(() => {
     setIsUnlocked(true)
+    localStorage.setItem(STORAGE_KEY, 'true')
     setListKey(k => k + 1)
   }, [])
 
@@ -210,7 +211,6 @@ export default function WikiPage() {
               <div style={{ position: 'absolute', inset: 0, zIndex: 10,
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px',
                 backdropFilter: 'blur(8px)', background: 'rgba(242,244,246,0.85)', borderRadius: '20px' }}>
-
                 <div style={{
                   background: 'linear-gradient(135deg, #0f0c29, #302b63)',
                   borderRadius: '24px', padding: '36px 32px', textAlign: 'center',
@@ -223,7 +223,6 @@ export default function WikiPage() {
                     borderRadius: '50%', background: 'rgba(49,130,246,0.2)', pointerEvents: 'none' }} />
                   <div style={{ position: 'absolute', bottom: '-40px', left: '-20px', width: '100px', height: '100px',
                     borderRadius: '50%', background: 'rgba(139,92,246,0.15)', pointerEvents: 'none' }} />
-
                   <div style={{ fontSize: '40px', marginBottom: '12px' }}>🔒</div>
                   <div style={{ fontSize: '18px', fontWeight: 800, color: '#fff',
                     letterSpacing: '-0.5px', marginBottom: '10px' }}>전체 족보 보기</div>
@@ -242,7 +241,6 @@ export default function WikiPage() {
                     🚀 족보 등록하고 잠금 해제
                   </button>
                 </div>
-
                 <KakaoAd adUnit="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} style={{ maxWidth: '300px' }} />
               </div>
             )}
@@ -272,12 +270,8 @@ export default function WikiPage() {
         족보 등록
       </button>
 
-      {/* 공지 팝업 */}
       <NoticePopup />
-
-      {/* 관리자 패널 */}
       <AdminPanel isAdmin={isAdmin} />
-
       <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} onSuccess={() => setAuthOpen(false)} />
       <WikiPostForm isOpen={postOpen} onClose={() => setPostOpen(false)} onSuccess={handleSuccess} />
     </div>

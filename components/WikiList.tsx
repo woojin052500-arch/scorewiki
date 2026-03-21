@@ -47,7 +47,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       setLoading(true)
       let q = supabase
         .from('wiki_posts')
-        .select('*, profiles(nickname)')
+        .select('*')
         .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
       if (activeTab !== '전체') q = q.eq('category', activeTab)
       if (search) q = q.ilike('school_name', `%${search}%`)
@@ -65,9 +65,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
       const { data: likes } = await supabase
-        .from('post_likes')
-        .select('post_id')
-        .eq('user_id', user.id)
+        .from('post_likes').select('post_id').eq('user_id', user.id)
       if (likes) setLikedIds(new Set(likes.map((l: any) => l.post_id)))
     }
     fetchLikes()
@@ -76,18 +74,14 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
   const fetchComments = async (postId: number) => {
     setCommentLoading(true)
     const { data } = await supabase
-      .from('comments')
-      .select('*, profiles(nickname)')
-      .eq('post_id', postId)
-      .is('parent_id', null)
+      .from('comments').select('*, profiles(nickname)')
+      .eq('post_id', postId).is('parent_id', null)
       .order('created_at', { ascending: true })
     if (data) {
       const withReplies = await Promise.all(data.map(async (c: Comment) => {
         const { data: replies } = await supabase
-          .from('comments')
-          .select('*, profiles(nickname)')
-          .eq('parent_id', c.id)
-          .order('created_at', { ascending: true })
+          .from('comments').select('*, profiles(nickname)')
+          .eq('parent_id', c.id).order('created_at', { ascending: true })
         return { ...c, replies: replies || [] }
       }))
       setComments(withReplies)
@@ -98,9 +92,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
   const handlePostClick = (post: WikiPost) => {
     if (!isUnlocked) return
     setSelectedPost(post)
-    setCommentText('')
-    setReplyTo(null)
-    setReplyText('')
+    setCommentText(''); setReplyTo(null); setReplyText('')
     fetchComments(post.id)
   }
 
@@ -125,8 +117,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     const { error } = await supabase.from('wiki_posts').delete().eq('id', postId)
     if (error) {
       alert('삭제 실패: ' + error.message)
-      const { data } = await supabase.from('wiki_posts')
-        .select('*, profiles(nickname)')
+      const { data } = await supabase.from('wiki_posts').select('*')
         .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
       if (data) setPosts(data)
     }
@@ -148,8 +139,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       post_id: selectedPost!.id, author_id: currentUser.id,
       parent_id: parentId, content: replyText.trim()
     })
-    setReplyText('')
-    setReplyTo(null)
+    setReplyText(''); setReplyTo(null)
     fetchComments(selectedPost!.id)
   }
 
@@ -209,9 +199,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                 cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>등록</button>
           </div>
         )}
-        {c.replies?.map(r => (
-          <div key={r.id}><CommentItem c={r} depth={1} /></div>
-        ))}
+        {c.replies?.map(r => <div key={r.id}><CommentItem c={r} depth={1} /></div>)}
       </div>
     )
   }
@@ -236,7 +224,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
         {posts.map((post) => {
           const isLiked = likedIds.has(post.id)
           const color = COLORS[post.id % COLORS.length]
-          const nickname = post.profiles?.nickname ?? '익명'
+          const nickname = post.author_nickname ?? '익명'
           const initial = nickname[0].toUpperCase()
           const date = new Date(post.created_at)
           const dateStr = `${date.getMonth() + 1}/${date.getDate()}`
@@ -351,18 +339,18 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                     fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center',
                     justifyContent: 'center', cursor: 'pointer' }}
                     onClick={() => setProfileUser({
-                      nickname: selectedPost.profiles?.nickname ?? '익명',
+                      nickname: selectedPost.author_nickname ?? '익명',
                       color: COLORS[selectedPost.id % COLORS.length]
                     })}>
-                    {(selectedPost.profiles?.nickname ?? '익명')[0].toUpperCase()}
+                    {(selectedPost.author_nickname ?? '익명')[0].toUpperCase()}
                   </div>
                   <div>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28', cursor: 'pointer' }}
                       onClick={() => setProfileUser({
-                        nickname: selectedPost.profiles?.nickname ?? '익명',
+                        nickname: selectedPost.author_nickname ?? '익명',
                         color: COLORS[selectedPost.id % COLORS.length]
                       })}>
-                      {selectedPost.profiles?.nickname ?? '익명'}
+                      {selectedPost.author_nickname ?? '익명'}
                     </div>
                     <div style={{ fontSize: '11px', color: '#8b95a1' }}>
                       {new Date(selectedPost.created_at).toLocaleDateString('ko-KR')}

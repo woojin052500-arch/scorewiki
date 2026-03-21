@@ -1,19 +1,31 @@
 import { createBrowserClient } from '@supabase/ssr'
+import type { UserRole } from '@/types/auth'
 
 export const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
 
-export async function getIsAdmin(): Promise<boolean> {
+export async function getUserRole(): Promise<UserRole> {
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return false
+  if (!user) return 'user'
+
+  // app_meta_data 우선 (서버에서 설정된 값)
+  const metaRole = user.app_metadata?.role as UserRole
+  if (metaRole) return metaRole
+
+  // fallback: DB 조회
   const { data } = await supabase
     .from('profiles')
-    .select('is_admin')
+    .select('role')
     .eq('id', user.id)
     .single()
-  return data?.is_admin === true
+  return (data?.role as UserRole) ?? 'user'
+}
+
+export async function getIsAdmin(): Promise<boolean> {
+  const role = await getUserRole()
+  return role === 'admin' || role === 'sub_admin'
 }
 
 export interface WikiPost {
@@ -30,6 +42,7 @@ export interface WikiPost {
 export interface Profile {
   id: string
   nickname: string
+  role: UserRole
   is_admin: boolean
   created_at: string
 }

@@ -5,6 +5,17 @@ export const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
 
+export async function getIsAdmin(): Promise<boolean> {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return false
+  const { data } = await supabase
+    .from('profiles')
+    .select('is_admin')
+    .eq('id', user.id)
+    .single()
+  return data?.is_admin === true
+}
+
 export interface WikiPost {
   id: number
   school_name: string
@@ -19,5 +30,6 @@ export interface WikiPost {
 export interface Profile {
   id: string
   nickname: string
+  is_admin: boolean
   created_at: string
 }

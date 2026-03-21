@@ -14,6 +14,8 @@ export default function KakaoAd({ adUnit, width, height, style }: Props) {
   useEffect(() => {
     if (!ref.current) return
 
+    ref.current.innerHTML = ''
+
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
     ins.style.display = 'none'
@@ -22,7 +24,14 @@ export default function KakaoAd({ adUnit, width, height, style }: Props) {
     ins.setAttribute('data-ad-height', String(height))
     ref.current.appendChild(ins)
 
-    if (!document.querySelector('script[src*="ba.min.js"]')) {
+    const existing = document.querySelector('script[src*="ba.min.js"]')
+    if (existing) {
+      // 이미 로드된 경우 직접 실행
+      try {
+        const w = window as any
+        if (w.adfit) w.adfit.run()
+      } catch (e) {}
+    } else {
       const script = document.createElement('script')
       script.type = 'text/javascript'
       script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'

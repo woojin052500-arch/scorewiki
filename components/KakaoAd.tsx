@@ -8,41 +8,43 @@ interface Props {
   style?: React.CSSProperties
 }
 
+let scriptLoaded = false
+
 export default function KakaoAd({ adUnit, width, height, style }: Props) {
-  const ref = useRef<HTMLDivElement>(null)
+  const insRef = useRef<HTMLInsElement>(null)
 
   useEffect(() => {
-    if (!ref.current) return
+    if (!insRef.current) return
 
-    ref.current.innerHTML = `
-      <ins class="kakao_ad_area" style="display:none;"
-        data-ad-unit="${adUnit}"
-        data-ad-width="${width}"
-        data-ad-height="${height}">
-      </ins>
-    `
+    const loadAd = () => {
+      if (!scriptLoaded) {
+        scriptLoaded = true
+        const script = document.createElement('script')
+        script.type = 'text/javascript'
+        script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
+        script.async = true
+        document.head.appendChild(script)
+      } else {
+        try {
+          const w = window as any
+          if (w.adfit) w.adfit.run()
+        } catch (e) {}
+      }
+    }
 
-    // 기존 스크립트 제거 후 새로 로드
-    const old = document.querySelector('script[src*="ba.min.js"]')
-    if (old) old.remove()
-
-    const script = document.createElement('script')
-    script.type = 'text/javascript'
-    script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
-    script.async = true
-    document.head.appendChild(script)
-  }, [adUnit, width, height])
+    loadAd()
+  }, [adUnit])
 
   return (
-    <div
-      ref={ref}
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        width: '100%',
-        minHeight: `${height}px`,
-        ...style
-      }}
-    />
+    <div style={{ display: 'flex', justifyContent: 'center', width: '100%', minHeight: `${height}px`, ...style }}>
+      <ins
+        ref={insRef}
+        className="kakao_ad_area"
+        style={{ display: 'none' }}
+        data-ad-unit={adUnit}
+        data-ad-width={String(width)}
+        data-ad-height={String(height)}
+      />
+    </div>
   )
 }

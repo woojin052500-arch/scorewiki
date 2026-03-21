@@ -1,6 +1,6 @@
 'use client'
 import React, { useEffect, useState } from 'react'
-import { supabase, WikiPost } from '@/lib/supabase'
+import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
 
 interface Props {
   refreshTrigger: number
@@ -35,9 +35,11 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
   const [commentLoading, setCommentLoading] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [profileUser, setProfileUser] = useState<any>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentUser(data.user))
+    getIsAdmin().then(setIsAdmin)
   }, [])
 
   useEffect(() => {
@@ -52,7 +54,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       const { data } = await q
       if (data) setPosts(data)
 
-      // 좋아요 여부 확인
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
         const { data: likes } = await supabase
@@ -102,7 +103,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     e.stopPropagation()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    if (likedIds.has(post.id)) return // 이미 좋아요한 경우 무시
+    if (likedIds.has(post.id)) return
 
     setLikedIds(prev => new Set(prev).add(post.id))
     const newCount = post.likes_count + 1
@@ -111,6 +112,22 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
 
     await supabase.from('post_likes').insert({ post_id: post.id, user_id: user.id })
     await supabase.from('wiki_posts').update({ likes_count: newCount }).eq('id', post.id)
+  }
+
+  const handleDeletePost = async (e: React.MouseEvent, postId: number) => {
+    e.stopPropagation()
+    if (!confirm('정말 삭제할까요?')) return
+    setPosts(prev => prev.filter(p => p.id !== postId))
+    if (selectedPost?.id === postId) setSelectedPost(null)
+    const { error } = await supabase.from('wiki_posts').delete().eq('id', postId)
+    if (error) {
+      alert('삭제 실패: ' + error.message)
+      const { data } = await supabase
+        .from('wiki_posts')
+        .select('*, profiles(nickname)')
+        .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
+      if (data) setPosts(data)
+    }
   }
 
   const handleComment = async () => {
@@ -163,12 +180,13 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
             <div style={{ width: '16px', height: '16px', borderRadius: '50%',
               background: COLORS[c.id % COLORS.length], color: '#fff',
-              fontSize: '8px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              fontSize: '8px', fontWeight: 700,
+              display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {nick[0].toUpperCase()}
             </div>
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#191f28' }}>{nick}</span>
             <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>{dateStr}</span>
-            {isOwn && (
+            {(isOwn || isAdmin) && (
               <button onClick={() => handleDeleteComment(c.id)}
                 style={{ fontSize: '11px', color: '#f04452', border: 'none',
                   background: 'transparent', cursor: 'pointer', padding: '0' }}>삭제</button>
@@ -241,6 +259,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                 cursor: isUnlocked ? 'pointer' : 'default', transition: 'all .15s' }}
               onMouseEnter={e => { if (isUnlocked) { e.currentTarget.style.borderColor = '#3182f6'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(49,130,246,0.08)' }}}
               onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e8eb'; e.currentTarget.style.boxShadow = 'none' }}>
+
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                 <span style={{ background: '#ebf3fe', color: '#1e40af', fontSize: '12px',
                   fontWeight: 700, padding: '3px 9px', borderRadius: '6px' }}>
@@ -273,18 +292,30 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                   <span>·</span>
                   <span>{dateStr}</span>
                 </div>
-                <button onClick={e => handleLike(e, post)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '5px',
-                    height: '30px', padding: '0 12px', borderRadius: '8px',
-                    border: `1px solid ${isLiked ? '#f04452' : '#e5e8eb'}`,
-                    background: isLiked ? '#fff0f1' : 'transparent',
-                    color: isLiked ? '#f04452' : '#8b95a1',
-                    fontSize: '12px', fontWeight: 600,
-                    cursor: isLiked ? 'default' : 'pointer',
-                    fontFamily: 'inherit', transition: 'all .12s',
-                    opacity: isLiked ? 0.8 : 1 }}>
-                  {isLiked ? '♥' : '♡'} {post.likes_count}
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {isAdmin && (
+                    <button onClick={e => handleDeletePost(e, post.id)}
+                      style={{ height: '30px', padding: '0 10px', borderRadius: '8px',
+                        border: '1px solid #fecaca', background: '#fff5f5',
+                        color: '#f04452', fontSize: '11px', fontWeight: 600,
+                        cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}
+                      onMouseEnter={e => { e.currentTarget.style.background = '#f04452'; e.currentTarget.style.color = '#fff' }}
+                      onMouseLeave={e => { e.currentTarget.style.background = '#fff5f5'; e.currentTarget.style.color = '#f04452' }}>
+                      🗑 삭제
+                    </button>
+                  )}
+                  <button onClick={e => handleLike(e, post)}
+                    style={{ display: 'flex', alignItems: 'center', gap: '5px',
+                      height: '30px', padding: '0 12px', borderRadius: '8px',
+                      border: `1px solid ${isLiked ? '#f04452' : '#e5e8eb'}`,
+                      background: isLiked ? '#fff0f1' : 'transparent',
+                      color: isLiked ? '#f04452' : '#8b95a1',
+                      fontSize: '12px', fontWeight: 600,
+                      cursor: isLiked ? 'default' : 'pointer',
+                      fontFamily: 'inherit', transition: 'all .12s' }}>
+                    {isLiked ? '♥' : '♡'} {post.likes_count}
+                  </button>
+                </div>
               </div>
             </div>
           )
@@ -312,10 +343,20 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                   padding: '4px 10px', borderRadius: '99px' }}>
                   {selectedPost.category}
                 </span>
-                <button onClick={() => setSelectedPost(null)}
-                  style={{ marginLeft: 'auto', width: '28px', height: '28px',
-                    border: 'none', background: '#f2f4f6', borderRadius: '8px',
-                    cursor: 'pointer', fontSize: '13px', color: '#8b95a1' }}>✕</button>
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
+                  {isAdmin && (
+                    <button onClick={e => { handleDeletePost(e, selectedPost.id); setSelectedPost(null) }}
+                      style={{ height: '28px', padding: '0 10px', border: '1px solid #fecaca',
+                        background: '#fff5f5', color: '#f04452', borderRadius: '8px',
+                        fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      🗑 삭제
+                    </button>
+                  )}
+                  <button onClick={() => setSelectedPost(null)}
+                    style={{ width: '28px', height: '28px', border: 'none',
+                      background: '#f2f4f6', borderRadius: '8px',
+                      cursor: 'pointer', fontSize: '13px', color: '#8b95a1' }}>✕</button>
+                </div>
               </div>
             </div>
 
@@ -330,14 +371,12 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
               </div>
 
               {/* 작성자 + 좋아요 */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                marginBottom: '24px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <div style={{ width: '32px', height: '32px', borderRadius: '50%',
                     background: COLORS[selectedPost.id % COLORS.length],
                     color: '#fff', fontSize: '12px', fontWeight: 700,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: 'pointer' }}
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                     onClick={() => setProfileUser({
                       nickname: selectedPost.profiles?.nickname ?? '익명',
                       color: COLORS[selectedPost.id % COLORS.length]
@@ -367,7 +406,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                     cursor: likedIds.has(selectedPost.id) ? 'default' : 'pointer',
                     fontFamily: 'inherit' }}>
                   {likedIds.has(selectedPost.id) ? '♥' : '♡'} {selectedPost.likes_count}
-                  {likedIds.has(selectedPost.id) && <span style={{ fontSize: '10px' }}>좋아요 완료</span>}
+                  {likedIds.has(selectedPost.id) && <span style={{ fontSize: '10px' }}>완료</span>}
                 </button>
               </div>
 
@@ -377,7 +416,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                   댓글 {comments.length}개
                 </div>
 
-                {/* 댓글 입력 */}
                 {currentUser ? (
                   <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
                     <input value={commentText} onChange={e => setCommentText(e.target.value)}
@@ -398,7 +436,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                   </div>
                 )}
 
-                {/* 댓글 목록 */}
                 {commentLoading ? (
                   <div style={{ textAlign: 'center', padding: '20px', color: '#8b95a1', fontSize: '13px' }}>
                     로딩 중...

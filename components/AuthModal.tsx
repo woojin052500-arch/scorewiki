@@ -144,7 +144,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
               <input type="checkbox" id="agree" checked={agreed} onChange={e => setAgreed(e.target.checked)}
                 style={{ marginTop: '2px', cursor: 'pointer' }} />
               <label htmlFor="agree" style={{ fontSize: '12px', color: '#4e5968', cursor: 'pointer', lineHeight: 1.5 }}>
-                <span style={{ color: '#f04452', fontWeight: 700' }}>[필수]</span> 개인정보 수집 및 이용에 동의합니다.
+                <span style={{ color: '#f04452', fontWeight: 700 }}>[필수]</span> 개인정보 수집 및 이용에 동의합니다.
               </label>
             </div>
             <button onClick={() => setShowPrivacy(!showPrivacy)}

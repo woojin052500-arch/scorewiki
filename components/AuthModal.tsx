@@ -13,8 +13,7 @@ type Mode = 'login' | 'signup'
 function validatePassword(pw: string): string {
   if (pw.length < 8) return '비밀번호는 8자 이상이어야 해요.'
   if (/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(pw)) return '비밀번호에 한글은 사용할 수 없어요.'
-  const allowedSpecial = /^[a-zA-Z0-9!@]*$/
-  if (!allowedSpecial.test(pw)) return '특수문자는 !! 와 @@ 만 사용 가능해요.'
+  if (!/^[a-zA-Z0-9!@]*$/.test(pw)) return '특수문자는 ! 와 @ 만 사용 가능해요.'
   return ''
 }
 
@@ -23,6 +22,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [nickname, setNickname] = useState('')
+  const [agreed, setAgreed] = useState(false)
+  const [showPrivacy, setShowPrivacy] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [pwError, setPwError] = useState('')
@@ -39,6 +40,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
     if (!email || !password) { setError('이메일과 비밀번호를 입력해주세요.'); return }
     if (mode === 'signup') {
       if (!nickname) { setError('닉네임을 입력해주세요.'); return }
+      if (!agreed) { setError('개인정보 수집에 동의해주세요.'); return }
       const pwErr = validatePassword(password)
       if (pwErr) { setError(pwErr); return }
     }
@@ -80,7 +82,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div style={{ background: '#fff', borderRadius: '20px', padding: '32px 28px',
-        width: '100%', maxWidth: '360px', position: 'relative' }}>
+        width: '100%', maxWidth: '360px', position: 'relative', maxHeight: '90vh', overflowY: 'auto' }}>
 
         <button onClick={onClose} style={{ position: 'absolute', top: '18px', right: '18px',
           width: '28px', height: '28px', border: 'none', background: '#f2f4f6',
@@ -129,8 +131,37 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: Props) {
         </div>
 
         {mode === 'signup' && (
-          <div style={{ fontSize: '11px', color: pwError ? '#f04452' : '#8b95a1', marginBottom: '12px', minHeight: '16px' }}>
-            {pwError || '특수문자는 !! 와 @@ 만 사용 가능해요.'}
+          <div style={{ fontSize: '11px', color: pwError ? '#f04452' : '#8b95a1',
+            marginBottom: '16px', minHeight: '16px' }}>
+            {pwError || '특수문자는 ! 와 @ 만 사용 가능해요.'}
+          </div>
+        )}
+
+        {/* 개인정보 동의 */}
+        {mode === 'signup' && (
+          <div style={{ background: '#f8f9fa', borderRadius: '10px', padding: '12px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
+              <input type="checkbox" id="agree" checked={agreed} onChange={e => setAgreed(e.target.checked)}
+                style={{ marginTop: '2px', cursor: 'pointer' }} />
+              <label htmlFor="agree" style={{ fontSize: '12px', color: '#4e5968', cursor: 'pointer', lineHeight: 1.5 }}>
+                <span style={{ color: '#f04452', fontWeight: 700' }}>[필수]</span> 개인정보 수집 및 이용에 동의합니다.
+              </label>
+            </div>
+            <button onClick={() => setShowPrivacy(!showPrivacy)}
+              style={{ fontSize: '11px', color: '#3182f6', border: 'none', background: 'transparent',
+                cursor: 'pointer', padding: '0', textDecoration: 'underline' }}>
+              {showPrivacy ? '접기' : '개인정보처리방침 보기'}
+            </button>
+            {showPrivacy && (
+              <div style={{ marginTop: '8px', fontSize: '11px', color: '#8b95a1', lineHeight: 1.7,
+                maxHeight: '120px', overflowY: 'auto', background: '#fff', borderRadius: '8px', padding: '10px' }}>
+                <strong>수집 항목:</strong> 이메일, 닉네임<br/>
+                <strong>수집 목적:</strong> 회원 식별 및 서비스 제공<br/>
+                <strong>보유 기간:</strong> 회원 탈퇴 시까지<br/>
+                <strong>제3자 제공:</strong> 없음<br/><br/>
+                본 서비스는 ScoreWiki가 운영하며, 수집된 정보는 서비스 제공 목적 외로 사용되지 않습니다.
+              </div>
+            )}
           </div>
         )}
 

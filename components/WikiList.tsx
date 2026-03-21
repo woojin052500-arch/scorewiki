@@ -11,33 +11,18 @@ interface Props {
   isUnlocked: boolean
 }
 
-interface Comment {
-  id: number
-  post_id: number
-  author_id: string | null
-  parent_id: number | null
-  content: string
-  created_at: string
-  profiles?: { nickname: string }
-  replies?: Comment[]
-}
-
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
+const PAGE_SIZE = 10
 
 export default function WikiList({ refreshTrigger, search, activeTab, sort, isUnlocked }: Props) {
   const router = useRouter()
   const [posts, setPosts] = useState<WikiPost[]>([])
   const [loading, setLoading] = useState(true)
   const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
-  const [selectedPost, setSelectedPost] = useState<WikiPost | null>(null)
-  const [comments, setComments] = useState<Comment[]>([])
-  const [commentText, setCommentText] = useState('')
-  const [replyTo, setReplyTo] = useState<number | null>(null)
-  const [replyText, setReplyText] = useState('')
-  const [commentLoading, setCommentLoading] = useState(false)
-  const [currentUser, setCurrentUser] = useState<any>(null)
-  const [profileUser, setProfileUser] = useState<any>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [currentUser, setCurrentUser] = useState<any>(null)
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentUser(data.user))
@@ -45,22 +30,28 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
   }, [])
 
   useEffect(() => {
+    setPage(1)
+  }, [search, activeTab, sort, refreshTrigger])
+
+  useEffect(() => {
     const fetchPosts = async () => {
       setLoading(true)
       let q = supabase
         .from('wiki_posts')
-        .select('*')
+        .select('*', { count: 'exact' })
         .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
+        .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
       if (activeTab !== '전체') q = q.eq('category', activeTab)
       if (search) q = q.ilike('school_name', `%${search}%`)
-      const { data, error } = await q
+      const { data, error, count } = await q
       if (error) console.error('fetch error:', error)
       if (data) setPosts(data)
       else setPosts([])
+      if (count !== null) setTotal(count)
       setLoading(false)
     }
     fetchPosts()
-  }, [search, activeTab, sort, refreshTrigger])
+  }, [search, activeTab, sort, refreshTrigger, page])
 
   useEffect(() => {
     const fetchLikes = async () => {
@@ -72,24 +63,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     }
     fetchLikes()
   }, [refreshTrigger])
-
-  const fetchComments = async (postId: number) => {
-    setCommentLoading(true)
-    const { data } = await supabase
-      .from('comments').select('*, profiles(nickname)')
-      .eq('post_id', postId).is('parent_id', null)
-      .order('created_at', { ascending: true })
-    if (data) {
-      const withReplies = await Promise.all(data.map(async (c: Comment) => {
-        const { data: replies } = await supabase
-          .from('comments').select('*, profiles(nickname)')
-          .eq('parent_id', c.id).order('created_at', { ascending: true })
-        return { ...c, replies: replies || [] }
-      }))
-      setComments(withReplies)
-    }
-    setCommentLoading(false)
-  }
 
   const handlePostClick = (post: WikiPost) => {
     if (!isUnlocked) return
@@ -104,7 +77,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     setLikedIds(prev => new Set(prev).add(post.id))
     const newCount = post.likes_count + 1
     setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: newCount } : p))
-    if (selectedPost?.id === post.id) setSelectedPost(prev => prev ? { ...prev, likes_count: newCount } : null)
     await supabase.from('post_likes').insert({ post_id: post.id, user_id: user.id })
     await supabase.from('wiki_posts').update({ likes_count: newCount }).eq('id', post.id)
   }
@@ -113,39 +85,8 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     e.stopPropagation()
     if (!confirm('정말 삭제할까요?')) return
     setPosts(prev => prev.filter(p => p.id !== postId))
-    if (selectedPost?.id === postId) setSelectedPost(null)
     const { error } = await supabase.from('wiki_posts').delete().eq('id', postId)
-    if (error) {
-      alert('삭제 실패: ' + error.message)
-      const { data } = await supabase.from('wiki_posts').select('*')
-        .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
-      if (data) setPosts(data)
-    }
-  }
-
-  const handleComment = async () => {
-    if (!commentText.trim() || !currentUser) return
-    await supabase.from('comments').insert({
-      post_id: selectedPost!.id, author_id: currentUser.id,
-      parent_id: null, content: commentText.trim()
-    })
-    setCommentText('')
-    fetchComments(selectedPost!.id)
-  }
-
-  const handleReply = async (parentId: number) => {
-    if (!replyText.trim() || !currentUser) return
-    await supabase.from('comments').insert({
-      post_id: selectedPost!.id, author_id: currentUser.id,
-      parent_id: parentId, content: replyText.trim()
-    })
-    setReplyText(''); setReplyTo(null)
-    fetchComments(selectedPost!.id)
-  }
-
-  const handleDeleteComment = async (commentId: number) => {
-    await supabase.from('comments').delete().eq('id', commentId)
-    fetchComments(selectedPost!.id)
+    if (error) alert('삭제 실패: ' + error.message)
   }
 
   const catStyle: Record<string, { background: string; color: string }> = {
@@ -154,55 +95,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     '팁':  { background: '#fff8eb', color: '#92510b' },
   }
 
-  const CommentItem = ({ c, depth = 0 }: { c: Comment, depth?: number }) => {
-    const nick = c.profiles?.nickname ?? '익명'
-    const date = new Date(c.created_at)
-    const dateStr = `${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`
-    const isOwn = currentUser?.id === c.author_id
-    return (
-      <div style={{ marginLeft: depth > 0 ? '28px' : '0', marginBottom: '8px' }}>
-        <div style={{ background: depth > 0 ? '#f8f9fa' : '#f2f4f6', borderRadius: '10px',
-          padding: '10px 12px', borderLeft: depth > 0 ? '3px solid #3182f6' : 'none' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-            <div style={{ width: '16px', height: '16px', borderRadius: '50%',
-              background: COLORS[c.id % COLORS.length], color: '#fff', fontSize: '8px', fontWeight: 700,
-              display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {nick[0].toUpperCase()}
-            </div>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#191f28' }}>{nick}</span>
-            <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>{dateStr}</span>
-            {(isOwn || isAdmin) && (
-              <button onClick={() => handleDeleteComment(c.id)}
-                style={{ fontSize: '11px', color: '#f04452', border: 'none',
-                  background: 'transparent', cursor: 'pointer', padding: '0' }}>삭제</button>
-            )}
-          </div>
-          <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.6 }}>{c.content}</div>
-          {depth === 0 && currentUser && (
-            <button onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}
-              style={{ fontSize: '11px', color: '#3182f6', border: 'none',
-                background: 'transparent', cursor: 'pointer', marginTop: '4px', padding: '0' }}>
-              {replyTo === c.id ? '취소' : '↩ 답글'}
-            </button>
-          )}
-        </div>
-        {replyTo === c.id && (
-          <div style={{ display: 'flex', gap: '6px', marginTop: '6px', marginLeft: '28px' }}>
-            <input value={replyText} onChange={e => setReplyText(e.target.value)}
-              placeholder="답글 입력..." onKeyDown={e => e.key === 'Enter' && handleReply(c.id)}
-              style={{ flex: 1, background: '#f2f4f6', border: '1px solid #e5e8eb',
-                borderRadius: '8px', padding: '8px 10px', fontSize: '12px',
-                fontFamily: 'inherit', outline: 'none' }} />
-            <button onClick={() => handleReply(c.id)}
-              style={{ height: '34px', padding: '0 12px', background: '#3182f6', color: '#fff',
-                border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
-                cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>등록</button>
-          </div>
-        )}
-        {c.replies?.map(r => <div key={r.id}><CommentItem c={r} depth={1} /></div>)}
-      </div>
-    )
-  }
+  const totalPages = Math.ceil(total / PAGE_SIZE)
 
   if (loading) return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -292,31 +185,54 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
         })}
       </div>
 
-      {/* 프로필 모달 */}
-      {profileUser && (
-        <div onClick={() => setProfileUser(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 70,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-          <div onClick={e => e.stopPropagation()}
-            style={{ background: '#fff', borderRadius: '20px', padding: '32px 28px',
-              width: '100%', maxWidth: '280px', textAlign: 'center',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }}>
-            <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: profileUser.color,
-              color: '#fff', fontSize: '24px', fontWeight: 800, display: 'flex', alignItems: 'center',
-              justifyContent: 'center', margin: '0 auto 12px' }}>
-              {profileUser.nickname[0].toUpperCase()}
-            </div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#191f28', marginBottom: '4px' }}>
-              {profileUser.nickname}
-            </div>
-            <div style={{ fontSize: '12px', color: '#8b95a1', marginBottom: '20px' }}>ScoreWiki 유저</div>
-            <button onClick={() => setProfileUser(null)}
-              style={{ width: '100%', height: '40px', background: '#f2f4f6', border: 'none',
-                borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-                color: '#4e5968', fontFamily: 'inherit' }}>닫기</button>
-          </div>
+      {/* 페이지네이션 */}
+      {totalPages > 1 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',
+          gap: '6px', marginTop: '20px' }}>
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
+            style={{ width: '32px', height: '32px', border: '1px solid #e5e8eb',
+              background: page === 1 ? '#f2f4f6' : '#fff', borderRadius: '8px',
+              fontSize: '14px', cursor: page === 1 ? 'not-allowed' : 'pointer',
+              color: page === 1 ? '#c7cdd4' : '#4e5968', display: 'flex',
+              alignItems: 'center', justifyContent: 'center' }}>
+            ‹
+          </button>
+
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+            .reduce((acc: (number | string)[], p, idx, arr) => {
+              if (idx > 0 && (p as number) - (arr[idx - 1] as number) > 1) acc.push('...')
+              acc.push(p)
+              return acc
+            }, [])
+            .map((p, idx) => (
+              p === '...'
+                ? <span key={`dot-${idx}`} style={{ fontSize: '13px', color: '#8b95a1', padding: '0 4px' }}>...</span>
+                : <button key={p} onClick={() => setPage(p as number)}
+                    style={{ width: '32px', height: '32px', border: '1px solid #e5e8eb',
+                      background: page === p ? '#3182f6' : '#fff', borderRadius: '8px',
+                      fontSize: '13px', fontWeight: page === p ? 700 : 400,
+                      cursor: 'pointer', color: page === p ? '#fff' : '#4e5968',
+                      fontFamily: 'inherit' }}>
+                    {p}
+                  </button>
+            ))}
+
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
+            style={{ width: '32px', height: '32px', border: '1px solid #e5e8eb',
+              background: page === totalPages ? '#f2f4f6' : '#fff', borderRadius: '8px',
+              fontSize: '14px', cursor: page === totalPages ? 'not-allowed' : 'pointer',
+              color: page === totalPages ? '#c7cdd4' : '#4e5968', display: 'flex',
+              alignItems: 'center', justifyContent: 'center' }}>
+            ›
+          </button>
         </div>
       )}
+
+      {/* 페이지 정보 */}
+      <div style={{ textAlign: 'center', fontSize: '12px', color: '#8b95a1', marginTop: '8px' }}>
+        전체 {total}개 · {page}/{totalPages} 페이지
+      </div>
     </>
   )
 }

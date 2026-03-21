@@ -42,7 +42,7 @@ export default function AdminPanel({ isAdmin }: Props) {
     setPostsLoading(true)
     const { data } = await supabase
       .from('wiki_posts')
-      .select('*, profiles(nickname)')
+      .select('*')
       .order('created_at', { ascending: false })
     if (data) setPosts(data)
     setPostsLoading(false)
@@ -148,7 +148,6 @@ export default function AdminPanel({ isAdmin }: Props) {
               maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column',
               boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
 
-            {/* 헤더 */}
             <div style={{ padding: '20px 24px 0', borderBottom: '1px solid #f2f4f6', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
                 <span style={{ fontSize: '16px', fontWeight: 800, color: '#191f28' }}>⚙️ 관리자 패널</span>
@@ -184,10 +183,8 @@ export default function AdminPanel({ isAdmin }: Props) {
               </div>
             </div>
 
-            {/* 콘텐츠 */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
 
-              {/* 게시글 관리 */}
               {tab === 'posts' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {postsLoading ? (
@@ -232,7 +229,7 @@ export default function AdminPanel({ isAdmin }: Props) {
                             </span>
                             <span style={{ fontSize: '11px', color: '#8b95a1' }}>{post.category}</span>
                             <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>
-                              {post.profiles?.nickname ?? '익명'} · {new Date(post.created_at).toLocaleDateString('ko-KR')}
+                              {post.author_nickname ?? '익명'} · {new Date(post.created_at).toLocaleDateString('ko-KR')}
                             </span>
                           </div>
                           <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.6,
@@ -265,7 +262,6 @@ export default function AdminPanel({ isAdmin }: Props) {
                 </div>
               )}
 
-              {/* 공지 관리 - 최고관리자만 */}
               {tab === 'notices' && canManageNotices(userRole) && (
                 <div>
                   <div style={{ background: '#f8f9fa', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>

@@ -14,6 +14,12 @@ export default function NoticePopup() {
   const [closed, setClosed] = useState(false)
 
   useEffect(() => {
+    const hidden = localStorage.getItem('notice_hidden_until')
+    if (hidden && new Date(hidden) > new Date()) {
+      setClosed(true)
+      return
+    }
+
     const fetch = async () => {
       const { data } = await supabase
         .from('notices')
@@ -24,6 +30,15 @@ export default function NoticePopup() {
     }
     fetch()
   }, [])
+
+  const handleClose = () => setClosed(true)
+
+  const handleHideToday = () => {
+    const tomorrow = new Date()
+    tomorrow.setHours(23, 59, 59, 999)
+    localStorage.setItem('notice_hidden_until', tomorrow.toISOString())
+    setClosed(true)
+  }
 
   if (closed || notices.length === 0) return null
 
@@ -60,6 +75,12 @@ export default function NoticePopup() {
 
         {/* 버튼 */}
         <div style={{ display: 'flex', gap: '8px' }}>
+          <button onClick={handleHideToday}
+            style={{ flex: 1, height: '42px', background: '#f2f4f6', color: '#8b95a1',
+              border: 'none', borderRadius: '10px', fontSize: '12px', fontWeight: 600,
+              cursor: 'pointer', fontFamily: 'inherit' }}>
+            오늘 안 보기
+          </button>
           {notices.length > 1 && current < notices.length - 1 && (
             <button onClick={() => setCurrent(c => c + 1)}
               style={{ flex: 1, height: '42px', background: '#f2f4f6', color: '#4e5968',
@@ -68,7 +89,7 @@ export default function NoticePopup() {
               다음 공지
             </button>
           )}
-          <button onClick={() => setClosed(true)}
+          <button onClick={handleClose}
             style={{ flex: 1, height: '42px', background: '#3182f6', color: '#fff',
               border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: 700,
               cursor: 'pointer', fontFamily: 'inherit' }}>

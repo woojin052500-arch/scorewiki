@@ -9,42 +9,29 @@ interface Props {
 }
 
 export default function KakaoAd({ adUnit, width, height, style }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  const loaded = useRef(false)
 
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!ref.current || loaded.current) return
+    loaded.current = true
 
-    // ins 태그 동적 생성
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
     ins.style.display = 'none'
     ins.setAttribute('data-ad-unit', adUnit)
     ins.setAttribute('data-ad-width', String(width))
     ins.setAttribute('data-ad-height', String(height))
-    containerRef.current.appendChild(ins)
+    ref.current.appendChild(ins)
 
-    // 스크립트 로드
-    const existing = document.querySelector('script[src="//t1.daumcdn.net/kas/static/ba.min.js"]')
-    if (!existing) {
-      const script = document.createElement('script')
-      script.src = '//t1.daumcdn.net/kas/static/ba.min.js'
-      script.async = true
-      script.type = 'text/javascript'
-      document.body.appendChild(script)
-    }
-  }, [adUnit, width, height])
+    const script = document.createElement('script')
+    script.type = 'text/javascript'
+    script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
+    script.async = true
+    ref.current.appendChild(script)
+  }, [])
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        width: '100%',
-        minHeight: `${height}px`,
-        ...style
-      }}
-    />
+    <div ref={ref} style={{ display: 'flex', justifyContent: 'center', width: '100%', minHeight: `${height}px`, ...style }} />
   )
 }

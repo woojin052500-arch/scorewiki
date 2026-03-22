@@ -2,21 +2,34 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import { TierBadge } from '@/lib/tier'
+import { TierBadge, SpecialBadge, isSpecialContributor } from '@/lib/tier'
 
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 
 export default function ProfilePage({ params }: { params: { id: string } }) {
   const router = useRouter()
   const [profile, setProfile] = useState<any>(null)
+  const [profileEmail, setProfileEmail] = useState<string>('')
   const [posts, setPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [isOwn, setIsOwn] = useState(false)
+  const [editingInstagram, setEditingInstagram] = useState(false)
+  const [instagramInput, setInstagramInput] = useState('')
 
   useEffect(() => {
     const init = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user?.id === params.id) setIsOwn(true)
+
       const { data: profileData } = await supabase
         .from('profiles').select('*').eq('id', params.id).single()
       setProfile(profileData)
+      setInstagramInput(profileData?.instagram ?? '')
+
+      // 이메일은 본인 or 관리자만 알 수 있으니 auth에서 가져오기 (본인인 경우)
+      if (user?.id === params.id) {
+        setProfileEmail(user.email ?? '')
+      }
 
       const { data: postsData } = await supabase
         .from('wiki_posts').select('*')
@@ -28,6 +41,13 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
     }
     init()
   }, [params.id])
+
+  const handleSaveInstagram = async () => {
+    const val = instagramInput.replace('@', '').trim()
+    await supabase.from('profiles').update({ instagram: val }).eq('id', params.id)
+    setProfile((prev: any) => ({ ...prev, instagram: val }))
+    setEditingInstagram(false)
+  }
 
   const catStyle: Record<string, { background: string; color: string }> = {
     '면접': { background: '#eef2ff', color: '#4f46e5' },
@@ -48,6 +68,7 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
   )
 
   const color = COLORS[params.id.charCodeAt(0) % COLORS.length]
+  const special = isSpecialContributor(profileEmail) || isSpecialContributor(profile.email)
 
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
@@ -69,20 +90,85 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
         {/* 프로필 카드 */}
         <div style={{ background: '#fff', borderRadius: '20px', padding: '32px 24px',
           marginBottom: '16px', textAlign: 'center', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+
+          {/* 아바타 */}
           <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: color,
             color: '#fff', fontSize: '28px', fontWeight: 800, display: 'flex',
             alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
             {profile.nickname[0].toUpperCase()}
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#191f28', marginBottom: '8px' }}>
-            {profile.nickname}
+
+          {/* 인스타 ID */}
+          {profile.instagram ? (
+            <div style={{ fontSize: '13px', color: '#8b95a1', marginBottom: '4px' }}>
+              @{profile.instagram}
+            </div>
+          ) : isOwn && (
+            <button onClick={() => setEditingInstagram(true)}
+              style={{ fontSize: '12px', color: '#3182f6', border: 'none', background: 'transparent',
+                cursor: 'pointer', marginBottom: '4px', textDecoration: 'underline', fontFamily: 'inherit' }}>
+              + 인스타그램 ID 추가
+            </button>
+          )}
+
+          {/* 인스타 편집 */}
+          {editingInstagram && (
+            <div style={{ display: 'flex', gap: '6px', marginBottom: '8px', justifyContent: 'center' }}>
+              <input value={instagramInput} onChange={e => setInstagramInput(e.target.value)}
+                placeholder="인스타 ID (@ 제외)"
+                style={{ height: '32px', padding: '0 10px', border: '1.5px solid #e5e8eb',
+                  borderRadius: '8px', fontSize: '13px', outline: 'none', fontFamily: 'inherit',
+                  background: '#f2f4f6' }} />
+              <button onClick={handleSaveInstagram}
+                style={{ height: '32px', padding: '0 12px', background: '#3182f6', color: '#fff',
+                  border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
+                  cursor: 'pointer', fontFamily: 'inherit' }}>저장</button>
+              <button onClick={() => setEditingInstagram(false)}
+                style={{ height: '32px', padding: '0 10px', background: '#f2f4f6', color: '#8b95a1',
+                  border: 'none', borderRadius: '8px', fontSize: '12px', cursor: 'pointer',
+                  fontFamily: 'inherit' }}>취소</button>
+            </div>
+          )}
+
+          {/* 닉네임 + 뱃지 */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',
+            gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '20px', fontWeight: 800, color: '#191f28' }}>
+              {profile.nickname}
+            </span>
+            {special
+              ? <SpecialBadge />
+              : <TierBadge totalLikes={profile.total_likes ?? 0} size="md" />
+            }
           </div>
-          <div style={{ marginBottom: '8px' }}>
-            <TierBadge totalLikes={profile.total_likes ?? 0} size="md" />
-          </div>
+
+          {/* 인스타 링크 */}
+          {profile.instagram && (
+            <a href={`https://instagram.com/${profile.instagram}`} target="_blank" rel="noopener noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px',
+                color: '#e1306c', textDecoration: 'none', marginBottom: '12px',
+                padding: '4px 10px', background: '#fff0f5', borderRadius: '99px',
+                border: '1px solid #fecdd3' }}>
+              📸 Instagram
+            </a>
+          )}
+
+          {/* 본인이면 인스타 수정 버튼 */}
+          {isOwn && profile.instagram && !editingInstagram && (
+            <div style={{ marginBottom: '12px' }}>
+              <button onClick={() => setEditingInstagram(true)}
+                style={{ fontSize: '11px', color: '#8b95a1', border: 'none', background: 'transparent',
+                  cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}>
+                인스타 수정
+              </button>
+            </div>
+          )}
+
           <div style={{ fontSize: '12px', color: '#8b95a1', marginBottom: '20px' }}>
-            총 받은 좋아요 {profile.total_likes ?? 0}개 · {new Date(profile.created_at).toLocaleDateString('ko-KR')} 가입
+            {new Date(profile.created_at).toLocaleDateString('ko-KR')} 가입
           </div>
+
+          {/* 통계 */}
           <div style={{ display: 'flex', justifyContent: 'center', gap: '32px' }}>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#191f28' }}>{posts.length}</div>

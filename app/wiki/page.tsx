@@ -15,7 +15,7 @@ export default function WikiPage() {
   const [user, setUser] = useState<any>(null)
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState('전체')
-  const [sort, setSort] = useState<'recent' | 'likes' | 'score'>('recent')
+  const [sort, setSort] = useState<'recent' | 'likes' | 'score'>('score')
   const [authOpen, setAuthOpen] = useState(false)
   const [postOpen, setPostOpen] = useState(false)
   const [listKey, setListKey] = useState(0)

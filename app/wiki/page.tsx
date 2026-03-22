@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { supabase, getIsAdmin } from '@/lib/supabase'
 import AuthModal from '@/components/AuthModal'
 import WikiList from '@/components/WikiList'
@@ -12,6 +13,7 @@ import NoticePopup from '@/components/NoticePopup'
 const TABS = ['전체', '면접', '내신', '팁'] as const
 
 export default function WikiPage() {
+  const router = useRouter()
   const [user, setUser] = useState<any>(null)
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState('전체')
@@ -78,6 +80,12 @@ export default function WikiPage() {
                 minWidth: '160px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', overflow: 'hidden', zIndex: 100 }}>
                 <div style={{ padding: '11px 14px', fontSize: '12px', color: '#8b95a1',
                   borderBottom: '1px solid #f2f4f6' }}>{user.email}</div>
+                <button onClick={() => router.push(`/profile/${user.id}`)}
+                  style={{ width: '100%', padding: '11px 14px', border: 'none',
+                    background: 'transparent', fontSize: '13px', color: '#191f28',
+                    cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                  내 프로필
+                </button>
                 <button onClick={() => { supabase.auth.signOut(); setUserMenuOpen(false) }}
                   style={{ width: '100%', padding: '11px 14px', border: 'none',
                     background: 'transparent', fontSize: '13px', color: '#f04452',
@@ -126,6 +134,71 @@ export default function WikiPage() {
       {/* 네비 바로 아래 광고 */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', padding: '10px 0' }}>
         <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+      </div>
+
+      {/* 최상위 개발 기여자 배너 */}
+      <div
+        onClick={() => router.push('/profile/2dfd8ee8-ebfe-4d70-91c7-a72b757c66c5')}
+        style={{
+          background: 'linear-gradient(135deg, #1a0a00 0%, #3d2000 30%, #7c5200 60%, #3d2000 80%, #1a0a00 100%)',
+          padding: '12px 20px', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', gap: '12px',
+          borderBottom: '1px solid rgba(255,215,0,0.3)',
+          boxShadow: '0 2px 12px rgba(255,180,0,0.2)',
+          position: 'relative', overflow: 'hidden',
+        }}>
+
+        {/* 배경 글로우 */}
+        <div style={{ position: 'absolute', inset: 0,
+          background: 'radial-gradient(ellipse at center, rgba(255,215,0,0.15) 0%, transparent 70%)',
+          pointerEvents: 'none' }} />
+
+        {/* 아바타 */}
+        <div style={{ width: '40px', height: '40px', borderRadius: '50%',
+          background: 'linear-gradient(135deg, #ffd700, #b8860b)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: '18px', fontWeight: 800, color: '#1a0a00',
+          flexShrink: 0, boxShadow: '0 0 10px rgba(255,215,0,0.6)',
+          border: '2px solid rgba(255,236,139,0.8)' }}>
+          백
+        </div>
+
+        {/* 텍스트 */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '14px', fontWeight: 800, color: '#fff',
+              textShadow: '0 0 8px rgba(255,215,0,0.5)' }}>
+              백상하
+            </span>
+            <span style={{
+              fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '99px',
+              background: 'linear-gradient(135deg, #b8860b, #ffd700, #ffec8b, #ffd700, #b8860b)',
+              color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.4)',
+              boxShadow: '0 0 8px rgba(255,215,0,0.7)',
+              border: '1px solid rgba(255,236,139,0.5)',
+            }}>
+              🚀 최상위 개발 기여자
+            </span>
+          </div>
+          <div style={{ fontSize: '11px', color: 'rgba(255,215,0,0.7)', marginTop: '2px' }}>
+            @dev.grade3 · ScoreWiki 후원자
+          </div>
+        </div>
+
+        {/* 파티클 */}
+        <span style={{ position: 'absolute', top: '6px', right: '60px', fontSize: '10px',
+          color: '#ffd700', filter: 'drop-shadow(0 0 3px #ffd700)' }}>✦</span>
+        <span style={{ position: 'absolute', bottom: '6px', right: '80px', fontSize: '8px',
+          color: '#f59e0b' }}>✦</span>
+        <span style={{ position: 'absolute', top: '8px', right: '30px', fontSize: '7px',
+          color: '#ffec8b' }}>•</span>
+        <span style={{ position: 'absolute', bottom: '8px', right: '40px', fontSize: '9px',
+          color: '#ffd700', filter: 'drop-shadow(0 0 2px #ffd700)' }}>★</span>
+        <span style={{ position: 'absolute', top: '50%', left: '50%', fontSize: '8px',
+          color: 'rgba(255,215,0,0.4)' }}>✦</span>
+
+        {/* 화살표 */}
+        <div style={{ fontSize: '16px', color: 'rgba(255,215,0,0.6)', flexShrink: 0 }}>›</div>
       </div>
 
       <div style={{ display: 'flex' }}>
@@ -217,7 +290,7 @@ export default function WikiPage() {
           <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #e5e8eb',
             textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2 }}>
             <div>© 2026 염우진 · All rights reserved</div>
-            <div>woojin052501@gmail.com · @wjedulab_official</div>
+            <div>woojin052501@gmail.com · @adlink_official</div>
           </div>
         </main>
       </div>

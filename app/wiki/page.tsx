@@ -15,7 +15,7 @@ export default function WikiPage() {
   const [user, setUser] = useState<any>(null)
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState('전체')
-  const [sort, setSort] = useState<'recent' | 'likes'>('recent')
+  const [sort, setSort] = useState<'recent' | 'likes' | 'score'>('recent')
   const [authOpen, setAuthOpen] = useState(false)
   const [postOpen, setPostOpen] = useState(false)
   const [listKey, setListKey] = useState(0)
@@ -155,7 +155,6 @@ export default function WikiPage() {
         {/* 메인 */}
         <main style={{ flex: 1, padding: isMobile ? '16px 14px' : '24px 20px', minWidth: 0 }}>
 
-          {/* 랭킹 보드 */}
           <RankingBoard onPostClick={handlePostOpen} />
 
           {/* 검색 */}
@@ -189,13 +188,13 @@ export default function WikiPage() {
           {/* 정렬 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
             <span style={{ fontSize: '12px', color: '#8b95a1' }}>정렬</span>
-            {(['recent', 'likes'] as const).map(s => (
+            {(['recent', 'likes', 'score'] as const).map(s => (
               <button key={s} onClick={() => setSort(s)}
                 style={{ height: '28px', padding: '0 12px', borderRadius: '99px',
                   border: '1px solid #e5e8eb', background: sort === s ? '#191f28' : 'transparent',
                   fontSize: '12px', fontWeight: sort === s ? 700 : 500,
                   color: sort === s ? '#fff' : '#8b95a1', cursor: 'pointer', fontFamily: 'inherit' }}>
-                {s === 'recent' ? '최신순' : '좋아요순'}
+                {s === 'recent' ? '최신순' : s === 'likes' ? '좋아요순' : '정확도순'}
               </button>
             ))}
           </div>
@@ -209,7 +208,7 @@ export default function WikiPage() {
             isUnlocked={true}
           />
 
-          {/* 리스트 하단 광고 */}
+          {/* 하단 광고 */}
           <div style={{ marginTop: '24px' }}>
             <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
           </div>

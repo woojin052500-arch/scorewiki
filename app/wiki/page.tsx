@@ -217,7 +217,7 @@ export default function WikiPage() {
           <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #e5e8eb',
             textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2 }}>
             <div>© 2026 염우진 · All rights reserved</div>
-            <div>woojin052501@gmail.com · @adlink_official</div>
+            <div>woojin052501@gmail.com · @wjadlink_official</div>
           </div>
         </main>
       </div>

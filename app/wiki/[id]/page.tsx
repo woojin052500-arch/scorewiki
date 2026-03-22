@@ -1,7 +1,8 @@
 'use client'
 import React, { useEffect, useState } from 'react'
-import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
+import { supabase, getIsAdmin } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import { TierBadge } from '@/lib/tier'
 
 interface Comment {
   id: number
@@ -10,7 +11,7 @@ interface Comment {
   parent_id: number | null
   content: string
   created_at: string
-  profiles?: { nickname: string; role: string }
+  profiles?: { nickname: string; role: string; total_likes: number }
   replies?: Comment[]
 }
 
@@ -18,7 +19,7 @@ const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 
 export default function PostDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter()
-  const [post, setPost] = useState<WikiPost | null>(null)
+  const [post, setPost] = useState<any>(null)
   const [comments, setComments] = useState<Comment[]>([])
   const [commentText, setCommentText] = useState('')
   const [replyTo, setReplyTo] = useState<number | null>(null)
@@ -38,7 +39,11 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       setCurrentUser(user)
       setIsAdmin(await getIsAdmin())
 
-      const { data } = await supabase.from('wiki_posts').select('*').eq('id', params.id).single()
+      const { data } = await supabase
+        .from('wiki_posts')
+        .select('*, author_profile:profiles!author_id(total_likes)')
+        .eq('id', params.id)
+        .single()
       if (data) {
         setPost(data)
         setEditSchool(data.school_name)
@@ -60,7 +65,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const fetchComments = async () => {
     const { data } = await supabase
       .from('comments')
-      .select('*, profiles(nickname, role)')
+      .select('*, profiles(nickname, role, total_likes)')
       .eq('post_id', params.id)
       .is('parent_id', null)
       .order('created_at', { ascending: true })
@@ -68,7 +73,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       const withReplies = await Promise.all(data.map(async (c: Comment) => {
         const { data: replies } = await supabase
           .from('comments')
-          .select('*, profiles(nickname, role)')
+          .select('*, profiles(nickname, role, total_likes)')
           .eq('parent_id', c.id)
           .order('created_at', { ascending: true })
         return { ...c, replies: replies || [] }
@@ -82,14 +87,14 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     if (likedIds.has(post.id)) return
     setLikedIds(prev => new Set(prev).add(post.id))
     const newCount = post.likes_count + 1
-    setPost(prev => prev ? { ...prev, likes_count: newCount } : null)
+    setPost((prev: any) => prev ? { ...prev, likes_count: newCount } : null)
     await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id })
     await supabase.from('wiki_posts').update({ likes_count: newCount }).eq('id', post.id)
   }
 
   const handleDelete = async () => {
     if (!confirm('정말 삭제할까요?')) return
-    await supabase.from('wiki_posts').delete().eq('id', post!.id)
+    await supabase.from('wiki_posts').delete().eq('id', post.id)
     router.push('/wiki')
   }
 
@@ -97,9 +102,9 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     if (!editSchool.trim() || !editContent.trim()) { alert('학교명과 내용을 입력해주세요.'); return }
     const { error } = await supabase.from('wiki_posts')
       .update({ school_name: editSchool.trim(), category: editCategory, content: editContent.trim() })
-      .eq('id', post!.id)
+      .eq('id', post.id)
     if (error) { alert('수정 실패: ' + error.message); return }
-    setPost(prev => prev ? { ...prev, school_name: editSchool, category: editCategory, content: editContent } : null)
+    setPost((prev: any) => prev ? { ...prev, school_name: editSchool, category: editCategory, content: editContent } : null)
     setEditMode(false)
   }
 
@@ -141,10 +146,8 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const RoleBadge = ({ role }: { role?: string }) => {
     if (!role || role === 'user') return null
     return (
-      <span style={{
-        fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '99px',
-        background: role === 'admin' ? '#191f28' : '#8b5cf6', color: '#fff'
-      }}>
+      <span style={{ fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '99px',
+        background: role === 'admin' ? '#191f28' : '#8b5cf6', color: '#fff' }}>
         {role === 'admin' ? '관리자' : '부관리자'}
       </span>
     )
@@ -167,6 +170,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
             </div>
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#191f28' }}>{nick}</span>
             <RoleBadge role={c.profiles?.role} />
+            <TierBadge totalLikes={c.profiles?.total_likes ?? 0} size="sm" />
             <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>{dateStr}</span>
             {(isOwn || isAdmin) && (
               <button onClick={() => handleDeleteComment(c.id)}
@@ -213,6 +217,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
 
   const isOwner = currentUser?.id === post.author_id
   const isLiked = likedIds.has(post.id)
+  const authorTotalLikes = post.author_profile?.total_likes ?? 0
 
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
@@ -301,8 +306,11 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                 {(post.author_nickname ?? '익명')[0].toUpperCase()}
               </div>
               <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28' }}>
-                  {post.author_nickname ?? '익명'}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#191f28' }}>
+                    {post.author_nickname ?? '익명'}
+                  </span>
+                  <TierBadge totalLikes={authorTotalLikes} size="sm" />
                 </div>
                 <div style={{ fontSize: '11px', color: '#8b95a1' }}>
                   {new Date(post.created_at).toLocaleDateString('ko-KR')}

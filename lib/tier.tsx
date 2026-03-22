@@ -22,25 +22,46 @@ export function getTier(totalLikes: number): Tier {
 
 export function SpecialBadge() {
   return (
-    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-      {/* 파티클 */}
-      <span style={{ position: 'absolute', top: '-8px', left: '-6px', fontSize: '10px', color: '#ffd700' }}>✦</span>
-      <span style={{ position: 'absolute', top: '-6px', right: '10px', fontSize: '8px', color: '#ffd700' }}>✦</span>
-      <span style={{ position: 'absolute', bottom: '-6px', left: '20px', fontSize: '7px', color: '#f59e0b' }}>•</span>
-      <span style={{ position: 'absolute', bottom: '-4px', right: '20px', fontSize: '9px', color: '#ffd700' }}>✦</span>
-      <span style={{ position: 'absolute', top: '0px', right: '-4px', fontSize: '7px', color: '#f59e0b' }}>•</span>
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center',
+      margin: '8px 16px' }}>
+
+      {/* 큰 별 파티클 */}
+      <span style={{ position: 'absolute', top: '-14px', left: '-10px', fontSize: '13px', color: '#ffd700', filter: 'drop-shadow(0 0 4px #ffd700)' }}>✦</span>
+      <span style={{ position: 'absolute', top: '-16px', left: '30%', fontSize: '11px', color: '#fffacd', filter: 'drop-shadow(0 0 3px #ffd700)' }}>★</span>
+      <span style={{ position: 'absolute', top: '-14px', right: '-8px', fontSize: '13px', color: '#ffd700', filter: 'drop-shadow(0 0 4px #ffd700)' }}>✦</span>
+      <span style={{ position: 'absolute', top: '-12px', right: '25%', fontSize: '10px', color: '#ffec8b', filter: 'drop-shadow(0 0 3px #f59e0b)' }}>✦</span>
+
+      {/* 중간 파티클 */}
+      <span style={{ position: 'absolute', top: '-6px', left: '-14px', fontSize: '9px', color: '#f59e0b', filter: 'drop-shadow(0 0 3px #f59e0b)' }}>◆</span>
+      <span style={{ position: 'absolute', top: '-8px', right: '-12px', fontSize: '9px', color: '#ffd700', filter: 'drop-shadow(0 0 3px #ffd700)' }}>◆</span>
+      <span style={{ position: 'absolute', top: '50%', left: '-16px', fontSize: '8px', color: '#ffec8b', filter: 'drop-shadow(0 0 2px #ffd700)' }}>•</span>
+      <span style={{ position: 'absolute', top: '50%', right: '-14px', fontSize: '8px', color: '#ffec8b', filter: 'drop-shadow(0 0 2px #ffd700)' }}>•</span>
+
+      {/* 아래 파티클 */}
+      <span style={{ position: 'absolute', bottom: '-14px', left: '-8px', fontSize: '11px', color: '#ffd700', filter: 'drop-shadow(0 0 4px #ffd700)' }}>✦</span>
+      <span style={{ position: 'absolute', bottom: '-16px', left: '30%', fontSize: '9px', color: '#f59e0b', filter: 'drop-shadow(0 0 3px #f59e0b)' }}>★</span>
+      <span style={{ position: 'absolute', bottom: '-14px', right: '-6px', fontSize: '11px', color: '#ffd700', filter: 'drop-shadow(0 0 4px #ffd700)' }}>✦</span>
+      <span style={{ position: 'absolute', bottom: '-10px', right: '25%', fontSize: '8px', color: '#ffec8b', filter: 'drop-shadow(0 0 2px #ffd700)' }}>◆</span>
+      <span style={{ position: 'absolute', bottom: '-8px', left: '50%', fontSize: '7px', color: '#f59e0b' }}>•</span>
+
+      {/* 좌우 끝 파티클 */}
+      <span style={{ position: 'absolute', top: '-4px', left: '-20px', fontSize: '7px', color: '#ffd700' }}>•</span>
+      <span style={{ position: 'absolute', bottom: '-4px', left: '-18px', fontSize: '6px', color: '#f59e0b' }}>•</span>
+      <span style={{ position: 'absolute', top: '-4px', right: '-18px', fontSize: '7px', color: '#ffd700' }}>•</span>
+      <span style={{ position: 'absolute', bottom: '-4px', right: '-16px', fontSize: '6px', color: '#f59e0b' }}>•</span>
 
       {/* 뱃지 본체 */}
       <span style={{
-        display: 'inline-flex', alignItems: 'center', gap: '5px',
-        fontSize: '13px', fontWeight: 900, padding: '5px 14px',
+        display: 'inline-flex', alignItems: 'center', gap: '6px',
+        fontSize: '13px', fontWeight: 900, padding: '6px 16px',
         borderRadius: '99px',
-        background: 'linear-gradient(135deg, #b8860b 0%, #ffd700 30%, #ffec8b 50%, #ffd700 70%, #b8860b 100%)',
-        boxShadow: '0 0 12px rgba(255,215,0,0.8), 0 0 24px rgba(255,180,0,0.4), inset 0 1px 0 rgba(255,255,255,0.4)',
+        background: 'linear-gradient(135deg, #7c5200 0%, #b8860b 15%, #ffd700 35%, #ffec8b 50%, #ffd700 65%, #b8860b 85%, #7c5200 100%)',
+        boxShadow: '0 0 16px rgba(255,215,0,0.9), 0 0 32px rgba(255,180,0,0.5), 0 0 48px rgba(255,150,0,0.3), inset 0 1px 0 rgba(255,255,255,0.5), inset 0 -1px 0 rgba(0,0,0,0.2)',
         color: '#fff',
-        textShadow: '0 1px 3px rgba(0,0,0,0.4)',
+        textShadow: '0 1px 4px rgba(0,0,0,0.5), 0 0 8px rgba(255,255,255,0.3)',
         letterSpacing: '-0.3px',
-        border: '1px solid rgba(255,255,255,0.3)',
+        border: '1.5px solid rgba(255,236,139,0.6)',
+        filter: 'drop-shadow(0 0 8px rgba(255,215,0,0.6))',
       }}>
         🚀 최상위 개발 기여자
       </span>

@@ -2,12 +2,13 @@
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
+import VoteButtons from '@/components/VoteButtons'
 
 interface Props {
   refreshTrigger: number
   search: string
   activeTab: string
-  sort: 'recent' | 'likes'
+  sort: 'recent' | 'likes' | 'score'
   isUnlocked: boolean
 }
 
@@ -19,6 +20,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
   const [posts, setPosts] = useState<WikiPost[]>([])
   const [loading, setLoading] = useState(true)
   const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
+  const [myVotes, setMyVotes] = useState<Record<number, 'up' | 'down'>>({})
   const [isAdmin, setIsAdmin] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [page, setPage] = useState(1)
@@ -39,7 +41,12 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       let q = supabase
         .from('wiki_posts')
         .select('*', { count: 'exact' })
-        .order(sort === 'likes' ? 'likes_count' : 'created_at', { ascending: false })
+        .order(
+          sort === 'likes' ? 'likes_count' :
+          sort === 'score' ? 'upvotes_count' :
+          'created_at',
+          { ascending: false }
+        )
         .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
       if (activeTab !== '전체') q = q.eq('category', activeTab)
       if (search) q = q.ilike('school_name', `%${search}%`)
@@ -54,14 +61,22 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
   }, [search, activeTab, sort, refreshTrigger, page])
 
   useEffect(() => {
-    const fetchLikes = async () => {
+    const fetchLikesAndVotes = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
       const { data: likes } = await supabase
         .from('post_likes').select('post_id').eq('user_id', user.id)
       if (likes) setLikedIds(new Set(likes.map((l: any) => l.post_id)))
+
+      const { data: votes } = await supabase
+        .from('post_votes').select('post_id, vote_type').eq('user_id', user.id)
+      if (votes) {
+        const map: Record<number, 'up' | 'down'> = {}
+        votes.forEach((v: any) => { map[v.post_id] = v.vote_type })
+        setMyVotes(map)
+      }
     }
-    fetchLikes()
+    fetchLikesAndVotes()
   }, [refreshTrigger])
 
   const handlePostClick = (post: WikiPost) => {
@@ -158,7 +173,8 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                   </div>
                   <span>{nickname}</span><span>·</span><span>{dateStr}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                  onClick={e => e.stopPropagation()}>
                   {(isOwner || isAdmin) && (
                     <button onClick={e => handleDeletePost(e, post.id)}
                       style={{ height: '30px', padding: '0 10px', borderRadius: '8px',
@@ -178,6 +194,13 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                       cursor: isLiked ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                     {isLiked ? '♥' : '♡'} {post.likes_count}
                   </button>
+                  <VoteButtons
+                    postId={post.id}
+                    authorId={post.author_id}
+                    upvotes={post.upvotes_count ?? 0}
+                    downvotes={post.downvotes_count ?? 0}
+                    myVote={myVotes[post.id] ?? null}
+                  />
                 </div>
               </div>
             </div>
@@ -194,9 +217,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
               background: page === 1 ? '#f2f4f6' : '#fff', borderRadius: '8px',
               fontSize: '14px', cursor: page === 1 ? 'not-allowed' : 'pointer',
               color: page === 1 ? '#c7cdd4' : '#4e5968', display: 'flex',
-              alignItems: 'center', justifyContent: 'center' }}>
-            ‹
-          </button>
+              alignItems: 'center', justifyContent: 'center' }}>‹</button>
 
           {Array.from({ length: totalPages }, (_, i) => i + 1)
             .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
@@ -223,13 +244,10 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
               background: page === totalPages ? '#f2f4f6' : '#fff', borderRadius: '8px',
               fontSize: '14px', cursor: page === totalPages ? 'not-allowed' : 'pointer',
               color: page === totalPages ? '#c7cdd4' : '#4e5968', display: 'flex',
-              alignItems: 'center', justifyContent: 'center' }}>
-            ›
-          </button>
+              alignItems: 'center', justifyContent: 'center' }}>›</button>
         </div>
       )}
 
-      {/* 페이지 정보 */}
       <div style={{ textAlign: 'center', fontSize: '12px', color: '#8b95a1', marginTop: '8px' }}>
         전체 {total}개 · {page}/{totalPages} 페이지
       </div>

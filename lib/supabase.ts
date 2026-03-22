@@ -30,6 +30,8 @@ export interface WikiPost {
   category: '면접' | '내신' | '팁'
   content: string
   likes_count: number
+  upvotes_count: number
+  downvotes_count: number
   author_id: string | null
   author_nickname: string | null
   created_at: string

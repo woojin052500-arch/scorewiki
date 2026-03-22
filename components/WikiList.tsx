@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
 import VoteButtons from '@/components/VoteButtons'
+import { TierBadge } from '@/lib/tier'
 
 interface Props {
   refreshTrigger: number
@@ -17,7 +18,7 @@ const PAGE_SIZE = 10
 
 export default function WikiList({ refreshTrigger, search, activeTab, sort, isUnlocked }: Props) {
   const router = useRouter()
-  const [posts, setPosts] = useState<WikiPost[]>([])
+  const [posts, setPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
   const [myVotes, setMyVotes] = useState<Record<number, 'up' | 'down'>>({})
@@ -40,7 +41,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       setLoading(true)
       let q = supabase
         .from('wiki_posts')
-        .select('*', { count: 'exact' })
+        .select('*, author_profile:profiles!author_id(total_likes)', { count: 'exact' })
         .order(
           sort === 'likes' ? 'likes_count' :
           sort === 'score' ? 'score' :
@@ -79,12 +80,12 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     fetchLikesAndVotes()
   }, [refreshTrigger])
 
-  const handlePostClick = (post: WikiPost) => {
+  const handlePostClick = (post: any) => {
     if (!isUnlocked) return
     router.push(`/wiki/${post.id}`)
   }
 
-  const handleLike = async (e: React.MouseEvent, post: WikiPost) => {
+  const handleLike = async (e: React.MouseEvent, post: any) => {
     e.stopPropagation()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
@@ -138,6 +139,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
           const dateStr = `${date.getMonth() + 1}/${date.getDate()}`
           const cs = catStyle[post.category]
           const isOwner = currentUser?.id === post.author_id
+          const authorTotalLikes = post.author_profile?.total_likes ?? 0
 
           return (
             <div key={post.id} onClick={() => handlePostClick(post)}
@@ -165,13 +167,16 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 paddingTop: '12px', borderTop: '1px solid #f2f4f6' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#8b95a1' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#8b95a1', flexWrap: 'wrap' }}>
                   <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: color,
                     color: '#fff', fontSize: '9px', fontWeight: 700,
                     display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {initial}
                   </div>
-                  <span>{nickname}</span><span>·</span><span>{dateStr}</span>
+                  <span>{nickname}</span>
+                  <TierBadge totalLikes={authorTotalLikes} size="sm" />
+                  <span>·</span>
+                  <span>{dateStr}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                   onClick={e => e.stopPropagation()}>

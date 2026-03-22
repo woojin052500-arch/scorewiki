@@ -32,6 +32,7 @@ export interface WikiPost {
   likes_count: number
   upvotes_count: number
   downvotes_count: number
+  score: number
   author_id: string | null
   author_nickname: string | null
   created_at: string

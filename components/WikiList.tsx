@@ -43,7 +43,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
         .select('*', { count: 'exact' })
         .order(
           sort === 'likes' ? 'likes_count' :
-          sort === 'score' ? 'upvotes_count' :
+          sort === 'score' ? 'score' :
           'created_at',
           { ascending: false }
         )
@@ -146,7 +146,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
               onMouseEnter={e => { if (isUnlocked) { e.currentTarget.style.borderColor = '#3182f6'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(49,130,246,0.08)' }}}
               onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e8eb'; e.currentTarget.style.boxShadow = 'none' }}>
 
-              {/* 태그 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                 <span style={{ background: '#ebf3fe', color: '#1e40af', fontSize: '12px',
                   fontWeight: 700, padding: '3px 9px', borderRadius: '6px' }}>
@@ -158,14 +157,12 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                 </span>
               </div>
 
-              {/* 본문 */}
               <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7, marginBottom: '14px',
                 display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
                 filter: isUnlocked ? 'none' : 'blur(4px)', userSelect: isUnlocked ? 'auto' : 'none' }}>
                 {post.content}
               </div>
 
-              {/* 작성자 + 좋아요 */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 paddingTop: '12px', borderTop: '1px solid #f2f4f6' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#8b95a1' }}>
@@ -200,7 +197,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                 </div>
               </div>
 
-              {/* 추천/비추천 - 별도 행 */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}
                 onClick={e => e.stopPropagation()}>
                 <VoteButtons
@@ -216,7 +212,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
         })}
       </div>
 
-      {/* 페이지네이션 */}
       {totalPages > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',
           gap: '6px', marginTop: '20px' }}>

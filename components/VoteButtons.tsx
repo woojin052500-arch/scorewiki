@@ -23,15 +23,12 @@ export default function VoteButtons({ postId, authorId, upvotes, downvotes, myVo
     if (loading) return
     setLoading(true)
 
-    // Optimistic Update
     if (localMyVote === voteType) {
-      // 취소
       if (voteType === 'up') setLocalUp(v => v - 1)
       else setLocalDown(v => v - 1)
       setLocalMyVote(null)
     } else {
       if (localMyVote !== null) {
-        // 반대 투표로 변경
         if (voteType === 'up') { setLocalUp(v => v + 1); setLocalDown(v => v - 1) }
         else { setLocalDown(v => v + 1); setLocalUp(v => v - 1) }
       } else {
@@ -49,7 +46,6 @@ export default function VoteButtons({ postId, authorId, upvotes, downvotes, myVo
 
     if (error) {
       alert(error.message)
-      // 실패 시 롤백
       setLocalUp(upvotes); setLocalDown(downvotes); setLocalMyVote(myVote)
     }
     setLoading(false)
@@ -59,34 +55,33 @@ export default function VoteButtons({ postId, authorId, upvotes, downvotes, myVo
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-      {/* 추천 */}
       <button onClick={() => handleVote('up')} disabled={loading}
         style={{ display: 'flex', alignItems: 'center', gap: '4px',
-          height: '30px', padding: '0 10px', borderRadius: '8px',
-          border: `1px solid ${localMyVote === 'up' ? '#3182f6' : '#e5e8eb'}`,
+          height: '28px', padding: '0 10px', borderRadius: '8px',
+          border: `1.5px solid ${localMyVote === 'up' ? '#3182f6' : '#e5e8eb'}`,
           background: localMyVote === 'up' ? '#ebf3fe' : 'transparent',
           color: localMyVote === 'up' ? '#3182f6' : '#8b95a1',
-          fontSize: '12px', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer',
-          fontFamily: 'inherit', transition: 'all .12s' }}>
-        👍 {localUp}
+          fontSize: '12px', fontWeight: 600,
+          cursor: loading ? 'not-allowed' : 'pointer',
+          fontFamily: 'inherit' }}>
+        👍 <span>{localUp}</span>
       </button>
 
-      {/* 스코어 */}
-      <span style={{ fontSize: '12px', fontWeight: 700,
-        color: score > 0 ? '#3182f6' : score < 0 ? '#f04452' : '#8b95a1' }}>
-        {score > 0 ? '+' : ''}{score}
+      <span style={{ fontSize: '11px', fontWeight: 700, minWidth: '24px', textAlign: 'center',
+        color: score > 0 ? '#3182f6' : score < 0 ? '#f04452' : '#c7cdd4' }}>
+        {score > 0 ? `+${score}` : score}
       </span>
 
-      {/* 비추천 */}
       <button onClick={() => handleVote('down')} disabled={loading}
         style={{ display: 'flex', alignItems: 'center', gap: '4px',
-          height: '30px', padding: '0 10px', borderRadius: '8px',
-          border: `1px solid ${localMyVote === 'down' ? '#f04452' : '#e5e8eb'}`,
+          height: '28px', padding: '0 10px', borderRadius: '8px',
+          border: `1.5px solid ${localMyVote === 'down' ? '#f04452' : '#e5e8eb'}`,
           background: localMyVote === 'down' ? '#fff0f1' : 'transparent',
           color: localMyVote === 'down' ? '#f04452' : '#8b95a1',
-          fontSize: '12px', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer',
-          fontFamily: 'inherit', transition: 'all .12s' }}>
-        👎 {localDown}
+          fontSize: '12px', fontWeight: 600,
+          cursor: loading ? 'not-allowed' : 'pointer',
+          fontFamily: 'inherit' }}>
+        👎 <span>{localDown}</span>
       </button>
     </div>
   )

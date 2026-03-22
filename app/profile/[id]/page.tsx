@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import { TierBadge } from '@/lib/tier'
 
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 
@@ -51,16 +52,13 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
-      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
         position: 'sticky', top: 0, zIndex: 50 }}>
         <button onClick={() => router.back()}
           style={{ width: '32px', height: '32px', border: 'none', background: '#f2f4f6',
             borderRadius: '8px', cursor: 'pointer', fontSize: '16px', display: 'flex',
-            alignItems: 'center', justifyContent: 'center' }}>
-          ←
-        </button>
+            alignItems: 'center', justifyContent: 'center' }}>←</button>
         <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.5px', flex: 1 }}>
           프로필
         </span>
@@ -76,11 +74,14 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
             alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
             {profile.nickname[0].toUpperCase()}
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#191f28', marginBottom: '4px' }}>
+          <div style={{ fontSize: '20px', fontWeight: 800, color: '#191f28', marginBottom: '8px' }}>
             {profile.nickname}
           </div>
+          <div style={{ marginBottom: '8px' }}>
+            <TierBadge totalLikes={profile.total_likes ?? 0} size="md" />
+          </div>
           <div style={{ fontSize: '12px', color: '#8b95a1', marginBottom: '20px' }}>
-            {new Date(profile.created_at).toLocaleDateString('ko-KR')} 가입
+            총 받은 좋아요 {profile.total_likes ?? 0}개 · {new Date(profile.created_at).toLocaleDateString('ko-KR')} 가입
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '32px' }}>
             <div style={{ textAlign: 'center' }}>
@@ -89,7 +90,7 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
             </div>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#191f28' }}>
-                {posts.reduce((sum, p) => sum + p.likes_count, 0)}
+                {profile.total_likes ?? 0}
               </div>
               <div style={{ fontSize: '12px', color: '#8b95a1' }}>받은 좋아요</div>
             </div>

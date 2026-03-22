@@ -1,3 +1,5 @@
+import React from 'react'
+
 export interface Tier {
   name: string
   emoji: string
@@ -16,6 +18,28 @@ export const TIERS: Tier[] = [
 
 export function getTier(totalLikes: number): Tier {
   return TIERS.find(t => totalLikes >= t.min) ?? TIERS[TIERS.length - 1]
+}
+
+// 특별 기여자 이메일 목록
+const SPECIAL_CONTRIBUTORS = ['software1146@gmail.com']
+
+export function isSpecialContributor(email?: string): boolean {
+  return !!email && SPECIAL_CONTRIBUTORS.includes(email)
+}
+
+export function SpecialBadge() {
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: '4px',
+      fontSize: '11px', fontWeight: 800, padding: '3px 10px',
+      borderRadius: '99px', color: '#7c4a00',
+      background: 'linear-gradient(135deg, #ffd700, #ffb300, #ff8c00)',
+      boxShadow: '0 2px 8px rgba(255,180,0,0.5)',
+      letterSpacing: '-0.2px'
+    }}>
+      🚀 최상위 개발 기여자
+    </span>
+  )
 }
 
 export function TierBadge({ totalLikes, size = 'sm' }: { totalLikes: number, size?: 'sm' | 'md' | 'lg' }) {

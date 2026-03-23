@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
 import VoteButtons from '@/components/VoteButtons'
-import { TierBadge } from '@/lib/tier'
+import { TierBadge, PioneerBadge } from '@/lib/tier'
 
 interface Props {
   refreshTrigger: number
@@ -41,7 +41,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       setLoading(true)
       let q = supabase
         .from('wiki_posts')
-        .select('*, author_profile:profiles!author_id(total_likes)', { count: 'exact' })
+        .select('*, author_profile:profiles!author_id(total_likes, is_special, is_pioneer)', { count: 'exact' })
         .order(
           sort === 'likes' ? 'likes_count' :
           sort === 'score' ? 'score' :
@@ -140,6 +140,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
           const cs = catStyle[post.category]
           const isOwner = currentUser?.id === post.author_id
           const authorTotalLikes = post.author_profile?.total_likes ?? 0
+          const isPioneer = post.author_profile?.is_pioneer === true
 
           return (
             <div key={post.id} onClick={() => handlePostClick(post)}
@@ -174,7 +175,10 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                     {initial}
                   </div>
                   <span>{nickname}</span>
-                  <TierBadge totalLikes={authorTotalLikes} size="sm" />
+                  {isPioneer
+                    ? <PioneerBadge size="sm" />
+                    : <TierBadge totalLikes={authorTotalLikes} size="sm" />
+                  }
                   <span>·</span>
                   <span>{dateStr}</span>
                 </div>

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import { TierBadge, SpecialBadge } from '@/lib/tier'
+import { TierBadge, SpecialBadge, PioneerBadge } from '@/lib/tier'
 
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 
@@ -63,6 +63,7 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
 
   const color = COLORS[params.id.charCodeAt(0) % COLORS.length]
   const special = profile.is_special === true
+  const pioneer = profile.is_pioneer === true
 
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
@@ -81,11 +82,9 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
 
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px' }}>
 
-        {/* 프로필 카드 */}
         <div style={{ background: '#fff', borderRadius: '20px', padding: '32px 24px',
           marginBottom: '16px', textAlign: 'center', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
 
-          {/* 아바타 */}
           <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: color,
             color: '#fff', fontSize: '28px', fontWeight: 800, display: 'flex',
             alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
@@ -132,6 +131,8 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
             </span>
             {special
               ? <SpecialBadge />
+              : pioneer
+              ? <PioneerBadge size="md" />
               : <TierBadge totalLikes={profile.total_likes ?? 0} size="md" />
             }
           </div>
@@ -150,8 +151,7 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
               {isOwn && !editingInstagram && (
                 <button onClick={() => setEditingInstagram(true)}
                   style={{ fontSize: '11px', color: '#8b95a1', border: 'none', background: 'transparent',
-                    cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit',
-                    marginLeft: '8px' }}>
+                    cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit', marginLeft: '8px' }}>
                   수정
                 </button>
               )}
@@ -162,7 +162,6 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
             {new Date(profile.created_at).toLocaleDateString('ko-KR')} 가입
           </div>
 
-          {/* 통계 */}
           <div style={{ display: 'flex', justifyContent: 'center', gap: '32px' }}>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#191f28' }}>{posts.length}</div>
@@ -177,7 +176,6 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {/* 게시글 목록 */}
         <div style={{ fontSize: '14px', fontWeight: 700, color: '#191f28', marginBottom: '12px' }}>
           등록한 족보
         </div>

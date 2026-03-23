@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { supabase, getIsAdmin } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import { TierBadge } from '@/lib/tier'
+import { TierBadge, PioneerBadge } from '@/lib/tier'
 
 interface Comment {
   id: number
@@ -11,7 +11,7 @@ interface Comment {
   parent_id: number | null
   content: string
   created_at: string
-  profiles?: { nickname: string; role: string; total_likes: number }
+  profiles?: { nickname: string; role: string; total_likes: number; is_pioneer: boolean }
   replies?: Comment[]
 }
 
@@ -41,7 +41,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
 
       const { data } = await supabase
         .from('wiki_posts')
-        .select('*, author_profile:profiles!author_id(total_likes)')
+        .select('*, author_profile:profiles!author_id(total_likes, is_special, is_pioneer)')
         .eq('id', params.id)
         .single()
       if (data) {
@@ -65,7 +65,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const fetchComments = async () => {
     const { data } = await supabase
       .from('comments')
-      .select('*, profiles(nickname, role, total_likes)')
+      .select('*, profiles(nickname, role, total_likes, is_pioneer)')
       .eq('post_id', params.id)
       .is('parent_id', null)
       .order('created_at', { ascending: true })
@@ -73,7 +73,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       const withReplies = await Promise.all(data.map(async (c: Comment) => {
         const { data: replies } = await supabase
           .from('comments')
-          .select('*, profiles(nickname, role, total_likes)')
+          .select('*, profiles(nickname, role, total_likes, is_pioneer)')
           .eq('parent_id', c.id)
           .order('created_at', { ascending: true })
         return { ...c, replies: replies || [] }
@@ -158,6 +158,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     const date = new Date(c.created_at)
     const dateStr = `${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`
     const isOwn = currentUser?.id === c.author_id
+    const isPioneer = c.profiles?.is_pioneer === true
     return (
       <div style={{ marginLeft: depth > 0 ? '24px' : '0', marginBottom: '8px' }}>
         <div style={{ background: depth > 0 ? '#f8f9fa' : '#f2f4f6', borderRadius: '10px',
@@ -170,7 +171,10 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
             </div>
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#191f28' }}>{nick}</span>
             <RoleBadge role={c.profiles?.role} />
-            <TierBadge totalLikes={c.profiles?.total_likes ?? 0} size="sm" />
+            {isPioneer
+              ? <PioneerBadge size="sm" />
+              : <TierBadge totalLikes={c.profiles?.total_likes ?? 0} size="sm" />
+            }
             <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>{dateStr}</span>
             {(isOwn || isAdmin) && (
               <button onClick={() => handleDeleteComment(c.id)}
@@ -218,6 +222,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const isOwner = currentUser?.id === post.author_id
   const isLiked = likedIds.has(post.id)
   const authorTotalLikes = post.author_profile?.total_likes ?? 0
+  const isPioneer = post.author_profile?.is_pioneer === true
 
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
@@ -249,7 +254,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       </nav>
 
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px' }}>
-
         <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
           marginBottom: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
 
@@ -310,7 +314,10 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                   <span style={{ fontSize: '13px', fontWeight: 700, color: '#191f28' }}>
                     {post.author_nickname ?? '익명'}
                   </span>
-                  <TierBadge totalLikes={authorTotalLikes} size="sm" />
+                  {isPioneer
+                    ? <PioneerBadge size="sm" />
+                    : <TierBadge totalLikes={authorTotalLikes} size="sm" />
+                  }
                 </div>
                 <div style={{ fontSize: '11px', color: '#8b95a1' }}>
                   {new Date(post.created_at).toLocaleDateString('ko-KR')}

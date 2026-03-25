@@ -5,7 +5,7 @@ import { supabase, getIsAdmin } from '@/lib/supabase'
 import AuthModal from '@/components/AuthModal'
 import WikiList from '@/components/WikiList'
 import WikiPostForm from '@/components/WikiPostForm'
-import KakaoAd from '@/components/KakaoAd'
+import KakaoAdFit from '@/components/KakaoAdFit'
 import RankingBoard from '@/components/RankingBoard'
 import AdminPanel from '@/components/AdminPanel'
 import NoticePopup from '@/components/NoticePopup'
@@ -117,8 +117,8 @@ export default function WikiPage() {
             </button>
             <button onClick={() => setAuthOpen(true)}
               style={{ height: '36px', padding: '0 14px', borderRadius: '8px', border: 'none',
-                background: '#3182f6', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-                color: '#fff', fontFamily: 'inherit' }}>
+                background: '#3182f6', fontSize: '13px', fontWeight: 600,
+                cursor: 'pointer', color: '#fff', fontFamily: 'inherit' }}>
               회원가입
             </button>
           </div>
@@ -159,9 +159,9 @@ export default function WikiPage() {
         ))}
       </div>
 
-      {/* 광고 */}
+      {/* 상단 광고 */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', padding: '10px 0' }}>
-        <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+        <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
       </div>
 
       {/* 최상위 개발 기여자 배너 */}
@@ -228,7 +228,8 @@ export default function WikiPage() {
               </button>
             ))}
             <div style={{ marginTop: '24px' }}>
-              <KakaoAd adUnit="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
+              {/* Sidebar ad - high visibility on PC */}
+              <KakaoAdFit adUnitId="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
             </div>
           </aside>
         )}
@@ -238,6 +239,20 @@ export default function WikiPage() {
 
           {board === '입시' && <RankingBoard onPostClick={handlePostOpen} />}
           {board === '입시' && <DdayWidget user={user} />}
+
+          {/* D-day 아래 광고 - 고관심 구간 */}
+          {board === '입시' && (
+            <div style={{ marginBottom: '16px', borderRadius: '16px', overflow: 'hidden',
+              background: '#fff', border: '1px solid #f2f4f6' }}>
+              <div style={{ fontSize: '10px', color: '#c7cdd4',
+                textAlign: 'center', paddingTop: '8px' }}>광고</div>
+              <KakaoAdFit
+                adUnitId="DAN-Kt2y8MBm5gK6HGPE"
+                width={300}
+                height={250}
+              />
+            </div>
+          )}
 
           {/* 검색 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
@@ -281,7 +296,7 @@ export default function WikiPage() {
 
           {/* 하단 광고 */}
           <div style={{ marginTop: '24px' }}>
-            <KakaoAd adUnit="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+            <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
           </div>
 
           {/* 푸터 */}

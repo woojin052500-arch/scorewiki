@@ -15,6 +15,8 @@ interface Props {
   isAdmin: boolean
 }
 
+type Category = '면접' | '내신' | '팁' | '잡담' | '합격후기' | '학교자랑' | '오늘의질문'
+
 export default function AdminPanel({ isAdmin }: Props) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'posts' | 'notices'>('posts')
@@ -25,7 +27,7 @@ export default function AdminPanel({ isAdmin }: Props) {
   const [editPost, setEditPost] = useState<WikiPost | null>(null)
   const [editContent, setEditContent] = useState('')
   const [editSchool, setEditSchool] = useState('')
-  const [editCategory, setEditCategory] = useState<'면접' | '내신' | '팁'>('면접')
+  const [editCategory, setEditCategory] = useState<Category>('면접')
 
   const [notices, setNotices] = useState<Notice[]>([])
   const [noticeTitle, setNoticeTitle] = useState('')
@@ -74,7 +76,7 @@ export default function AdminPanel({ isAdmin }: Props) {
     setEditPost(post)
     setEditContent(post.content)
     setEditSchool(post.school_name)
-    setEditCategory(post.category)
+    setEditCategory(post.category as Category)
   }
 
   const handleSavePost = async () => {
@@ -128,6 +130,8 @@ export default function AdminPanel({ isAdmin }: Props) {
     ? { label: '최고관리자', bg: '#191f28', color: '#fff' }
     : { label: '부관리자', bg: '#8b5cf6', color: '#fff' }
 
+  const ALL_CATEGORIES: Category[] = ['면접', '내신', '팁', '잡담', '합격후기', '학교자랑', '오늘의질문']
+
   return (
     <>
       <button onClick={handleOpen}
@@ -148,6 +152,7 @@ export default function AdminPanel({ isAdmin }: Props) {
               maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column',
               boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
 
+            {/* 헤더 */}
             <div style={{ padding: '20px 24px 0', borderBottom: '1px solid #f2f4f6', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
                 <span style={{ fontSize: '16px', fontWeight: 800, color: '#191f28' }}>⚙️ 관리자 패널</span>
@@ -183,8 +188,10 @@ export default function AdminPanel({ isAdmin }: Props) {
               </div>
             </div>
 
+            {/* 콘텐츠 */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
 
+              {/* 게시글 관리 */}
               {tab === 'posts' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {postsLoading ? (
@@ -196,11 +203,11 @@ export default function AdminPanel({ isAdmin }: Props) {
                           <div style={{ display: 'flex', gap: '8px' }}>
                             <input value={editSchool} onChange={e => setEditSchool(e.target.value)}
                               placeholder="학교명" style={{ ...inputStyle, flex: 1 }} />
-                            <select value={editCategory} onChange={e => setEditCategory(e.target.value as any)}
-                              style={{ ...inputStyle, width: '100px' }}>
-                              <option value="면접">면접</option>
-                              <option value="내신">내신</option>
-                              <option value="팁">팁</option>
+                            <select value={editCategory} onChange={e => setEditCategory(e.target.value as Category)}
+                              style={{ ...inputStyle, width: '110px' }}>
+                              {ALL_CATEGORIES.map(c => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
                             </select>
                           </div>
                           <textarea value={editContent} onChange={e => setEditContent(e.target.value)}
@@ -228,6 +235,10 @@ export default function AdminPanel({ isAdmin }: Props) {
                               {post.school_name}
                             </span>
                             <span style={{ fontSize: '11px', color: '#8b95a1' }}>{post.category}</span>
+                            <span style={{ fontSize: '10px', color: '#8b95a1',
+                              background: '#f2f4f6', padding: '1px 6px', borderRadius: '4px' }}>
+                              {(post as any).board ?? '입시'}
+                            </span>
                             <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>
                               {post.author_nickname ?? '익명'} · {new Date(post.created_at).toLocaleDateString('ko-KR')}
                             </span>
@@ -262,6 +273,7 @@ export default function AdminPanel({ isAdmin }: Props) {
                 </div>
               )}
 
+              {/* 공지 관리 */}
               {tab === 'notices' && canManageNotices(userRole) && (
                 <div>
                   <div style={{ background: '#f8f9fa', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>

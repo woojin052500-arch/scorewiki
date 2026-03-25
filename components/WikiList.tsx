@@ -11,12 +11,23 @@ interface Props {
   activeTab: string
   sort: 'recent' | 'likes' | 'score'
   isUnlocked: boolean
+  board: '입시' | '자유'
 }
 
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 const PAGE_SIZE = 10
 
-export default function WikiList({ refreshTrigger, search, activeTab, sort, isUnlocked }: Props) {
+const CAT_STYLE: Record<string, { background: string; color: string }> = {
+  '면접':     { background: '#eef2ff', color: '#4f46e5' },
+  '내신':     { background: '#e8faf3', color: '#00875a' },
+  '팁':       { background: '#fff8eb', color: '#92510b' },
+  '잡담':     { background: '#f3f4f6', color: '#374151' },
+  '합격후기': { background: '#fdf2f8', color: '#9d174d' },
+  '학교자랑': { background: '#eff6ff', color: '#1d4ed8' },
+  '오늘의질문': { background: '#f0fdf4', color: '#166534' },
+}
+
+export default function WikiList({ refreshTrigger, search, activeTab, sort, isUnlocked, board }: Props) {
   const router = useRouter()
   const [posts, setPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -34,7 +45,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
 
   useEffect(() => {
     setPage(1)
-  }, [search, activeTab, sort, refreshTrigger])
+  }, [search, activeTab, sort, refreshTrigger, board])
 
   useEffect(() => {
     const fetchPosts = async () => {
@@ -42,15 +53,15 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       let q = supabase
         .from('wiki_posts')
         .select('*, author_profile:profiles!author_id(total_likes, is_special, is_pioneer)', { count: 'exact' })
+        .eq('board', board)
         .order(
           sort === 'likes' ? 'likes_count' :
-          sort === 'score' ? 'score' :
-          'created_at',
+          sort === 'score' ? 'score' : 'created_at',
           { ascending: false }
         )
         .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
       if (activeTab !== '전체') q = q.eq('category', activeTab)
-      if (search) q = q.ilike('school_name', `%${search}%`)
+      if (search) q = q.or(`school_name.ilike.%${search}%,content.ilike.%${search}%`)
       const { data, error, count } = await q
       if (error) console.error('fetch error:', error)
       if (data) setPosts(data)
@@ -59,7 +70,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       setLoading(false)
     }
     fetchPosts()
-  }, [search, activeTab, sort, refreshTrigger, page])
+  }, [search, activeTab, sort, refreshTrigger, page, board])
 
   useEffect(() => {
     const fetchLikesAndVotes = async () => {
@@ -68,7 +79,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
       const { data: likes } = await supabase
         .from('post_likes').select('post_id').eq('user_id', user.id)
       if (likes) setLikedIds(new Set(likes.map((l: any) => l.post_id)))
-
       const { data: votes } = await supabase
         .from('post_votes').select('post_id, vote_type').eq('user_id', user.id)
       if (votes) {
@@ -105,12 +115,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
     if (error) alert('삭제 실패: ' + error.message)
   }
 
-  const catStyle: Record<string, { background: string; color: string }> = {
-    '면접': { background: '#eef2ff', color: '#4f46e5' },
-    '내신': { background: '#e8faf3', color: '#00875a' },
-    '팁':  { background: '#fff8eb', color: '#92510b' },
-  }
-
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   if (loading) return (
@@ -123,7 +127,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
 
   if (posts.length === 0) return (
     <div style={{ textAlign: 'center', padding: '60px 20px', color: '#8b95a1', fontSize: '13px' }}>
-      검색 결과가 없습니다.
+      아직 게시글이 없어요. 첫 글을 남겨보세요!
     </div>
   )
 
@@ -137,7 +141,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
           const initial = nickname[0].toUpperCase()
           const date = new Date(post.created_at)
           const dateStr = `${date.getMonth() + 1}/${date.getDate()}`
-          const cs = catStyle[post.category]
+          const cs = CAT_STYLE[post.category] ?? { background: '#f3f4f6', color: '#374151' }
           const isOwner = currentUser?.id === post.author_id
           const authorTotalLikes = post.author_profile?.total_likes ?? 0
           const isPioneer = post.author_profile?.is_pioneer === true
@@ -161,8 +165,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
               </div>
 
               <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7, marginBottom: '14px',
-                display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                filter: isUnlocked ? 'none' : 'blur(4px)', userSelect: isUnlocked ? 'auto' : 'none' }}>
+                display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                 {post.content}
               </div>
 

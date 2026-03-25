@@ -27,7 +27,8 @@ export async function getIsAdmin(): Promise<boolean> {
 export interface WikiPost {
   id: number
   school_name: string
-  category: '면접' | '내신' | '팁'
+  board: '입시' | '자유'
+  category: '면접' | '내신' | '팁' | '잡담' | '합격후기' | '학교자랑' | '오늘의질문'
   content: string
   likes_count: number
   upvotes_count: number

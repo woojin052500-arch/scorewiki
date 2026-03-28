@@ -1,7 +1,7 @@
 'use client'
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, WikiPost, getIsAdmin } from '@/lib/supabase'
+import { supabase, getIsAdmin } from '@/lib/supabase'
 import VoteButtons from '@/components/VoteButtons'
 import { TierBadge, PioneerBadge } from '@/lib/tier'
 import KakaoAdFit from '@/components/KakaoAdFit'
@@ -13,10 +13,13 @@ interface Props {
   sort: 'recent' | 'likes' | 'score'
   isUnlocked: boolean
   board: '입시' | '자유'
+  myPoints: number
+  onPointsChange: () => void
 }
 
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 const PAGE_SIZE = 10
+const UNLOCK_COST = 50 // 50P per post
 
 const CAT_STYLE: Record<string, { background: string; color: string }> = {
   '면접':       { background: '#eef2ff', color: '#4f46e5' },
@@ -28,25 +31,27 @@ const CAT_STYLE: Record<string, { background: string; color: string }> = {
   '오늘의질문': { background: '#f0fdf4', color: '#166534' },
 }
 
-export default function WikiList({ refreshTrigger, search, activeTab, sort, isUnlocked, board }: Props) {
+export default function WikiList({
+  refreshTrigger, search, activeTab, sort, isUnlocked, board, myPoints, onPointsChange
+}: Props) {
   const router = useRouter()
   const [posts, setPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
   const [myVotes, setMyVotes] = useState<Record<number, 'up' | 'down'>>({})
+  const [unlockedIds, setUnlockedIds] = useState<Set<number>>(new Set())
   const [isAdmin, setIsAdmin] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
+  const [unlocking, setUnlocking] = useState<number | null>(null)
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentUser(data.user))
     getIsAdmin().then(setIsAdmin)
   }, [])
 
-  useEffect(() => {
-    setPage(1)
-  }, [search, activeTab, sort, refreshTrigger, board])
+  useEffect(() => { setPage(1) }, [search, activeTab, sort, refreshTrigger, board])
 
   useEffect(() => {
     const fetchPosts = async () => {
@@ -74,12 +79,13 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
   }, [search, activeTab, sort, refreshTrigger, page, board])
 
   useEffect(() => {
-    const fetchLikesAndVotes = async () => {
+    const fetchLikesVotesUnlocks = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
       const { data: likes } = await supabase
         .from('post_likes').select('post_id').eq('user_id', user.id)
       if (likes) setLikedIds(new Set(likes.map((l: any) => l.post_id)))
+
       const { data: votes } = await supabase
         .from('post_votes').select('post_id, vote_type').eq('user_id', user.id)
       if (votes) {
@@ -87,12 +93,43 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
         votes.forEach((v: any) => { map[v.post_id] = v.vote_type })
         setMyVotes(map)
       }
+
+      // Fetch unlocked posts
+      const { data: unlocks } = await supabase
+        .from('post_unlocks').select('post_id').eq('user_id', user.id)
+      if (unlocks) setUnlockedIds(new Set(unlocks.map((u: any) => u.post_id)))
     }
-    fetchLikesAndVotes()
+    fetchLikesVotesUnlocks()
   }, [refreshTrigger])
 
   const handlePostClick = (post: any) => {
-    if (!isUnlocked) return
+    const isPostUnlocked = isUnlocked || unlockedIds.has(post.id) || currentUser?.id === post.author_id || isAdmin
+    if (!isPostUnlocked) return
+    router.push(`/wiki/${post.id}`)
+  }
+
+  const handleUnlock = async (e: React.MouseEvent, post: any) => {
+    e.stopPropagation()
+    if (!currentUser) { alert('로그인이 필요해요.'); return }
+    if (myPoints < UNLOCK_COST) {
+      if (confirm(`포인트가 부족해요. (보유: ${myPoints}P)\n충전 페이지로 이동할까요?`)) {
+        router.push('/points')
+      }
+      return
+    }
+    if (!confirm(`${UNLOCK_COST}P를 사용해 이 게시글을 열람할까요? (보유: ${myPoints}P)`)) return
+
+    setUnlocking(post.id)
+    const { error } = await supabase.rpc('unlock_post', {
+      p_user_id: currentUser.id,
+      p_post_id: post.id,
+      p_cost: UNLOCK_COST
+    })
+    setUnlocking(null)
+
+    if (error) { alert('오류: ' + error.message); return }
+    setUnlockedIds(prev => new Set(prev).add(post.id))
+    onPointsChange() // refresh points in parent
     router.push(`/wiki/${post.id}`)
   }
 
@@ -145,14 +182,21 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
           const cs = CAT_STYLE[post.category] ?? { background: '#f3f4f6', color: '#374151' }
           const authorTotalLikes = post.author_profile?.total_likes ?? 0
           const isPioneer = post.author_profile?.is_pioneer === true
+          const isPostUnlocked = isUnlocked || unlockedIds.has(post.id) ||
+            currentUser?.id === post.author_id || isAdmin
+          const isLocking = !isPostUnlocked && !!currentUser
 
           return (
             <React.Fragment key={post.id}>
-              {/* Post card */}
               <div onClick={() => handlePostClick(post)}
-                style={{ background: '#fff', border: '1px solid #e5e8eb', borderRadius: '16px',
-                  padding: '18px', cursor: isUnlocked ? 'pointer' : 'default', transition: 'all .15s' }}
-                onMouseEnter={e => { if (isUnlocked) { e.currentTarget.style.borderColor = '#3182f6'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(49,130,246,0.08)' }}}
+                style={{
+                  background: '#fff', border: `1px solid ${isLocking ? '#e5e8eb' : '#e5e8eb'}`,
+                  borderRadius: '16px', padding: '18px',
+                  cursor: isPostUnlocked ? 'pointer' : 'default',
+                  transition: 'all .15s', position: 'relative',
+                  opacity: isLocking ? 0.95 : 1,
+                }}
+                onMouseEnter={e => { if (isPostUnlocked) { e.currentTarget.style.borderColor = '#3182f6'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(49,130,246,0.08)' }}}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e8eb'; e.currentTarget.style.boxShadow = 'none' }}>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
@@ -166,10 +210,52 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                   </span>
                 </div>
 
-                <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7, marginBottom: '14px',
-                  display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                {/* Content - blurred if locked */}
+                <div style={{
+                  fontSize: '13px', color: '#4e5968', lineHeight: 1.7, marginBottom: '14px',
+                  display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  filter: isPostUnlocked ? 'none' : 'blur(5px)',
+                  userSelect: isPostUnlocked ? 'auto' : 'none',
+                  pointerEvents: 'none',
+                }}>
                   {post.content}
                 </div>
+
+                {/* Lock overlay */}
+                {!isPostUnlocked && (
+                  <div style={{
+                    position: 'absolute', top: '52px', left: '18px', right: '18px',
+                    height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    {currentUser ? (
+                      <button
+                        onClick={e => handleUnlock(e, post)}
+                        disabled={unlocking === post.id}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '6px',
+                          height: '36px', padding: '0 16px', borderRadius: '10px',
+                          background: '#3182f6', color: '#fff', border: 'none',
+                          fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                          fontFamily: 'inherit', boxShadow: '0 2px 8px rgba(49,130,246,0.3)',
+                        }}>
+                        🔓 {unlocking === post.id ? '처리 중...' : `${UNLOCK_COST}P로 열람하기`}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={e => { e.stopPropagation(); router.push('/wiki') }}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '6px',
+                          height: '36px', padding: '0 16px', borderRadius: '10px',
+                          background: '#f2f4f6', color: '#4e5968', border: '1px solid #e5e8eb',
+                          fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                          fontFamily: 'inherit',
+                        }}>
+                        🔒 로그인 후 열람
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   paddingTop: '12px', borderTop: '1px solid #f2f4f6' }}>
@@ -181,10 +267,7 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                       {initial}
                     </div>
                     <span>{nickname}</span>
-                    {isPioneer
-                      ? <PioneerBadge size="sm" />
-                      : <TierBadge totalLikes={authorTotalLikes} size="sm" />
-                    }
+                    {isPioneer ? <PioneerBadge size="sm" /> : <TierBadge totalLikes={authorTotalLikes} size="sm" />}
                     <span>·</span>
                     <span>{dateStr}</span>
                   </div>
@@ -224,17 +307,12 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
                 </div>
               </div>
 
-              {/* Insert ad after every 5th post */}
               {(index + 1) % 5 === 0 && index !== posts.length - 1 && (
                 <div style={{ borderRadius: '16px', overflow: 'hidden',
                   background: '#fff', border: '1px solid #f2f4f6' }}>
                   <div style={{ fontSize: '10px', color: '#c7cdd4',
                     textAlign: 'center', paddingTop: '8px' }}>광고</div>
-                  <KakaoAdFit
-                    adUnitId="DAN-7PA0fLrVXKXNsol4"
-                    width={320}
-                    height={100}
-                  />
+                  <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
                 </div>
               )}
             </React.Fragment>
@@ -242,7 +320,6 @@ export default function WikiList({ refreshTrigger, search, activeTab, sort, isUn
         })}
       </div>
 
-      {/* Pagination */}
       {totalPages > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',
           gap: '6px', marginTop: '20px' }}>

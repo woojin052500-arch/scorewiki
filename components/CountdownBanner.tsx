@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 
 // 마감 시간 여기서 설정 (년, 월-1, 일, 시, 분, 초)
-const DEADLINE = new Date(2026, 3, 30, 23, 59, 59) // 4월 30일 23:59:59
+const DEADLINE = new Date(2026, 3, 2, 23, 59, 59) // 4월 30일 23:59:59
 
 export default function CountdownBanner() {
   const [timeLeft, setTimeLeft] = useState('')

@@ -30,14 +30,12 @@ export default function ChallengePage() {
 
   useEffect(() => {
     init()
-
     const channel = supabase
       .channel('challenge-rooms')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'challenge_rooms' },
         () => fetchRooms()
       )
       .subscribe()
-
     return () => { supabase.removeChannel(channel) }
   }, [])
 
@@ -208,12 +206,8 @@ export default function ChallengePage() {
 
               return (
                 <div key={room.id}
-                  style={{ background: isJoined
-                    ? 'rgba(99,102,241,0.06)'
-                    : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${isJoined
-                      ? 'rgba(99,102,241,0.35)'
-                      : 'rgba(255,255,255,0.07)'}`,
+                  style={{ background: isJoined ? 'rgba(99,102,241,0.06)' : 'rgba(255,255,255,0.03)',
+                    border: `1px solid ${isJoined ? 'rgba(99,102,241,0.35)' : 'rgba(255,255,255,0.07)'}`,
                     borderRadius: '20px', padding: '20px', transition: 'all 0.2s' }}>
 
                   {/* 상단 */}
@@ -236,7 +230,6 @@ export default function ChallengePage() {
                         {room.description}
                       </div>
                     </div>
-                    {/* 상금 풀 */}
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)',
                         marginBottom: '2px' }}>상금 풀</div>
@@ -257,12 +250,10 @@ export default function ChallengePage() {
                           참가 인원
                         </span>
                       </div>
-                      <span style={{ fontSize: '13px', fontWeight: 800,
-                        color: progressColor(pct) }}>
+                      <span style={{ fontSize: '13px', fontWeight: 800, color: progressColor(pct) }}>
                         {room.current_participants} / {room.max_participants}명
                       </span>
                     </div>
-                    {/* 프로그레스 바 */}
                     <div style={{ height: '5px', background: 'rgba(255,255,255,0.07)',
                       borderRadius: '99px', overflow: 'hidden', marginBottom: '6px' }}>
                       <div style={{ height: '100%', borderRadius: '99px',
@@ -275,7 +266,6 @@ export default function ChallengePage() {
                         transition: 'width 0.5s ease',
                         boxShadow: `0 0 8px ${progressColor(pct)}60` }} />
                     </div>
-                    {/* 자리 표시 칸 */}
                     <div style={{ display: 'flex', gap: '3px' }}>
                       {Array.from({ length: room.max_participants }, (_, i) => (
                         <div key={i} style={{ flex: 1, height: '3px', borderRadius: '2px',
@@ -291,13 +281,9 @@ export default function ChallengePage() {
                   {thisResult && (
                     <div style={{ marginBottom: '10px', padding: '10px 12px',
                       borderRadius: '10px', fontSize: '13px', fontWeight: 600,
-                      background: thisResult.ok
-                        ? 'rgba(52,211,153,0.1)'
-                        : 'rgba(239,68,68,0.1)',
+                      background: thisResult.ok ? 'rgba(52,211,153,0.1)' : 'rgba(239,68,68,0.1)',
                       color: thisResult.ok ? '#34d399' : '#f87171',
-                      border: `1px solid ${thisResult.ok
-                        ? 'rgba(52,211,153,0.2)'
-                        : 'rgba(239,68,68,0.2)'}` }}>
+                      border: `1px solid ${thisResult.ok ? 'rgba(52,211,153,0.2)' : 'rgba(239,68,68,0.2)'}` }}>
                       {thisResult.ok ? '✅' : '❌'} {thisResult.msg}
                     </div>
                   )}
@@ -346,12 +332,11 @@ export default function ChallengePage() {
                             ? 'rgba(255,255,255,0.05)'
                             : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
                           color: isFull ? 'rgba(255,255,255,0.25)' : '#fff',
-                          boxShadow: isFull
-                            ? 'none'
-                            : '0 4px 15px rgba(99,102,241,0.35)' }}>
+                          boxShadow: isFull ? 'none' : '0 4px 15px rgba(99,102,241,0.35)' }}>
                         {joining === room.id ? '처리 중...' :
-                          isFull ? <><Lock size={12} /> 마감</> :
-                          <><Zap size={12} /> 참가하기 ({room.entry_fee}P)</>}
+                          isFull
+                            ? <><Lock size={12} /> 마감</>
+                            : <><Zap size={12} /> 참가하기 ({room.entry_fee}P)</>}
                       </button>
                     )}
                   </div>
@@ -363,8 +348,7 @@ export default function ChallengePage() {
 
         {/* 규칙 안내 */}
         <div style={{ marginTop: '24px', borderRadius: '16px', padding: '18px',
-          background: 'rgba(255,255,255,0.02)',
-          border: '1px solid rgba(255,255,255,0.06)' }}>
+          background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ fontSize: '12px', fontWeight: 700,
             color: 'rgba(255,255,255,0.3)', marginBottom: '10px',
             letterSpacing: '0.05em' }}>📌 챌린지 규칙</div>
@@ -376,8 +360,7 @@ export default function ChallengePage() {
             '결과는 관리자가 직접 검토 후 발표해요.',
           ].map((text, i) => (
             <div key={i} style={{ display: 'flex', gap: '8px', fontSize: '12px',
-              color: 'rgba(255,255,255,0.3)', marginBottom: '6px',
-              alignItems: 'flex-start' }}>
+              color: 'rgba(255,255,255,0.3)', marginBottom: '6px', alignItems: 'flex-start' }}>
               <span style={{ flexShrink: 0, color: 'rgba(255,255,255,0.12)' }}>•</span>
               {text}
             </div>

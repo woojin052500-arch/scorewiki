@@ -50,6 +50,7 @@ export default function AdminPanel({ isAdmin }: Props) {
   const [pointDesc, setPointDesc] = useState('')
   const [pointLoading, setPointLoading] = useState(false)
   const [approving, setApproving] = useState<number | null>(null)
+  const [rejecting, setRejecting] = useState<number | null>(null)
 
   useEffect(() => {
     getUserRole().then(setUserRole)
@@ -155,13 +156,19 @@ export default function AdminPanel({ isAdmin }: Props) {
     setApproving(null)
     if (error) { alert('오류: ' + error.message); return }
     alert('포인트 지급 완료!')
-    fetchRequests()
+    setRequests(prev => prev.filter(r => r.id !== id))
   }
 
   const handleReject = async (id: number) => {
     if (!confirm('요청을 거절할까요?')) return
-    await supabase.from('point_requests').update({ status: 'rejected' }).eq('id', id)
-    fetchRequests()
+    setRejecting(id)
+    const { error } = await supabase
+      .from('point_requests')
+      .update({ status: 'rejected' })
+      .eq('id', id)
+    setRejecting(null)
+    if (error) { alert('오류: ' + error.message); return }
+    setRequests(prev => prev.filter(r => r.id !== id))
   }
 
   const handleGrantPoints = async () => {
@@ -221,9 +228,7 @@ export default function AdminPanel({ isAdmin }: Props) {
             {/* 헤더 */}
             <div style={{ padding: '20px 24px 0', borderBottom: '1px solid #f2f4f6', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
-                <span style={{ fontSize: '16px', fontWeight: 800, color: '#191f28' }}>
-                  ⚙️ 관리자 패널
-                </span>
+                <span style={{ fontSize: '16px', fontWeight: 800, color: '#191f28' }}>⚙️ 관리자 패널</span>
                 <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 700,
                   padding: '3px 8px', borderRadius: '99px',
                   background: roleBadge.bg, color: roleBadge.color }}>
@@ -248,15 +253,15 @@ export default function AdminPanel({ isAdmin }: Props) {
                         border: 'none', background: 'transparent', cursor: 'pointer',
                         fontFamily: 'inherit',
                         borderBottom: `2px solid ${tab === t.key ? '#3182f6' : 'transparent'}`,
-                        marginBottom: '-1px', position: 'relative',
+                        marginBottom: '-1px',
                         display: 'flex', alignItems: 'center', gap: '4px' }}>
                       {t.label}
-                      {t.badge ? (
+                      {(t.badge ?? 0) > 0 && (
                         <span style={{ background: '#f04452', color: '#fff', fontSize: '10px',
                           fontWeight: 800, padding: '1px 5px', borderRadius: '99px' }}>
                           {t.badge}
                         </span>
-                      ) : null}
+                      )}
                     </button>
                   ) : null
                 ))}
@@ -270,9 +275,7 @@ export default function AdminPanel({ isAdmin }: Props) {
               {tab === 'posts' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {postsLoading ? (
-                    <div style={{ textAlign: 'center', padding: '40px', color: '#8b95a1' }}>
-                      로딩 중...
-                    </div>
+                    <div style={{ textAlign: 'center', padding: '40px', color: '#8b95a1' }}>로딩 중...</div>
                   ) : posts.map(post => (
                     <div key={post.id}
                       style={{ border: '1px solid #e5e8eb', borderRadius: '12px', padding: '14px' }}>
@@ -306,8 +309,7 @@ export default function AdminPanel({ isAdmin }: Props) {
                         </div>
                       ) : (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px',
-                            marginBottom: '6px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                             <span style={{ fontSize: '12px', fontWeight: 700, color: '#1e40af',
                               background: '#ebf3fe', padding: '2px 8px', borderRadius: '6px' }}>
                               {post.school_name}
@@ -368,6 +370,7 @@ export default function AdminPanel({ isAdmin }: Props) {
                           cursor: 'pointer', fontFamily: 'inherit' }}>📢 공지 등록</button>
                     </div>
                   </div>
+
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {notices.map(notice => (
                       <div key={notice.id}
@@ -449,7 +452,7 @@ export default function AdminPanel({ isAdmin }: Props) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
                   {/* 대기 중인 요청 */}
-                  {requests.length > 0 && (
+                  {requests.length > 0 ? (
                     <div>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: '#f04452',
                         marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -488,31 +491,35 @@ export default function AdminPanel({ isAdmin }: Props) {
                                   background: approving === req.id ? '#e5e8eb' : '#3182f6',
                                   color: approving === req.id ? '#8b95a1' : '#fff',
                                   border: 'none', borderRadius: '8px', fontSize: '13px',
-                                  fontWeight: 700, cursor: approving === req.id ? 'not-allowed' : 'pointer',
+                                  fontWeight: 700,
+                                  cursor: approving === req.id ? 'not-allowed' : 'pointer',
                                   fontFamily: 'inherit' }}>
                                 {approving === req.id ? '처리 중...' : '✅ 승인'}
                               </button>
                               <button onClick={() => handleReject(req.id)}
+                                disabled={rejecting === req.id}
                                 style={{ height: '36px', padding: '0 16px',
-                                  background: '#fff5f5', color: '#f04452',
+                                  background: rejecting === req.id ? '#e5e8eb' : '#fff5f5',
+                                  color: rejecting === req.id ? '#8b95a1' : '#f04452',
                                   border: '1px solid #fecaca', borderRadius: '8px',
-                                  fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-                                  fontFamily: 'inherit' }}>❌ 거절</button>
+                                  fontSize: '13px', fontWeight: 600,
+                                  cursor: rejecting === req.id ? 'not-allowed' : 'pointer',
+                                  fontFamily: 'inherit' }}>
+                                {rejecting === req.id ? '처리 중...' : '❌ 거절'}
+                              </button>
                             </div>
                           </div>
                         ))}
                       </div>
                     </div>
-                  )}
-
-                  {requests.length === 0 && (
+                  ) : (
                     <div style={{ textAlign: 'center', padding: '24px', color: '#8b95a1',
                       fontSize: '13px', background: '#f8f9fa', borderRadius: '12px' }}>
                       대기 중인 입금 요청이 없어요
                     </div>
                   )}
 
-                  {/* 구분선 */}
+                  {/* 직접 지급 */}
                   <div style={{ borderTop: '1px solid #f2f4f6', paddingTop: '16px' }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28',
                       marginBottom: '12px' }}>⚡ 포인트 직접 지급</div>
@@ -537,7 +544,8 @@ export default function AdminPanel({ isAdmin }: Props) {
                           background: pointLoading ? '#e5e8eb' : '#3182f6',
                           color: pointLoading ? '#8b95a1' : '#fff',
                           border: 'none', borderRadius: '10px', fontSize: '13px',
-                          fontWeight: 700, cursor: pointLoading ? 'not-allowed' : 'pointer',
+                          fontWeight: 700,
+                          cursor: pointLoading ? 'not-allowed' : 'pointer',
                           fontFamily: 'inherit' }}>
                         {pointLoading ? '처리 중...' : '⚡ 포인트 지급하기'}
                       </button>

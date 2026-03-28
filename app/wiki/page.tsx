@@ -84,30 +84,48 @@ export default function WikiPage() {
 
       {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
-        display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
+        display: 'flex', alignItems: 'center', padding: '0 16px', gap: '8px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
+
+        {/* 로고 */}
         <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
+
+        {/* 챌린지 방 버튼 - 항상 표시 */}
+        <button onClick={() => router.push('/challenge')}
+          style={{ display: 'flex', alignItems: 'center', gap: '4px',
+            height: '32px', padding: '0 10px', borderRadius: '8px',
+            background: 'linear-gradient(135deg, #1e1b4b, #312e81)',
+            border: '1px solid rgba(99,102,241,0.4)',
+            color: '#a5b4fc', fontSize: '12px', fontWeight: 700,
+            cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0 }}>
+          ⚔️ {!isMobile && '챌린지'}
+        </button>
+
         {user ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {/* 포인트 버튼 */}
             <button onClick={() => router.push('/points')}
-              style={{ display: 'flex', alignItems: 'center', gap: '5px',
-                height: '32px', padding: '0 12px', borderRadius: '8px',
+              style={{ display: 'flex', alignItems: 'center', gap: '4px',
+                height: '32px', padding: '0 10px', borderRadius: '8px',
                 background: 'linear-gradient(135deg, #3182f6, #6366f1)',
                 border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
-              <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.8)' }}>⚡</span>
-              <span style={{ fontSize: '13px', fontWeight: 800, color: '#fff' }}>
+              <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.8)' }}>⚡</span>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#fff' }}>
                 {myPoints.toLocaleString()}P
               </span>
-              <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)',
-                background: 'rgba(255,255,255,0.2)', padding: '1px 5px', borderRadius: '99px' }}>
-                충전
-              </span>
+              {!isMobile && (
+                <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)',
+                  background: 'rgba(255,255,255,0.2)', padding: '1px 5px', borderRadius: '99px' }}>
+                  충전
+                </span>
+              )}
             </button>
 
+            {/* 유저 메뉴 */}
             <div style={{ position: 'relative' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
                 onClick={() => setUserMenuOpen(v => !v)}>
                 <div style={{ width: '32px', height: '32px', borderRadius: '50%',
                   background: '#3182f6', color: '#fff', fontSize: '12px', fontWeight: 700,
@@ -131,17 +149,17 @@ export default function WikiPage() {
                     <span>⚡ 내 포인트</span>
                     <span>{myPoints.toLocaleString()}P</span>
                   </div>
-                  <button onClick={() => { router.push('/points'); setUserMenuOpen(false) }}
-                    style={{ width: '100%', padding: '11px 14px', border: 'none',
-                      background: 'transparent', fontSize: '13px', color: '#191f28',
-                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                    💰 포인트 충전
-                  </button>
                   <button onClick={() => { router.push('/challenge'); setUserMenuOpen(false) }}
                     style={{ width: '100%', padding: '11px 14px', border: 'none',
                       background: 'transparent', fontSize: '13px', color: '#191f28',
                       cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
                     ⚔️ 챌린지 방
+                  </button>
+                  <button onClick={() => { router.push('/points'); setUserMenuOpen(false) }}
+                    style={{ width: '100%', padding: '11px 14px', border: 'none',
+                      background: 'transparent', fontSize: '13px', color: '#191f28',
+                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                    💰 포인트 충전
                   </button>
                   <button onClick={() => { router.push(`/profile/${user.id}`); setUserMenuOpen(false) }}
                     style={{ width: '100%', padding: '11px 14px', border: 'none',
@@ -160,16 +178,16 @@ export default function WikiPage() {
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '6px' }}>
             <button onClick={() => setAuthOpen(true)}
-              style={{ height: '36px', padding: '0 14px', borderRadius: '8px',
-                border: '1px solid #e5e8eb', background: 'transparent', fontSize: '13px',
+              style={{ height: '32px', padding: '0 12px', borderRadius: '8px',
+                border: '1px solid #e5e8eb', background: 'transparent', fontSize: '12px',
                 fontWeight: 600, cursor: 'pointer', color: '#4e5968', fontFamily: 'inherit' }}>
               로그인
             </button>
             <button onClick={() => setAuthOpen(true)}
-              style={{ height: '36px', padding: '0 14px', borderRadius: '8px', border: 'none',
-                background: '#3182f6', fontSize: '13px', fontWeight: 600,
+              style={{ height: '32px', padding: '0 12px', borderRadius: '8px', border: 'none',
+                background: '#3182f6', fontSize: '12px', fontWeight: 600,
                 cursor: 'pointer', color: '#fff', fontFamily: 'inherit' }}>
               회원가입
             </button>

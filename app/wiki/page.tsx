@@ -75,6 +75,9 @@ export default function WikiPage() {
   const initials = (user?.user_metadata?.nickname?.[0] ?? user?.email?.[0] ?? 'U').toUpperCase()
   const displayName = user?.user_metadata?.nickname ?? user?.email?.split('@')[0] ?? ''
 
+  // 자유 게시판은 무료 열람
+  const isFreeBoard = board === '자유'
+
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6',
       fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
@@ -82,7 +85,7 @@ export default function WikiPage() {
       {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
-        position: 'sticky', top: 0, zIndex: 50 }}>
+        position: 'sticky', top: '44px', zIndex: 50 }}>
         <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
@@ -181,6 +184,11 @@ export default function WikiPage() {
               borderBottom: `2.5px solid ${board === b ? '#191f28' : 'transparent'}`,
               marginBottom: '-1px' }}>
             {b === '입시' ? '📚 입시' : '💬 자유'}
+            {b === '자유' && (
+              <span style={{ marginLeft: '5px', fontSize: '10px', fontWeight: 700,
+                background: '#e8faf3', color: '#00875a', padding: '1px 6px',
+                borderRadius: '99px' }}>무료</span>
+            )}
           </button>
         ))}
       </div>
@@ -307,8 +315,26 @@ export default function WikiPage() {
             </div>
           )}
 
-          {/* 회원가입 300P 배너 - 비로그인 */}
-          {!user && (
+          {/* 자유 게시판 무료 안내 */}
+          {isFreeBoard && (
+            <div style={{ marginBottom: '12px', borderRadius: '16px', padding: '14px 16px',
+              background: 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
+              border: '1px solid #86efac',
+              display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '20px' }}>🆓</span>
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>
+                  자유 게시판은 무료로 열람 가능해요!
+                </div>
+                <div style={{ fontSize: '12px', color: '#16a34a' }}>
+                  잡담, 합격후기, 학교자랑, 오늘의질문 — 포인트 없이 모두 볼 수 있어요
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 회원가입 300P 배너 - 비로그인 + 입시 탭 */}
+          {!user && !isFreeBoard && (
             <div onClick={() => setAuthOpen(true)}
               style={{ marginBottom: '12px', borderRadius: '16px', padding: '16px',
                 background: 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
@@ -335,8 +361,8 @@ export default function WikiPage() {
             </div>
           )}
 
-          {/* 포인트 부족 배너 */}
-          {user && myPoints < 50 && (
+          {/* 포인트 부족 배너 - 입시 탭만 */}
+          {user && myPoints < 50 && !isFreeBoard && (
             <div onClick={() => router.push('/points')}
               style={{ marginBottom: '12px', borderRadius: '16px', cursor: 'pointer',
                 background: 'linear-gradient(135deg, #ebf3fe, #eef2ff)',
@@ -391,7 +417,8 @@ export default function WikiPage() {
             <input value={search} onChange={e => setSearch(e.target.value)}
               placeholder="검색"
               style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent',
-                fontSize: '14px', color: '#191f28', padding: '13px 0', fontFamily: 'inherit' }} />
+                fontSize: '14px', color: '#191f28', padding: '13px 0',
+                fontFamily: 'inherit' }} />
           </div>
 
           {/* 정렬 */}
@@ -415,7 +442,7 @@ export default function WikiPage() {
             search={search}
             activeTab={activeTab}
             sort={sort}
-            isUnlocked={false}
+            isUnlocked={isFreeBoard}
             board={board}
             myPoints={myPoints}
             onPointsChange={refreshPoints}

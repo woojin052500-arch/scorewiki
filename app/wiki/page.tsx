@@ -47,7 +47,6 @@ export default function WikiPage() {
     return () => subscription.unsubscribe()
   }, [])
 
-  // Fetch points when user changes
   useEffect(() => {
     if (user) refreshPoints()
     else setMyPoints(0)
@@ -70,7 +69,7 @@ export default function WikiPage() {
 
   const handleSuccess = useCallback(() => {
     setListKey(k => k + 1)
-    refreshPoints() // refresh points after post (100P earned)
+    refreshPoints()
   }, [])
 
   const initials = (user?.user_metadata?.nickname?.[0] ?? user?.email?.[0] ?? 'U').toUpperCase()
@@ -89,7 +88,7 @@ export default function WikiPage() {
         </span>
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {/* Points display */}
+            {/* 포인트 표시 버튼 */}
             <button onClick={() => router.push('/points')}
               style={{ display: 'flex', alignItems: 'center', gap: '5px',
                 height: '32px', padding: '0 12px', borderRadius: '8px',
@@ -100,8 +99,9 @@ export default function WikiPage() {
                 {myPoints.toLocaleString()}P
               </span>
               <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)',
-                background: 'rgba(255,255,255,0.2)', padding: '1px 5px',
-                borderRadius: '99px' }}>충전</span>
+                background: 'rgba(255,255,255,0.2)', padding: '1px 5px', borderRadius: '99px' }}>
+                충전
+              </span>
             </button>
 
             <div style={{ position: 'relative' }}>
@@ -112,7 +112,9 @@ export default function WikiPage() {
                   display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {initials}
                 </div>
-                {!isMobile && <span style={{ fontSize: '13px', fontWeight: 600 }}>{displayName}</span>}
+                {!isMobile && (
+                  <span style={{ fontSize: '13px', fontWeight: 600 }}>{displayName}</span>
+                )}
               </div>
               {userMenuOpen && (
                 <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0,
@@ -121,7 +123,6 @@ export default function WikiPage() {
                   overflow: 'hidden', zIndex: 100 }}>
                   <div style={{ padding: '11px 14px', fontSize: '12px', color: '#8b95a1',
                     borderBottom: '1px solid #f2f4f6' }}>{user.email}</div>
-                  {/* Points in menu */}
                   <div style={{ padding: '11px 14px', fontSize: '13px', fontWeight: 700,
                     color: '#3182f6', borderBottom: '1px solid #f2f4f6',
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -242,7 +243,12 @@ export default function WikiPage() {
         </div>
         <span style={{ position: 'absolute', top: '6px', right: '60px', fontSize: '10px',
           color: '#ffd700', filter: 'drop-shadow(0 0 3px #ffd700)' }}>✦</span>
-        <span style={{ position: 'absolute', bottom: '6px', right: '80px', fontSize: '8px', color: '#f59e0b' }}>✦</span>
+        <span style={{ position: 'absolute', bottom: '6px', right: '80px',
+          fontSize: '8px', color: '#f59e0b' }}>✦</span>
+        <span style={{ position: 'absolute', top: '8px', right: '30px',
+          fontSize: '7px', color: '#ffec8b' }}>•</span>
+        <span style={{ position: 'absolute', bottom: '8px', right: '40px', fontSize: '9px',
+          color: '#ffd700', filter: 'drop-shadow(0 0 2px #ffd700)' }}>★</span>
         <div style={{ fontSize: '16px', color: 'rgba(255,215,0,0.6)', flexShrink: 0 }}>›</div>
       </div>
 
@@ -265,7 +271,7 @@ export default function WikiPage() {
               </button>
             ))}
 
-            {/* Points card in sidebar */}
+            {/* 사이드바 포인트 카드 */}
             {user && (
               <div style={{ marginTop: '16px', borderRadius: '12px',
                 background: 'linear-gradient(135deg, #3182f6, #6366f1)',
@@ -296,18 +302,20 @@ export default function WikiPage() {
           {board === '입시' && <RankingBoard onPostClick={handlePostOpen} />}
           {board === '입시' && <DdayWidget user={user} />}
 
+          {/* D-day 아래 광고 */}
           {board === '입시' && (
             <div style={{ marginBottom: '16px', borderRadius: '16px', overflow: 'hidden',
               background: '#fff', border: '1px solid #f2f4f6' }}>
-              <div style={{ fontSize: '10px', color: '#c7cdd4', textAlign: 'center', paddingTop: '8px' }}>광고</div>
+              <div style={{ fontSize: '10px', color: '#c7cdd4',
+                textAlign: 'center', paddingTop: '8px' }}>광고</div>
               <KakaoAdFit adUnitId="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
             </div>
           )}
 
-          {/* Points CTA for non-logged or low points */}
+          {/* 포인트 부족 배너 */}
           {user && myPoints < 50 && (
             <div onClick={() => router.push('/points')}
-              style={{ marginBottom: '16px', borderRadius: '16px', cursor: 'pointer',
+              style={{ marginBottom: '12px', borderRadius: '16px', cursor: 'pointer',
                 background: 'linear-gradient(135deg, #ebf3fe, #eef2ff)',
                 border: '1px solid #bfdbfe', padding: '14px 16px',
                 display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -322,9 +330,32 @@ export default function WikiPage() {
               </div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#3182f6',
                 background: '#fff', padding: '6px 12px', borderRadius: '8px',
-                border: '1px solid #bfdbfe' }}>충전하기</div>
+                border: '1px solid #bfdbfe', flexShrink: 0 }}>충전하기</div>
             </div>
           )}
+
+          {/* 글 작성 포인트 안내 배너 */}
+          <div style={{ marginBottom: '16px', borderRadius: '16px', padding: '14px 16px',
+            background: 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
+            border: '1px solid #86efac',
+            display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '20px' }}>🎁</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>
+                족보 등록하고 포인트 받기
+              </div>
+              <div style={{ fontSize: '12px', color: '#16a34a', lineHeight: 1.5 }}>
+                글 작성 시 <span style={{ fontWeight: 700 }}>100P 즉시 지급</span> ·
+                모은 포인트로 다른 족보 열람 가능
+              </div>
+            </div>
+            <button onClick={handlePostOpen}
+              style={{ flexShrink: 0, height: '34px', padding: '0 14px', borderRadius: '10px',
+                background: '#16a34a', color: '#fff', border: 'none',
+                fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+              ✍️ 글쓰기
+            </button>
+          </div>
 
           {/* 검색 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
@@ -346,9 +377,11 @@ export default function WikiPage() {
             {(['recent', 'likes', 'score'] as const).map(s => (
               <button key={s} onClick={() => setSort(s)}
                 style={{ height: '28px', padding: '0 12px', borderRadius: '99px',
-                  border: '1px solid #e5e8eb', background: sort === s ? '#191f28' : 'transparent',
+                  border: '1px solid #e5e8eb',
+                  background: sort === s ? '#191f28' : 'transparent',
                   fontSize: '12px', fontWeight: sort === s ? 700 : 500,
-                  color: sort === s ? '#fff' : '#8b95a1', cursor: 'pointer', fontFamily: 'inherit' }}>
+                  color: sort === s ? '#fff' : '#8b95a1',
+                  cursor: 'pointer', fontFamily: 'inherit' }}>
                 {s === 'recent' ? '최신순' : s === 'likes' ? '좋아요순' : '정확도순'}
               </button>
             ))}
@@ -365,10 +398,12 @@ export default function WikiPage() {
             onPointsChange={refreshPoints}
           />
 
+          {/* 하단 광고 */}
           <div style={{ marginTop: '24px' }}>
             <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
           </div>
 
+          {/* 푸터 */}
           <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #e5e8eb',
             textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2 }}>
             <div>© 2026 염우진 · All rights reserved</div>

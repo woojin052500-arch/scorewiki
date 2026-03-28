@@ -19,7 +19,7 @@ type Category = '면접' | '내신' | '팁' | '잡담' | '합격후기' | '학�
 
 export default function AdminPanel({ isAdmin }: Props) {
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<'posts' | 'notices'>('posts')
+  const [tab, setTab] = useState<'posts' | 'notices' | 'points'>('posts')
   const [userRole, setUserRole] = useState<UserRole>('user')
 
   const [posts, setPosts] = useState<WikiPost[]>([])
@@ -33,6 +33,11 @@ export default function AdminPanel({ isAdmin }: Props) {
   const [noticeTitle, setNoticeTitle] = useState('')
   const [noticeContent, setNoticeContent] = useState('')
   const [editNotice, setEditNotice] = useState<Notice | null>(null)
+
+  const [pointUserId, setPointUserId] = useState('')
+  const [pointAmount, setPointAmount] = useState('')
+  const [pointDesc, setPointDesc] = useState('')
+  const [pointLoading, setPointLoading] = useState(false)
 
   useEffect(() => {
     getUserRole().then(setUserRole)
@@ -120,6 +125,21 @@ export default function AdminPanel({ isAdmin }: Props) {
     fetchNotices()
   }
 
+  const handleGrantPoints = async () => {
+    if (!pointUserId.trim() || !pointAmount) { alert('UUID와 포인트를 입력해주세요.'); return }
+    if (!canManageNotices(userRole)) return
+    setPointLoading(true)
+    const { error } = await supabase.rpc('grant_points', {
+      p_user_id: pointUserId.trim(),
+      p_amount: Number(pointAmount),
+      p_desc: pointDesc || '관리자 지급'
+    })
+    setPointLoading(false)
+    if (error) { alert('오류: ' + error.message); return }
+    alert(`${Number(pointAmount).toLocaleString()}P 지급 완료!`)
+    setPointUserId(''); setPointAmount(''); setPointDesc('')
+  }
+
   const inputStyle: React.CSSProperties = {
     width: '100%', boxSizing: 'border-box', background: '#f2f4f6',
     border: '1.5px solid #e5e8eb', borderRadius: '10px', padding: '10px 12px',
@@ -168,21 +188,37 @@ export default function AdminPanel({ isAdmin }: Props) {
               </div>
               <div style={{ display: 'flex', gap: '4px' }}>
                 <button onClick={() => setTab('posts')}
-                  style={{ padding: '8px 16px', fontSize: '13px', fontWeight: tab === 'posts' ? 700 : 500,
-                    color: tab === 'posts' ? '#3182f6' : '#8b95a1', border: 'none',
-                    background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
+                  style={{ padding: '8px 16px', fontSize: '13px',
+                    fontWeight: tab === 'posts' ? 700 : 500,
+                    color: tab === 'posts' ? '#3182f6' : '#8b95a1',
+                    border: 'none', background: 'transparent', cursor: 'pointer',
+                    fontFamily: 'inherit',
                     borderBottom: `2px solid ${tab === 'posts' ? '#3182f6' : 'transparent'}`,
                     marginBottom: '-1px' }}>
                   📝 게시글 관리
                 </button>
                 {canManageNotices(userRole) && (
                   <button onClick={() => setTab('notices')}
-                    style={{ padding: '8px 16px', fontSize: '13px', fontWeight: tab === 'notices' ? 700 : 500,
-                      color: tab === 'notices' ? '#3182f6' : '#8b95a1', border: 'none',
-                      background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
+                    style={{ padding: '8px 16px', fontSize: '13px',
+                      fontWeight: tab === 'notices' ? 700 : 500,
+                      color: tab === 'notices' ? '#3182f6' : '#8b95a1',
+                      border: 'none', background: 'transparent', cursor: 'pointer',
+                      fontFamily: 'inherit',
                       borderBottom: `2px solid ${tab === 'notices' ? '#3182f6' : 'transparent'}`,
                       marginBottom: '-1px' }}>
                     📢 공지 관리
+                  </button>
+                )}
+                {canManageNotices(userRole) && (
+                  <button onClick={() => setTab('points')}
+                    style={{ padding: '8px 16px', fontSize: '13px',
+                      fontWeight: tab === 'points' ? 700 : 500,
+                      color: tab === 'points' ? '#3182f6' : '#8b95a1',
+                      border: 'none', background: 'transparent', cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      borderBottom: `2px solid ${tab === 'points' ? '#3182f6' : 'transparent'}`,
+                      marginBottom: '-1px' }}>
+                    ⚡ 포인트 지급
                   </button>
                 )}
               </div>
@@ -203,7 +239,8 @@ export default function AdminPanel({ isAdmin }: Props) {
                           <div style={{ display: 'flex', gap: '8px' }}>
                             <input value={editSchool} onChange={e => setEditSchool(e.target.value)}
                               placeholder="학교명" style={{ ...inputStyle, flex: 1 }} />
-                            <select value={editCategory} onChange={e => setEditCategory(e.target.value as Category)}
+                            <select value={editCategory}
+                              onChange={e => setEditCategory(e.target.value as Category)}
                               style={{ ...inputStyle, width: '110px' }}>
                               {ALL_CATEGORIES.map(c => (
                                 <option key={c} value={c}>{c}</option>
@@ -216,15 +253,13 @@ export default function AdminPanel({ isAdmin }: Props) {
                             <button onClick={handleSavePost}
                               style={{ height: '36px', padding: '0 16px', background: '#3182f6',
                                 color: '#fff', border: 'none', borderRadius: '8px',
-                                fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                              저장
-                            </button>
+                                fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+                                fontFamily: 'inherit' }}>저장</button>
                             <button onClick={() => setEditPost(null)}
                               style={{ height: '36px', padding: '0 16px', background: '#f2f4f6',
                                 color: '#4e5968', border: 'none', borderRadius: '8px',
-                                fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                              취소
-                            </button>
+                                fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+                                fontFamily: 'inherit' }}>취소</button>
                           </div>
                         </div>
                       ) : (
@@ -253,17 +288,15 @@ export default function AdminPanel({ isAdmin }: Props) {
                               <button onClick={() => handleEditPost(post)}
                                 style={{ height: '30px', padding: '0 12px', background: '#f2f4f6',
                                   color: '#4e5968', border: 'none', borderRadius: '8px',
-                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                ✏️ 수정
-                              </button>
+                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                                  fontFamily: 'inherit' }}>✏️ 수정</button>
                             )}
                             {canDelete(userRole) && (
                               <button onClick={() => handleDeletePost(post.id)}
                                 style={{ height: '30px', padding: '0 12px', background: '#fff5f5',
                                   color: '#f04452', border: '1px solid #fecaca', borderRadius: '8px',
-                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                🗑 삭제
-                              </button>
+                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                                  fontFamily: 'inherit' }}>🗑 삭제</button>
                             )}
                           </div>
                         </div>
@@ -311,21 +344,21 @@ export default function AdminPanel({ isAdmin }: Props) {
                               <button onClick={handleSaveNotice}
                                 style={{ height: '34px', padding: '0 14px', background: '#3182f6',
                                   color: '#fff', border: 'none', borderRadius: '8px',
-                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                저장
-                              </button>
+                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                                  fontFamily: 'inherit' }}>저장</button>
                               <button onClick={() => setEditNotice(null)}
                                 style={{ height: '34px', padding: '0 14px', background: '#f2f4f6',
                                   color: '#4e5968', border: 'none', borderRadius: '8px',
-                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                취소
-                              </button>
+                                  fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                                  fontFamily: 'inherit' }}>취소</button>
                             </div>
                           </div>
                         ) : (
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', marginBottom: '6px' }}>
-                              <span style={{ fontSize: '13px', fontWeight: 700, color: '#191f28' }}>{notice.title}</span>
+                              <span style={{ fontSize: '13px', fontWeight: 700, color: '#191f28' }}>
+                                {notice.title}
+                              </span>
                               <span style={{ marginLeft: '8px', fontSize: '10px', fontWeight: 700,
                                 padding: '2px 7px', borderRadius: '99px',
                                 background: notice.is_active ? '#3182f6' : '#e5e8eb',
@@ -352,21 +385,72 @@ export default function AdminPanel({ isAdmin }: Props) {
                               <button onClick={() => setEditNotice(notice)}
                                 style={{ height: '28px', padding: '0 10px', background: '#f2f4f6',
                                   color: '#4e5968', border: 'none', borderRadius: '8px',
-                                  fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                ✏️ 수정
-                              </button>
+                                  fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                                  fontFamily: 'inherit' }}>✏️ 수정</button>
                               <button onClick={() => handleDeleteNotice(notice.id)}
                                 style={{ height: '28px', padding: '0 10px', background: '#fff5f5',
                                   color: '#f04452', border: '1px solid #fecaca', borderRadius: '8px',
-                                  fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                🗑 삭제
-                              </button>
+                                  fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                                  fontFamily: 'inherit' }}>🗑 삭제</button>
                             </div>
                           </div>
                         )}
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* 포인트 지급 */}
+              {tab === 'points' && canManageNotices(userRole) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ background: '#f0f7ff', borderRadius: '12px', padding: '14px',
+                    border: '1px solid #bfdbfe' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af', marginBottom: '4px' }}>
+                      ⚡ 포인트 수동 지급
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#3b82f6' }}>
+                      유저 UUID는 Supabase → Authentication → Users에서 확인하거나,
+                      프로필 URL 마지막 부분이에요.
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>
+                      유저 UUID
+                    </div>
+                    <input value={pointUserId} onChange={e => setPointUserId(e.target.value)}
+                      placeholder="예) 2dfd8ee8-ebfe-4d70-91c7-a72b757c66c5"
+                      style={inputStyle} />
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>
+                      지급 포인트
+                    </div>
+                    <input value={pointAmount} onChange={e => setPointAmount(e.target.value)}
+                      type="number" placeholder="예) 500"
+                      style={inputStyle} />
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#8b95a1', marginBottom: '6px' }}>
+                      지급 사유
+                    </div>
+                    <input value={pointDesc} onChange={e => setPointDesc(e.target.value)}
+                      placeholder="예) 1만원 입금 확인 (2026.03.25)"
+                      style={inputStyle} />
+                  </div>
+
+                  <button onClick={handleGrantPoints} disabled={pointLoading}
+                    style={{ height: '48px', background: pointLoading ? '#e5e8eb' : '#3182f6',
+                      color: pointLoading ? '#8b95a1' : '#fff', border: 'none',
+                      borderRadius: '12px', fontSize: '14px', fontWeight: 700,
+                      cursor: pointLoading ? 'not-allowed' : 'pointer',
+                      fontFamily: 'inherit', display: 'flex', alignItems: 'center',
+                      justifyContent: 'center', gap: '6px' }}>
+                    {pointLoading ? '처리 중...' : '⚡ 포인트 지급하기'}
+                  </button>
                 </div>
               )}
             </div>

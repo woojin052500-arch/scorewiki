@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import PaymentBanner from '@/components/PaymentBanner'
+import CountdownBanner from '@/components/CountdownBanner'
 
 export const metadata: Metadata = {
   title: 'ScoreWiki - 고등학교 입시 족보 공유',
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: any }) {
         />
       </head>
       <body style={{ margin: 0, padding: 0 }}>
+        <CountdownBanner />
         <PaymentBanner />
         {children}
       </body>

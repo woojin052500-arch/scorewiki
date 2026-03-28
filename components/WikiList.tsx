@@ -187,13 +187,10 @@ export default function WikiList({
 
           return (
             <React.Fragment key={post.id}>
-              <div
-                onClick={() => handlePostClick(post)}
-                style={{
-                  background: '#fff', border: '1px solid #e5e8eb', borderRadius: '16px',
+              <div onClick={() => handlePostClick(post)}
+                style={{ background: '#fff', border: '1px solid #e5e8eb', borderRadius: '16px',
                   padding: '18px', cursor: isPostUnlocked ? 'pointer' : 'default',
-                  transition: 'all .15s',
-                }}
+                  transition: 'all .15s' }}
                 onMouseEnter={e => { if (isPostUnlocked) { e.currentTarget.style.borderColor = '#3182f6'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(49,130,246,0.08)' }}}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e8eb'; e.currentTarget.style.boxShadow = 'none' }}>
 
@@ -209,42 +206,35 @@ export default function WikiList({
                   </span>
                 </div>
 
-                {/* 본문 미리보기 + 블러 */}
+                {/* 본문 미리보기 */}
                 <div style={{ position: 'relative', marginBottom: isPostUnlocked ? '14px' : '10px' }}>
-                  <div style={{
-                    fontSize: '13px', color: '#4e5968', lineHeight: 1.7,
+                  <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7,
                     display: '-webkit-box',
                     WebkitLineClamp: isPostUnlocked ? 3 : 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  }}>
+                    WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {post.content}
                   </div>
-
-                  {/* 페이드 아웃 효과 */}
                   {!isPostUnlocked && (
-                    <div style={{
-                      position: 'absolute', bottom: 0, left: 0, right: 0, height: '32px',
+                    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0,
+                      height: '32px',
                       background: 'linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1))',
-                      pointerEvents: 'none',
-                    }} />
+                      pointerEvents: 'none' }} />
                   )}
                 </div>
 
                 {/* 잠금 CTA */}
                 {!isPostUnlocked && (
-                  <div
-                    onClick={e => e.stopPropagation()}
-                    style={{
-                      marginBottom: '12px', borderRadius: '12px', padding: '12px 14px',
+                  <div onClick={e => e.stopPropagation()}
+                    style={{ marginBottom: '12px', borderRadius: '12px', padding: '12px 14px',
                       background: currentUser ? '#f0f7ff' : 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
                       border: `1px solid ${currentUser ? '#bfdbfe' : '#86efac'}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
-                    }}>
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                      gap: '10px' }}>
                     <div>
                       {currentUser ? (
                         <>
-                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#1e40af', marginBottom: '2px' }}>
+                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#1e40af',
+                            marginBottom: '2px' }}>
                             🔒 포인트로 전체 열람하기
                           </div>
                           <div style={{ fontSize: '11px', color: '#3b82f6' }}>
@@ -257,52 +247,49 @@ export default function WikiList({
                         </>
                       ) : (
                         <>
-                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534', marginBottom: '2px' }}>
-                            🎁 회원가입하고 500P 무료로 받으세요!
+                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534',
+                            marginBottom: '2px' }}>
+                            🎁 가입하면 300P 무료 지급!
                           </div>
                           <div style={{ fontSize: '11px', color: '#16a34a' }}>
-                            가입 즉시 500P 지급 → 10개 게시글 무료 열람 가능
+                            가입 즉시 300P 지급 → 족보 6개 바로 열람 가능
                           </div>
                         </>
                       )}
                     </div>
                     {currentUser ? (
-                      <button
-                        onClick={e => handleUnlock(e, post)}
+                      <button onClick={e => handleUnlock(e, post)}
                         disabled={unlocking === post.id}
-                        style={{
-                          flexShrink: 0, height: '34px', padding: '0 14px', borderRadius: '10px',
+                        style={{ flexShrink: 0, height: '34px', padding: '0 14px',
+                          borderRadius: '10px',
                           background: myPoints >= UNLOCK_COST ? '#3182f6' : '#e5e8eb',
                           color: myPoints >= UNLOCK_COST ? '#fff' : '#8b95a1',
                           border: 'none', fontSize: '12px', fontWeight: 700,
-                          cursor: myPoints >= UNLOCK_COST && unlocking !== post.id ? 'pointer' : 'not-allowed',
-                          fontFamily: 'inherit', whiteSpace: 'nowrap',
-                        }}>
+                          cursor: myPoints >= UNLOCK_COST && unlocking !== post.id
+                            ? 'pointer' : 'not-allowed',
+                          fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                         {unlocking === post.id ? '처리중...' :
                           myPoints >= UNLOCK_COST ? `${UNLOCK_COST}P 열람` : '충전하기'}
                       </button>
                     ) : (
-                      <button
-                        onClick={() => router.push('/wiki')}
-                        style={{
-                          flexShrink: 0, height: '34px', padding: '0 14px', borderRadius: '10px',
-                          background: '#16a34a', color: '#fff',
+                      <button onClick={() => router.push('/wiki')}
+                        style={{ flexShrink: 0, height: '34px', padding: '0 14px',
+                          borderRadius: '10px', background: '#16a34a', color: '#fff',
                           border: 'none', fontSize: '12px', fontWeight: 700,
-                          cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
-                        }}>
+                          cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                         무료 가입 →
                       </button>
                     )}
                   </div>
                 )}
 
-                {/* 하단 정보 */}
+                {/* 하단 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   paddingTop: '10px', borderTop: '1px solid #f2f4f6' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px',
                     fontSize: '12px', color: '#8b95a1', flexWrap: 'wrap' }}>
-                    <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: color,
-                      color: '#fff', fontSize: '9px', fontWeight: 700,
+                    <div style={{ width: '18px', height: '18px', borderRadius: '50%',
+                      background: color, color: '#fff', fontSize: '9px', fontWeight: 700,
                       display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       {initial}
                     </div>
@@ -320,15 +307,16 @@ export default function WikiList({
                       <button onClick={e => handleDeletePost(e, post.id)}
                         style={{ height: '28px', padding: '0 8px', borderRadius: '6px',
                           border: '1px solid #fecaca', background: '#fff5f5', color: '#f04452',
-                          fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+                          fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                          fontFamily: 'inherit' }}
                         onMouseEnter={e => { e.currentTarget.style.background = '#f04452'; e.currentTarget.style.color = '#fff' }}
                         onMouseLeave={e => { e.currentTarget.style.background = '#fff5f5'; e.currentTarget.style.color = '#f04452' }}>
                         🗑
                       </button>
                     )}
                     <button onClick={e => handleLike(e, post)}
-                      style={{ display: 'flex', alignItems: 'center', gap: '4px', height: '28px',
-                        padding: '0 10px', borderRadius: '8px',
+                      style={{ display: 'flex', alignItems: 'center', gap: '4px',
+                        height: '28px', padding: '0 10px', borderRadius: '8px',
                         border: `1px solid ${isLiked ? '#f04452' : '#e5e8eb'}`,
                         background: isLiked ? '#fff0f1' : 'transparent',
                         color: isLiked ? '#f04452' : '#8b95a1', fontSize: '12px', fontWeight: 600,
@@ -395,7 +383,8 @@ export default function WikiList({
                   </button>
             ))}
 
-          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages}
             style={{ width: '32px', height: '32px', border: '1px solid #e5e8eb',
               background: page === totalPages ? '#f2f4f6' : '#fff', borderRadius: '8px',
               fontSize: '14px', cursor: page === totalPages ? 'not-allowed' : 'pointer',

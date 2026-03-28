@@ -19,7 +19,7 @@ interface Props {
 
 const COLORS = ['#3182f6', '#00c073', '#8b5cf6', '#f04452', '#f5a623']
 const PAGE_SIZE = 10
-const UNLOCK_COST = 50 // 50P per post
+const UNLOCK_COST = 50
 
 const CAT_STYLE: Record<string, { background: string; color: string }> = {
   '면접':       { background: '#eef2ff', color: '#4f46e5' },
@@ -94,7 +94,6 @@ export default function WikiList({
         setMyVotes(map)
       }
 
-      // Fetch unlocked posts
       const { data: unlocks } = await supabase
         .from('post_unlocks').select('post_id').eq('user_id', user.id)
       if (unlocks) setUnlockedIds(new Set(unlocks.map((u: any) => u.post_id)))
@@ -103,14 +102,15 @@ export default function WikiList({
   }, [refreshTrigger])
 
   const handlePostClick = (post: any) => {
-    const isPostUnlocked = isUnlocked || unlockedIds.has(post.id) || currentUser?.id === post.author_id || isAdmin
+    const isPostUnlocked = isUnlocked || unlockedIds.has(post.id) ||
+      currentUser?.id === post.author_id || isAdmin
     if (!isPostUnlocked) return
     router.push(`/wiki/${post.id}`)
   }
 
   const handleUnlock = async (e: React.MouseEvent, post: any) => {
     e.stopPropagation()
-    if (!currentUser) { alert('로그인이 필요해요.'); return }
+    if (!currentUser) return
     if (myPoints < UNLOCK_COST) {
       if (confirm(`포인트가 부족해요. (보유: ${myPoints}P)\n충전 페이지로 이동할까요?`)) {
         router.push('/points')
@@ -129,7 +129,7 @@ export default function WikiList({
 
     if (error) { alert('오류: ' + error.message); return }
     setUnlockedIds(prev => new Set(prev).add(post.id))
-    onPointsChange() // refresh points in parent
+    onPointsChange()
     router.push(`/wiki/${post.id}`)
   }
 
@@ -184,21 +184,20 @@ export default function WikiList({
           const isPioneer = post.author_profile?.is_pioneer === true
           const isPostUnlocked = isUnlocked || unlockedIds.has(post.id) ||
             currentUser?.id === post.author_id || isAdmin
-          const isLocking = !isPostUnlocked && !!currentUser
 
           return (
             <React.Fragment key={post.id}>
-              <div onClick={() => handlePostClick(post)}
+              <div
+                onClick={() => handlePostClick(post)}
                 style={{
-                  background: '#fff', border: `1px solid ${isLocking ? '#e5e8eb' : '#e5e8eb'}`,
-                  borderRadius: '16px', padding: '18px',
-                  cursor: isPostUnlocked ? 'pointer' : 'default',
-                  transition: 'all .15s', position: 'relative',
-                  opacity: isLocking ? 0.95 : 1,
+                  background: '#fff', border: '1px solid #e5e8eb', borderRadius: '16px',
+                  padding: '18px', cursor: isPostUnlocked ? 'pointer' : 'default',
+                  transition: 'all .15s',
                 }}
                 onMouseEnter={e => { if (isPostUnlocked) { e.currentTarget.style.borderColor = '#3182f6'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(49,130,246,0.08)' }}}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e8eb'; e.currentTarget.style.boxShadow = 'none' }}>
 
+                {/* 태그 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                   <span style={{ background: '#ebf3fe', color: '#1e40af', fontSize: '12px',
                     fontWeight: 700, padding: '3px 9px', borderRadius: '6px' }}>
@@ -210,55 +209,96 @@ export default function WikiList({
                   </span>
                 </div>
 
-                {/* Content - blurred if locked */}
-                <div style={{
-                  fontSize: '13px', color: '#4e5968', lineHeight: 1.7, marginBottom: '14px',
-                  display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                  filter: isPostUnlocked ? 'none' : 'blur(5px)',
-                  userSelect: isPostUnlocked ? 'auto' : 'none',
-                  pointerEvents: 'none',
-                }}>
-                  {post.content}
+                {/* 본문 미리보기 + 블러 */}
+                <div style={{ position: 'relative', marginBottom: isPostUnlocked ? '14px' : '10px' }}>
+                  <div style={{
+                    fontSize: '13px', color: '#4e5968', lineHeight: 1.7,
+                    display: '-webkit-box',
+                    WebkitLineClamp: isPostUnlocked ? 3 : 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}>
+                    {post.content}
+                  </div>
+
+                  {/* 페이드 아웃 효과 */}
+                  {!isPostUnlocked && (
+                    <div style={{
+                      position: 'absolute', bottom: 0, left: 0, right: 0, height: '32px',
+                      background: 'linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1))',
+                      pointerEvents: 'none',
+                    }} />
+                  )}
                 </div>
 
-                {/* Lock overlay */}
+                {/* 잠금 CTA */}
                 {!isPostUnlocked && (
-                  <div style={{
-                    position: 'absolute', top: '52px', left: '18px', right: '18px',
-                    height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    style={{
+                      marginBottom: '12px', borderRadius: '12px', padding: '12px 14px',
+                      background: currentUser ? '#f0f7ff' : 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
+                      border: `1px solid ${currentUser ? '#bfdbfe' : '#86efac'}`,
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
+                    }}>
+                    <div>
+                      {currentUser ? (
+                        <>
+                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#1e40af', marginBottom: '2px' }}>
+                            🔒 포인트로 전체 열람하기
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#3b82f6' }}>
+                            보유 <span style={{ fontWeight: 700 }}>{myPoints}P</span> ·
+                            열람 비용 <span style={{ fontWeight: 700 }}>{UNLOCK_COST}P</span>
+                            {myPoints < UNLOCK_COST && (
+                              <span style={{ color: '#f04452', marginLeft: '4px' }}>(포인트 부족)</span>
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534', marginBottom: '2px' }}>
+                            🎁 회원가입하고 500P 무료로 받으세요!
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#16a34a' }}>
+                            가입 즉시 500P 지급 → 10개 게시글 무료 열람 가능
+                          </div>
+                        </>
+                      )}
+                    </div>
                     {currentUser ? (
                       <button
                         onClick={e => handleUnlock(e, post)}
                         disabled={unlocking === post.id}
                         style={{
-                          display: 'flex', alignItems: 'center', gap: '6px',
-                          height: '36px', padding: '0 16px', borderRadius: '10px',
-                          background: '#3182f6', color: '#fff', border: 'none',
-                          fontSize: '12px', fontWeight: 700, cursor: 'pointer',
-                          fontFamily: 'inherit', boxShadow: '0 2px 8px rgba(49,130,246,0.3)',
+                          flexShrink: 0, height: '34px', padding: '0 14px', borderRadius: '10px',
+                          background: myPoints >= UNLOCK_COST ? '#3182f6' : '#e5e8eb',
+                          color: myPoints >= UNLOCK_COST ? '#fff' : '#8b95a1',
+                          border: 'none', fontSize: '12px', fontWeight: 700,
+                          cursor: myPoints >= UNLOCK_COST && unlocking !== post.id ? 'pointer' : 'not-allowed',
+                          fontFamily: 'inherit', whiteSpace: 'nowrap',
                         }}>
-                        🔓 {unlocking === post.id ? '처리 중...' : `${UNLOCK_COST}P로 열람하기`}
+                        {unlocking === post.id ? '처리중...' :
+                          myPoints >= UNLOCK_COST ? `${UNLOCK_COST}P 열람` : '충전하기'}
                       </button>
                     ) : (
                       <button
-                        onClick={e => { e.stopPropagation(); router.push('/wiki') }}
+                        onClick={() => router.push('/wiki')}
                         style={{
-                          display: 'flex', alignItems: 'center', gap: '6px',
-                          height: '36px', padding: '0 16px', borderRadius: '10px',
-                          background: '#f2f4f6', color: '#4e5968', border: '1px solid #e5e8eb',
-                          fontSize: '12px', fontWeight: 700, cursor: 'pointer',
-                          fontFamily: 'inherit',
+                          flexShrink: 0, height: '34px', padding: '0 14px', borderRadius: '10px',
+                          background: '#16a34a', color: '#fff',
+                          border: 'none', fontSize: '12px', fontWeight: 700,
+                          cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
                         }}>
-                        🔒 로그인 후 열람
+                        무료 가입 →
                       </button>
                     )}
                   </div>
                 )}
 
+                {/* 하단 정보 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  paddingTop: '12px', borderTop: '1px solid #f2f4f6' }}>
+                  paddingTop: '10px', borderTop: '1px solid #f2f4f6' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px',
                     fontSize: '12px', color: '#8b95a1', flexWrap: 'wrap' }}>
                     <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: color,
@@ -267,7 +307,10 @@ export default function WikiList({
                       {initial}
                     </div>
                     <span>{nickname}</span>
-                    {isPioneer ? <PioneerBadge size="sm" /> : <TierBadge totalLikes={authorTotalLikes} size="sm" />}
+                    {isPioneer
+                      ? <PioneerBadge size="sm" />
+                      : <TierBadge totalLikes={authorTotalLikes} size="sm" />
+                    }
                     <span>·</span>
                     <span>{dateStr}</span>
                   </div>
@@ -307,6 +350,7 @@ export default function WikiList({
                 </div>
               </div>
 
+              {/* 5개마다 광고 */}
               {(index + 1) % 5 === 0 && index !== posts.length - 1 && (
                 <div style={{ borderRadius: '16px', overflow: 'hidden',
                   background: '#fff', border: '1px solid #f2f4f6' }}>
@@ -320,6 +364,7 @@ export default function WikiList({
         })}
       </div>
 
+      {/* 페이지네이션 */}
       {totalPages > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',
           gap: '6px', marginTop: '20px' }}>

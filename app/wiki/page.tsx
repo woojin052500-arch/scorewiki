@@ -85,7 +85,7 @@ export default function WikiPage() {
       {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
-        position: 'sticky', top: '44px', zIndex: 50 }}>
+        position: 'sticky', top: '80px', zIndex: 50 }}>
         <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>

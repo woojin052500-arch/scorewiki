@@ -12,16 +12,21 @@ export async function getUserRole(): Promise<UserRole> {
   const metaRole = user.app_metadata?.role as UserRole
   if (metaRole) return metaRole
   const { data } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+    .from('profiles').select('role').eq('id', user.id).single()
   return (data?.role as UserRole) ?? 'user'
 }
 
 export async function getIsAdmin(): Promise<boolean> {
   const role = await getUserRole()
   return role === 'admin' || role === 'sub_admin'
+}
+
+export async function getMyPoints(): Promise<number> {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return 0
+  const { data } = await supabase
+    .from('profiles').select('points').eq('id', user.id).single()
+  return data?.points ?? 0
 }
 
 export interface WikiPost {
@@ -44,5 +49,6 @@ export interface Profile {
   nickname: string
   role: UserRole
   is_admin: boolean
+  points: number
   created_at: string
 }

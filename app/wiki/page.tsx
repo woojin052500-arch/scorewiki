@@ -88,7 +88,6 @@ export default function WikiPage() {
         </span>
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {/* 포인트 표시 버튼 */}
             <button onClick={() => router.push('/points')}
               style={{ display: 'flex', alignItems: 'center', gap: '5px',
                 height: '32px', padding: '0 12px', borderRadius: '8px',
@@ -270,8 +269,6 @@ export default function WikiPage() {
                 {tab}
               </button>
             ))}
-
-            {/* 사이드바 포인트 카드 */}
             {user && (
               <div style={{ marginTop: '16px', borderRadius: '12px',
                 background: 'linear-gradient(135deg, #3182f6, #6366f1)',
@@ -289,7 +286,6 @@ export default function WikiPage() {
                 </button>
               </div>
             )}
-
             <div style={{ marginTop: '16px' }}>
               <KakaoAdFit adUnitId="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
             </div>
@@ -302,13 +298,40 @@ export default function WikiPage() {
           {board === '입시' && <RankingBoard onPostClick={handlePostOpen} />}
           {board === '입시' && <DdayWidget user={user} />}
 
-          {/* D-day 아래 광고 */}
           {board === '입시' && (
             <div style={{ marginBottom: '16px', borderRadius: '16px', overflow: 'hidden',
               background: '#fff', border: '1px solid #f2f4f6' }}>
               <div style={{ fontSize: '10px', color: '#c7cdd4',
                 textAlign: 'center', paddingTop: '8px' }}>광고</div>
               <KakaoAdFit adUnitId="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
+            </div>
+          )}
+
+          {/* 회원가입 300P 배너 - 비로그인 */}
+          {!user && (
+            <div onClick={() => setAuthOpen(true)}
+              style={{ marginBottom: '12px', borderRadius: '16px', padding: '16px',
+                background: 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
+                border: '1px solid #86efac', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', flexShrink: 0,
+                background: '#16a34a', display: 'flex', alignItems: 'center',
+                justifyContent: 'center', fontSize: '22px' }}>🎁</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534',
+                  marginBottom: '3px' }}>
+                  지금 가입하면 300P 즉시 지급!
+                </div>
+                <div style={{ fontSize: '12px', color: '#16a34a', lineHeight: 1.5 }}>
+                  가입 즉시 <span style={{ fontWeight: 700 }}>300P 무료 지급</span> ·
+                  족보 6개 바로 열람 가능
+                </div>
+              </div>
+              <div style={{ flexShrink: 0, height: '36px', padding: '0 14px',
+                borderRadius: '10px', background: '#16a34a', color: '#fff',
+                fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center' }}>
+                무료 가입 →
+              </div>
             </div>
           )}
 
@@ -336,22 +359,22 @@ export default function WikiPage() {
 
           {/* 글 작성 포인트 안내 배너 */}
           <div style={{ marginBottom: '16px', borderRadius: '16px', padding: '14px 16px',
-            background: 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
-            border: '1px solid #86efac',
+            background: 'linear-gradient(135deg, #fffbeb, #fef9c3)',
+            border: '1px solid #fde68a',
             display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '20px' }}>🎁</span>
+            <span style={{ fontSize: '20px' }}>✍️</span>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400e' }}>
                 족보 등록하고 포인트 받기
               </div>
-              <div style={{ fontSize: '12px', color: '#16a34a', lineHeight: 1.5 }}>
+              <div style={{ fontSize: '12px', color: '#b45309', lineHeight: 1.5 }}>
                 글 작성 시 <span style={{ fontWeight: 700 }}>100P 즉시 지급</span> ·
                 모은 포인트로 다른 족보 열람 가능
               </div>
             </div>
             <button onClick={handlePostOpen}
               style={{ flexShrink: 0, height: '34px', padding: '0 14px', borderRadius: '10px',
-                background: '#16a34a', color: '#fff', border: 'none',
+                background: '#d97706', color: '#fff', border: 'none',
                 fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
               ✍️ 글쓰기
             </button>
@@ -398,12 +421,10 @@ export default function WikiPage() {
             onPointsChange={refreshPoints}
           />
 
-          {/* 하단 광고 */}
           <div style={{ marginTop: '24px' }}>
             <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
           </div>
 
-          {/* 푸터 */}
           <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #e5e8eb',
             textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2 }}>
             <div>© 2026 염우진 · All rights reserved</div>

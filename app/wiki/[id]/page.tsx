@@ -4,6 +4,8 @@ import { supabase, getIsAdmin } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import { TierBadge, PioneerBadge } from '@/lib/tier'
 
+const UNLOCK_COST = 50
+
 interface Comment {
   id: number
   post_id: number
@@ -30,29 +32,57 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const [loading, setLoading] = useState(true)
   const [editMode, setEditMode] = useState(false)
   const [editSchool, setEditSchool] = useState('')
-  const [editCategory, setEditCategory] = useState<'면접' | '내신' | '팁'>('면접')
+  const [editCategory, setEditCategory] = useState<string>('면접')
   const [editContent, setEditContent] = useState('')
+  const [isPostUnlocked, setIsPostUnlocked] = useState(false)
+  const [myPoints, setMyPoints] = useState(0)
+  const [unlocking, setUnlocking] = useState(false)
 
   useEffect(() => {
     const init = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       setCurrentUser(user)
-      setIsAdmin(await getIsAdmin())
+      const adminStatus = await getIsAdmin()
+      setIsAdmin(adminStatus)
 
+      // Fetch post
       const { data } = await supabase
         .from('wiki_posts')
         .select('*, author_profile:profiles!author_id(total_likes, is_special, is_pioneer)')
         .eq('id', params.id)
         .single()
-      if (data) {
-        setPost(data)
-        setEditSchool(data.school_name)
-        setEditCategory(data.category)
-        setEditContent(data.content)
+
+      if (!data) { router.push('/wiki'); return }
+      setPost(data)
+      setEditSchool(data.school_name)
+      setEditCategory(data.category)
+      setEditContent(data.content)
+
+      // Check unlock status
+      const isOwner = user?.id === data.author_id
+      if (isOwner || adminStatus) {
+        // Owner and admin always unlocked
+        setIsPostUnlocked(true)
+      } else if (user) {
+        // Check if user has unlocked this post
+        const { data: unlock } = await supabase
+          .from('post_unlocks')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('post_id', params.id)
+          .maybeSingle()
+        setIsPostUnlocked(!!unlock)
+
+        // Fetch user points
+        const { data: profile } = await supabase
+          .from('profiles').select('points').eq('id', user.id).single()
+        setMyPoints(profile?.points ?? 0)
       }
 
+      // Fetch likes
       if (user) {
-        const { data: likes } = await supabase.from('post_likes').select('post_id').eq('user_id', user.id)
+        const { data: likes } = await supabase
+          .from('post_likes').select('post_id').eq('user_id', user.id)
         if (likes) setLikedIds(new Set(likes.map((l: any) => l.post_id)))
       }
 
@@ -80,6 +110,29 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       }))
       setComments(withReplies)
     }
+  }
+
+  const handleUnlock = async () => {
+    if (!currentUser) { router.push('/wiki'); return }
+    if (myPoints < UNLOCK_COST) {
+      if (confirm(`포인트가 부족해요. (보유: ${myPoints}P)\n충전 페이지로 이동할까요?`)) {
+        router.push('/points')
+      }
+      return
+    }
+    if (!confirm(`${UNLOCK_COST}P를 사용해 이 게시글을 열람할까요? (보유: ${myPoints}P)`)) return
+
+    setUnlocking(true)
+    const { error } = await supabase.rpc('unlock_post', {
+      p_user_id: currentUser.id,
+      p_post_id: Number(params.id),
+      p_cost: UNLOCK_COST
+    })
+    setUnlocking(false)
+
+    if (error) { alert('오류: ' + error.message); return }
+    setIsPostUnlocked(true)
+    setMyPoints(prev => prev - UNLOCK_COST)
   }
 
   const handleLike = async () => {
@@ -135,6 +188,10 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     '면접': { background: '#eef2ff', color: '#4f46e5' },
     '내신': { background: '#e8faf3', color: '#00875a' },
     '팁':  { background: '#fff8eb', color: '#92510b' },
+    '잡담': { background: '#f3f4f6', color: '#374151' },
+    '합격후기': { background: '#fdf2f8', color: '#9d174d' },
+    '학교자랑': { background: '#eff6ff', color: '#1d4ed8' },
+    '오늘의질문': { background: '#f0fdf4', color: '#166534' },
   }
 
   const inputStyle: React.CSSProperties = {
@@ -208,16 +265,13 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   }
 
   if (loading) return (
-    <div style={{ minHeight: '100vh', background: '#f2f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ minHeight: '100vh', background: '#f2f4f6', display: 'flex',
+      alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ fontSize: '14px', color: '#8b95a1' }}>로딩 중...</div>
     </div>
   )
 
-  if (!post) return (
-    <div style={{ minHeight: '100vh', background: '#f2f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ fontSize: '14px', color: '#8b95a1' }}>게시글을 찾을 수 없어요.</div>
-    </div>
-  )
+  if (!post) return null
 
   const isOwner = currentUser?.id === post.author_id
   const isLiked = likedIds.has(post.id)
@@ -225,8 +279,10 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const isPioneer = post.author_profile?.is_pioneer === true
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f2f4f6', fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
+    <div style={{ minHeight: '100vh', background: '#f2f4f6',
+      fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
+      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
         position: 'sticky', top: 0, zIndex: 50 }}>
@@ -237,14 +293,12 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
         <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.5px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
-        {(isOwner || isAdmin) && !editMode && (
+        {isAdmin && !editMode && (
           <div style={{ display: 'flex', gap: '6px' }}>
-            {isOwner && (
-              <button onClick={() => setEditMode(true)}
-                style={{ height: '32px', padding: '0 12px', background: '#f2f4f6', border: 'none',
-                  borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-                  color: '#4e5968', fontFamily: 'inherit' }}>✏️ 수정</button>
-            )}
+            <button onClick={() => setEditMode(true)}
+              style={{ height: '32px', padding: '0 12px', background: '#f2f4f6', border: 'none',
+                borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                color: '#4e5968', fontFamily: 'inherit' }}>✏️ 수정</button>
             <button onClick={handleDelete}
               style={{ height: '32px', padding: '0 12px', background: '#fff5f5',
                 border: '1px solid #fecaca', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
@@ -254,6 +308,8 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       </nav>
 
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px' }}>
+
+        {/* 게시글 카드 */}
         <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
           marginBottom: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
 
@@ -262,51 +318,130 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
               fontWeight: 700, padding: '4px 10px', borderRadius: '6px' }}>
               {post.school_name}
             </span>
-            <span style={{ ...catStyle[post.category], fontSize: '12px', fontWeight: 600,
+            <span style={{ ...(catStyle[post.category] ?? {}), fontSize: '12px', fontWeight: 600,
               padding: '4px 10px', borderRadius: '99px' }}>
               {post.category}
             </span>
           </div>
 
-          {editMode ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input value={editSchool} onChange={e => setEditSchool(e.target.value)}
-                  placeholder="학교명" style={{ ...inputStyle, flex: 1 }} />
-                <select value={editCategory} onChange={e => setEditCategory(e.target.value as any)}
-                  style={{ ...inputStyle, width: '90px' }}>
-                  <option value="면접">면접</option>
-                  <option value="내신">내신</option>
-                  <option value="팁">팁</option>
-                </select>
+          {/* 잠금 상태 */}
+          {!isPostUnlocked ? (
+            <div>
+              {/* 미리보기 */}
+              <div style={{ position: 'relative', marginBottom: '16px' }}>
+                <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9,
+                  whiteSpace: 'pre-wrap', display: '-webkit-box',
+                  WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  {post.content}
+                </div>
+                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '48px',
+                  background: 'linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1))',
+                  pointerEvents: 'none' }} />
               </div>
-              <textarea value={editContent} onChange={e => setEditContent(e.target.value)}
-                rows={8} style={{ ...inputStyle, resize: 'none', lineHeight: 1.7 }} />
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button onClick={handleSaveEdit}
-                  style={{ flex: 1, height: '44px', background: '#3182f6', color: '#fff',
-                    border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 700,
-                    cursor: 'pointer', fontFamily: 'inherit' }}>저장</button>
-                <button onClick={() => setEditMode(false)}
-                  style={{ flex: 1, height: '44px', background: '#f2f4f6', color: '#4e5968',
-                    border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 600,
-                    cursor: 'pointer', fontFamily: 'inherit' }}>취소</button>
+
+              {/* 잠금 CTA */}
+              <div style={{ borderRadius: '16px', padding: '20px', textAlign: 'center',
+                background: currentUser ? '#f0f7ff' : 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
+                border: `1px solid ${currentUser ? '#bfdbfe' : '#86efac'}` }}>
+                {currentUser ? (
+                  <>
+                    <div style={{ fontSize: '20px', marginBottom: '8px' }}>🔒</div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#1e40af', marginBottom: '4px' }}>
+                      포인트로 전체 내용 열람하기
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#3b82f6', marginBottom: '16px' }}>
+                      보유 <span style={{ fontWeight: 700 }}>{myPoints}P</span> ·
+                      열람 비용 <span style={{ fontWeight: 700 }}>{UNLOCK_COST}P</span>
+                      {myPoints < UNLOCK_COST && (
+                        <span style={{ color: '#f04452', marginLeft: '6px' }}>(포인트 부족)</span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                      <button onClick={handleUnlock} disabled={unlocking}
+                        style={{ height: '42px', padding: '0 20px', borderRadius: '12px',
+                          background: myPoints >= UNLOCK_COST ? '#3182f6' : '#e5e8eb',
+                          color: myPoints >= UNLOCK_COST ? '#fff' : '#8b95a1',
+                          border: 'none', fontSize: '13px', fontWeight: 700,
+                          cursor: myPoints >= UNLOCK_COST && !unlocking ? 'pointer' : 'not-allowed',
+                          fontFamily: 'inherit' }}>
+                        {unlocking ? '처리 중...' :
+                          myPoints >= UNLOCK_COST ? `🔓 ${UNLOCK_COST}P로 열람하기` : '포인트 부족'}
+                      </button>
+                      {myPoints < UNLOCK_COST && (
+                        <button onClick={() => router.push('/points')}
+                          style={{ height: '42px', padding: '0 20px', borderRadius: '12px',
+                            background: '#3182f6', color: '#fff', border: 'none',
+                            fontSize: '13px', fontWeight: 700, cursor: 'pointer',
+                            fontFamily: 'inherit' }}>
+                          ⚡ 충전하기
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontSize: '20px', marginBottom: '8px' }}>🎁</div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '4px' }}>
+                      회원가입하고 500P 무료로 받으세요!
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#16a34a', marginBottom: '16px' }}>
+                      가입 즉시 500P 지급 → 10개 게시글 무료 열람 가능
+                    </div>
+                    <button onClick={() => router.push('/wiki')}
+                      style={{ height: '42px', padding: '0 24px', borderRadius: '12px',
+                        background: '#16a34a', color: '#fff', border: 'none',
+                        fontSize: '13px', fontWeight: 700, cursor: 'pointer',
+                        fontFamily: 'inherit' }}>
+                      무료 회원가입 →
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ) : (
-            <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9,
-              whiteSpace: 'pre-wrap', marginBottom: '20px' }}>
-              {post.content}
-            </div>
+            // 잠금 해제된 본문
+            editMode ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input value={editSchool} onChange={e => setEditSchool(e.target.value)}
+                    placeholder="학교명" style={{ ...inputStyle, flex: 1 }} />
+                  <select value={editCategory} onChange={e => setEditCategory(e.target.value)}
+                    style={{ ...inputStyle, width: '100px' }}>
+                    {['면접','내신','팁','잡담','합격후기','학교자랑','오늘의질문'].map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <textarea value={editContent} onChange={e => setEditContent(e.target.value)}
+                  rows={8} style={{ ...inputStyle, resize: 'none', lineHeight: 1.7 }} />
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button onClick={handleSaveEdit}
+                    style={{ flex: 1, height: '44px', background: '#3182f6', color: '#fff',
+                      border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 700,
+                      cursor: 'pointer', fontFamily: 'inherit' }}>저장</button>
+                  <button onClick={() => setEditMode(false)}
+                    style={{ flex: 1, height: '44px', background: '#f2f4f6', color: '#4e5968',
+                      border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 600,
+                      cursor: 'pointer', fontFamily: 'inherit' }}>취소</button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9,
+                whiteSpace: 'pre-wrap', marginBottom: '20px' }}>
+                {post.content}
+              </div>
+            )
           )}
 
+          {/* 작성자 + 좋아요 */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            paddingTop: '16px', borderTop: '1px solid #f2f4f6' }}>
+            paddingTop: '16px', borderTop: '1px solid #f2f4f6', marginTop: isPostUnlocked ? 0 : '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
               onClick={() => post.author_id && router.push(`/profile/${post.author_id}`)}>
               <div style={{ width: '36px', height: '36px', borderRadius: '50%',
                 background: COLORS[post.id % COLORS.length], color: '#fff',
-                fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                fontSize: '14px', fontWeight: 700, display: 'flex',
+                alignItems: 'center', justifyContent: 'center' }}>
                 {(post.author_nickname ?? '익명')[0].toUpperCase()}
               </div>
               <div>
@@ -336,37 +471,40 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
-          boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
-          <div style={{ fontSize: '15px', fontWeight: 800, color: '#191f28', marginBottom: '16px' }}>
-            댓글 {comments.length}개
+        {/* 댓글 - 잠금 해제된 경우만 */}
+        {isPostUnlocked && (
+          <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
+            boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: '#191f28', marginBottom: '16px' }}>
+              댓글 {comments.length}개
+            </div>
+
+            {currentUser ? (
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
+                <input value={commentText} onChange={e => setCommentText(e.target.value)}
+                  placeholder="댓글을 입력하세요..." onKeyDown={e => e.key === 'Enter' && handleComment()}
+                  style={inputStyle} />
+                <button onClick={handleComment}
+                  style={{ height: '42px', padding: '0 16px', background: '#3182f6', color: '#fff',
+                    border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: 600,
+                    cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>등록</button>
+              </div>
+            ) : (
+              <div style={{ fontSize: '13px', color: '#8b95a1', marginBottom: '16px',
+                padding: '12px', background: '#f2f4f6', borderRadius: '10px', textAlign: 'center' }}>
+                댓글을 달려면 로그인해주세요
+              </div>
+            )}
+
+            {comments.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '24px', color: '#8b95a1', fontSize: '13px' }}>
+                첫 댓글을 남겨보세요!
+              </div>
+            ) : (
+              comments.map(c => <div key={c.id}><CommentItem c={c} /></div>)
+            )}
           </div>
-
-          {currentUser ? (
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
-              <input value={commentText} onChange={e => setCommentText(e.target.value)}
-                placeholder="댓글을 입력하세요..." onKeyDown={e => e.key === 'Enter' && handleComment()}
-                style={inputStyle} />
-              <button onClick={handleComment}
-                style={{ height: '42px', padding: '0 16px', background: '#3182f6', color: '#fff',
-                  border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: 600,
-                  cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>등록</button>
-            </div>
-          ) : (
-            <div style={{ fontSize: '13px', color: '#8b95a1', marginBottom: '16px',
-              padding: '12px', background: '#f2f4f6', borderRadius: '10px', textAlign: 'center' }}>
-              댓글을 달려면 로그인해주세요
-            </div>
-          )}
-
-          {comments.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '24px', color: '#8b95a1', fontSize: '13px' }}>
-              첫 댓글을 남겨보세요!
-            </div>
-          ) : (
-            comments.map(c => <div key={c.id}><CommentItem c={c} /></div>)
-          )}
-        </div>
+        )}
       </div>
     </div>
   )

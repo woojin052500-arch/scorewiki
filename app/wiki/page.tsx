@@ -16,6 +16,8 @@ const BOARD_TABS = {
   자유: ['전체', '잡담', '합격후기', '학교자랑', '오늘의질문'],
 }
 
+const BANNER_HEIGHT = 80
+
 export default function WikiPage() {
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
@@ -74,8 +76,6 @@ export default function WikiPage() {
 
   const initials = (user?.user_metadata?.nickname?.[0] ?? user?.email?.[0] ?? 'U').toUpperCase()
   const displayName = user?.user_metadata?.nickname ?? user?.email?.split('@')[0] ?? ''
-
-  // 자유 게시판은 무료 열람
   const isFreeBoard = board === '자유'
 
   return (
@@ -85,7 +85,7 @@ export default function WikiPage() {
       {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
-        position: 'sticky', top: '80px', zIndex: 50 }}>
+        position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
         <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
@@ -137,6 +137,12 @@ export default function WikiPage() {
                       cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
                     💰 포인트 충전
                   </button>
+                  <button onClick={() => { router.push('/challenge'); setUserMenuOpen(false) }}
+                    style={{ width: '100%', padding: '11px 14px', border: 'none',
+                      background: 'transparent', fontSize: '13px', color: '#191f28',
+                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                    ⚔️ 챌린지 방
+                  </button>
                   <button onClick={() => { router.push(`/profile/${user.id}`); setUserMenuOpen(false) }}
                     style={{ width: '100%', padding: '11px 14px', border: 'none',
                       background: 'transparent', fontSize: '13px', color: '#191f28',
@@ -186,8 +192,8 @@ export default function WikiPage() {
             {b === '입시' ? '📚 입시' : '💬 자유'}
             {b === '자유' && (
               <span style={{ marginLeft: '5px', fontSize: '10px', fontWeight: 700,
-                background: '#e8faf3', color: '#00875a', padding: '1px 6px',
-                borderRadius: '99px' }}>무료</span>
+                background: '#e8faf3', color: '#00875a',
+                padding: '1px 6px', borderRadius: '99px' }}>무료</span>
             )}
           </button>
         ))}
@@ -294,6 +300,15 @@ export default function WikiPage() {
                 </button>
               </div>
             )}
+            {/* 챌린지 방 링크 */}
+            <button onClick={() => router.push('/challenge')}
+              style={{ marginTop: '10px', width: '100%', padding: '10px',
+                background: 'linear-gradient(135deg, #1e1b4b, #312e81)',
+                border: '1px solid rgba(99,102,241,0.3)', borderRadius: '10px',
+                color: '#818cf8', fontSize: '12px', fontWeight: 700,
+                cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
+              ⚔️ 챌린지 방 입장
+            </button>
             <div style={{ marginTop: '16px' }}>
               <KakaoAdFit adUnitId="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
             </div>
@@ -314,6 +329,26 @@ export default function WikiPage() {
               <KakaoAdFit adUnitId="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
             </div>
           )}
+
+          {/* 챌린지 방 홍보 배너 */}
+          <div onClick={() => router.push('/challenge')}
+            style={{ marginBottom: '12px', borderRadius: '16px', padding: '16px',
+              background: 'linear-gradient(135deg, #1e1b4b, #312e81)',
+              border: '1px solid rgba(99,102,241,0.3)', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ width: '44px', height: '44px', borderRadius: '12px', flexShrink: 0,
+              background: 'rgba(99,102,241,0.2)', display: 'flex',
+              alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>⚔️</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#a5b4fc', marginBottom: '3px' }}>
+                챌린지 방 오픈! 500P 배팅하고 상금 받기
+              </div>
+              <div style={{ fontSize: '11px', color: 'rgba(165,180,252,0.6)' }}>
+                미라클모닝 · 순공인증 · 오답노트 · 영단어 테스트
+              </div>
+            </div>
+            <div style={{ fontSize: '18px', color: 'rgba(165,180,252,0.5)' }}>›</div>
+          </div>
 
           {/* 자유 게시판 무료 안내 */}
           {isFreeBoard && (
@@ -344,8 +379,7 @@ export default function WikiPage() {
                 background: '#16a34a', display: 'flex', alignItems: 'center',
                 justifyContent: 'center', fontSize: '22px' }}>🎁</div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534',
-                  marginBottom: '3px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '3px' }}>
                   지금 가입하면 300P 즉시 지급!
                 </div>
                 <div style={{ fontSize: '12px', color: '#16a34a', lineHeight: 1.5 }}>

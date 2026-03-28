@@ -98,10 +98,10 @@ export default function PaymentBanner() {
       <div
         style={{
           position: "fixed",
-          top: 36,
+          top: 36,       // CountdownBanner 높이 36px 아래
           left: 0,
           right: 0,
-          zIndex: 9999,
+          zIndex: 9998,  // CountdownBanner보다 한 단계 낮게
           height: "44px",
           display: "flex",
           alignItems: "center",
@@ -118,13 +118,11 @@ export default function PaymentBanner() {
           fontFamily: "'Noto Sans KR','Apple SD Gothic Neo',sans-serif",
         }}
       >
-        {/* 배경 글로우 */}
         <div style={{
           position: "absolute", inset: 0, pointerEvents: "none",
           backgroundImage: "radial-gradient(ellipse 60% 200% at 50% 50%, rgba(251,191,36,0.08) 0%, transparent 70%)",
         }} />
 
-        {/* 콘텐츠 */}
         <div style={{
           position: "relative", display: "flex",
           alignItems: "center", gap: "10px", zIndex: 1,
@@ -176,7 +174,6 @@ export default function PaymentBanner() {
           }} />
         </div>
 
-        {/* 흐르는 반짝임 */}
         <div style={{
           position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
           backgroundImage: "linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.07) 50%, transparent 100%)",
@@ -186,8 +183,8 @@ export default function PaymentBanner() {
         }} />
       </div>
 
-      {/* 배너 높이만큼 밀기 */}
-      <div style={{ height: "44px" }} />
+      {/* CountdownBanner 36px + PaymentBanner 44px = 80px */}
+      <div style={{ height: "80px" }} />
 
       <style>{`
         @keyframes shimmer {

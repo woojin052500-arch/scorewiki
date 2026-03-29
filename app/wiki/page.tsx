@@ -17,12 +17,13 @@ const BOARD_TABS = {
 }
 
 const BANNER_HEIGHT = 80
+type Board = '입시' | '자유' | '챌린지' | '뱃지상점'
 
 export default function WikiPage() {
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
   const [search, setSearch] = useState('')
-  const [board, setBoard] = useState<'입시' | '자유' | '챌린지'>('입시')
+  const [board, setBoard] = useState<Board>('입시')
   const [activeTab, setActiveTab] = useState('전체')
   const [sort, setSort] = useState<'recent' | 'likes' | 'score'>('score')
   const [authOpen, setAuthOpen] = useState(false)
@@ -80,8 +81,9 @@ export default function WikiPage() {
     setTimeout(() => setAttendanceMsg(''), 3000)
   }
 
-  const handleBoardChange = (b: '입시' | '자유' | '챌린지') => {
+  const handleBoardChange = (b: Board) => {
     if (b === '챌린지') { router.push('/challenge'); return }
+    if (b === '뱃지상점') { router.push('/shop/badges'); return }
     setBoard(b)
     setActiveTab('전체')
   }
@@ -99,6 +101,7 @@ export default function WikiPage() {
   const initials = (user?.user_metadata?.nickname?.[0] ?? user?.email?.[0] ?? 'U').toUpperCase()
   const displayName = user?.user_metadata?.nickname ?? user?.email?.split('@')[0] ?? ''
   const isFreeBoard = board === '자유'
+  const isContentBoard = board === '입시' || board === '자유'
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc',
@@ -108,7 +111,8 @@ export default function WikiPage() {
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '8px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
-        <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1, color: '#191f28' }}>
+        <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px',
+          flex: 1, color: '#191f28' }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
 
@@ -170,6 +174,12 @@ export default function WikiPage() {
                       cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
                     챌린지 방
                   </button>
+                  <button onClick={() => { router.push('/shop/badges'); setUserMenuOpen(false) }}
+                    style={{ width: '100%', padding: '11px 14px', border: 'none',
+                      background: 'transparent', fontSize: '13px', color: '#191f28',
+                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                    뱃지 상점
+                  </button>
                   <button onClick={() => { router.push('/points'); setUserMenuOpen(false) }}
                     style={{ width: '100%', padding: '11px 14px', border: 'none',
                       background: 'transparent', fontSize: '13px', color: '#191f28',
@@ -220,12 +230,12 @@ export default function WikiPage() {
         </div>
       )}
 
-      {/* 게시판 탭 */}
+      {/* 게시판 탭 - 입시 / 자유 / 챌린지 / 뱃지상점 */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
-        display: 'flex', padding: '0 16px' }}>
-        {(['입시', '자유', '챌린지'] as const).map(b => (
+        display: 'flex', padding: '0 8px', overflowX: 'auto' }}>
+        {(['입시', '자유', '챌린지', '뱃지상점'] as const).map(b => (
           <button key={b} onClick={() => handleBoardChange(b)}
-            style={{ padding: '14px 14px', fontSize: '14px',
+            style={{ flexShrink: 0, padding: '14px 12px', fontSize: '14px',
               fontWeight: board === b ? 800 : 500,
               color: board === b ? '#191f28' : '#8b95a1',
               border: 'none', background: 'transparent', cursor: 'pointer',
@@ -239,12 +249,17 @@ export default function WikiPage() {
                 background: '#e8faf3', color: '#00875a',
                 padding: '1px 5px', borderRadius: '99px' }}>무료</span>
             )}
+            {b === '뱃지상점' && (
+              <span style={{ fontSize: '10px', fontWeight: 700,
+                background: '#f0f4ff', color: '#3b4dd4',
+                padding: '1px 5px', borderRadius: '99px' }}>NEW</span>
+            )}
           </button>
         ))}
       </div>
 
-      {/* 카테고리 탭 */}
-      {board !== '챌린지' && (
+      {/* 카테고리 탭 - 입시/자유만 */}
+      {isContentBoard && (
         <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
           display: 'flex', padding: '0 12px', overflowX: 'auto' }}>
           {BOARD_TABS[board as '입시' | '자유'].map(tab => (
@@ -298,7 +313,7 @@ export default function WikiPage() {
           <aside style={{ width: '210px', minWidth: '210px', background: '#fff',
             borderRight: '1px solid #e5e8eb', minHeight: 'calc(100vh - 56px)',
             padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
-            {board !== '챌린지' && BOARD_TABS[board as '입시' | '자유'].map(tab => (
+            {isContentBoard && BOARD_TABS[board as '입시' | '자유'].map(tab => (
               <button key={tab} onClick={() => setActiveTab(tab)}
                 style={{ width: '100%', display: 'flex', alignItems: 'center',
                   padding: '9px 10px', borderRadius: '8px', border: 'none', fontSize: '13px',
@@ -328,7 +343,14 @@ export default function WikiPage() {
                 background: '#f0f4ff', border: '1px solid #c7d7fe', borderRadius: '8px',
                 color: '#3b4dd4', fontSize: '12px', fontWeight: 700,
                 cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
-              챌린지 방 입장
+              챌린지 방
+            </button>
+            <button onClick={() => router.push('/shop/badges')}
+              style={{ marginTop: '4px', width: '100%', padding: '9px 10px',
+                background: '#f8f9fa', border: '1px solid #e5e8eb', borderRadius: '8px',
+                color: '#191f28', fontSize: '12px', fontWeight: 700,
+                cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
+              뱃지 상점
             </button>
             <div style={{ marginTop: '16px' }}>
               <KakaoAdFit adUnitId="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
@@ -345,36 +367,46 @@ export default function WikiPage() {
           {board === '입시' && (
             <div style={{ marginBottom: '16px', borderRadius: '12px', overflow: 'hidden',
               background: '#fff', border: '1px solid #e5e8eb' }}>
-              <div style={{ fontSize: '10px', color: '#c7cdd4', textAlign: 'center', paddingTop: '8px' }}>광고</div>
+              <div style={{ fontSize: '10px', color: '#c7cdd4', textAlign: 'center',
+                paddingTop: '8px' }}>광고</div>
               <KakaoAdFit adUnitId="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
             </div>
           )}
 
           {/* 출석/챌린지 배너 */}
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
-            <div onClick={handleAttendance}
-              style={{ flex: 1, minWidth: '140px', borderRadius: '12px', padding: '12px 14px',
-                background: '#fff', border: `1px solid ${attendanceChecked ? '#e5e8eb' : '#bfdbfe'}`,
-                cursor: attendanceChecked ? 'default' : 'pointer' }}>
-              <div style={{ fontSize: '12px', fontWeight: 800,
-                color: attendanceChecked ? '#8b95a1' : '#1e40af' }}>
-                {attendanceChecked ? '출석 완료' : '출석 체크 +10P'}
+          {isContentBoard && (
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+              <div onClick={handleAttendance}
+                style={{ flex: 1, minWidth: '120px', borderRadius: '12px', padding: '12px 14px',
+                  background: '#fff',
+                  border: `1px solid ${attendanceChecked ? '#e5e8eb' : '#bfdbfe'}`,
+                  cursor: attendanceChecked ? 'default' : 'pointer' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800,
+                  color: attendanceChecked ? '#8b95a1' : '#1e40af' }}>
+                  {attendanceChecked ? '출석 완료' : '출석 체크 +10P'}
+                </div>
+                <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
+                  7일 연속시 50P 보너스
+                </div>
               </div>
-              <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
-                7일 연속시 50P 보너스
+              <div onClick={() => router.push('/challenge')}
+                style={{ flex: 1, minWidth: '120px', borderRadius: '12px', padding: '12px 14px',
+                  background: '#fff', border: '1px solid #c7d7fe', cursor: 'pointer' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#3b4dd4' }}>챌린지 방</div>
+                <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
+                  500P 배팅 → 상금 획득
+                </div>
+              </div>
+              <div onClick={() => router.push('/shop/badges')}
+                style={{ flex: 1, minWidth: '120px', borderRadius: '12px', padding: '12px 14px',
+                  background: '#fff', border: '1px solid #e5e8eb', cursor: 'pointer' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#191f28' }}>뱃지 상점</div>
+                <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
+                  16종 배지 컬렉션
+                </div>
               </div>
             </div>
-            <div onClick={() => router.push('/challenge')}
-              style={{ flex: 1, minWidth: '140px', borderRadius: '12px', padding: '12px 14px',
-                background: '#fff', border: '1px solid #c7d7fe', cursor: 'pointer' }}>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#3b4dd4' }}>
-                챌린지 방
-              </div>
-              <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
-                500P 배팅 → 상금 획득
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* 자유 게시판 안내 */}
           {isFreeBoard && (
@@ -390,7 +422,7 @@ export default function WikiPage() {
           )}
 
           {/* 회원가입 배너 */}
-          {!user && !isFreeBoard && (
+          {!user && !isFreeBoard && isContentBoard && (
             <div onClick={() => setAuthOpen(true)}
               style={{ marginBottom: '12px', borderRadius: '12px', padding: '14px 16px',
                 background: '#fff', border: '1px solid #bfdbfe', cursor: 'pointer',
@@ -412,13 +444,15 @@ export default function WikiPage() {
           )}
 
           {/* 포인트 부족 배너 */}
-          {user && myPoints < 50 && !isFreeBoard && (
+          {user && myPoints < 50 && !isFreeBoard && isContentBoard && (
             <div onClick={() => router.push('/points')}
               style={{ marginBottom: '12px', borderRadius: '12px', cursor: 'pointer',
                 background: '#fff', border: '1px solid #bfdbfe', padding: '12px 16px',
                 display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>포인트가 부족해요!</div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>
+                  포인트가 부족해요!
+                </div>
                 <div style={{ fontSize: '12px', color: '#3b82f6' }}>충전하고 모든 족보를 열람하세요</div>
               </div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#3182f6',
@@ -428,73 +462,87 @@ export default function WikiPage() {
           )}
 
           {/* 글쓰기 배너 */}
-          <div style={{ marginBottom: '16px', borderRadius: '12px', padding: '12px 16px',
-            background: '#fff', border: '1px solid #fde68a',
-            display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400e' }}>
-                족보 등록하고 포인트 받기
+          {isContentBoard && (
+            <div style={{ marginBottom: '16px', borderRadius: '12px', padding: '12px 16px',
+              background: '#fff', border: '1px solid #fde68a',
+              display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400e' }}>
+                  족보 등록하고 포인트 받기
+                </div>
+                <div style={{ fontSize: '12px', color: '#b45309' }}>글 작성 시 25P 즉시 지급</div>
               </div>
-              <div style={{ fontSize: '12px', color: '#b45309' }}>글 작성 시 25P 즉시 지급</div>
+              <button onClick={handlePostOpen}
+                style={{ height: '32px', padding: '0 14px', borderRadius: '8px',
+                  background: '#d97706', color: '#fff', border: 'none',
+                  fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                글쓰기
+              </button>
             </div>
-            <button onClick={handlePostOpen}
-              style={{ height: '32px', padding: '0 14px', borderRadius: '8px',
-                background: '#d97706', color: '#fff', border: 'none',
-                fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-              글쓰기
-            </button>
-          </div>
+          )}
 
           {/* 검색 */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
-            border: '1.5px solid #e5e8eb', borderRadius: '10px', padding: '0 14px',
-            marginBottom: '16px' }}>
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="#8b95a1" strokeWidth="1.8">
-              <circle cx="9" cy="9" r="6"/><path d="M15 15l-3-3" strokeLinecap="round"/>
-            </svg>
-            <input value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="검색"
-              style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent',
-                fontSize: '14px', color: '#191f28', padding: '12px 0', fontFamily: 'inherit' }} />
-          </div>
+          {isContentBoard && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
+              border: '1.5px solid #e5e8eb', borderRadius: '10px', padding: '0 14px',
+              marginBottom: '16px' }}>
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none"
+                stroke="#8b95a1" strokeWidth="1.8">
+                <circle cx="9" cy="9" r="6"/><path d="M15 15l-3-3" strokeLinecap="round"/>
+              </svg>
+              <input value={search} onChange={e => setSearch(e.target.value)}
+                placeholder="검색"
+                style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent',
+                  fontSize: '14px', color: '#191f28', padding: '12px 0', fontFamily: 'inherit' }} />
+            </div>
+          )}
 
           {/* 정렬 */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
-            <span style={{ fontSize: '12px', color: '#8b95a1' }}>정렬</span>
-            {(['recent', 'likes', 'score'] as const).map(s => (
-              <button key={s} onClick={() => setSort(s)}
-                style={{ height: '28px', padding: '0 12px', borderRadius: '99px',
-                  border: '1px solid #e5e8eb',
-                  background: sort === s ? '#191f28' : '#fff',
-                  fontSize: '12px', fontWeight: sort === s ? 700 : 500,
-                  color: sort === s ? '#fff' : '#8b95a1',
-                  cursor: 'pointer', fontFamily: 'inherit' }}>
-                {s === 'recent' ? '최신순' : s === 'likes' ? '좋아요순' : '정확도순'}
-              </button>
-            ))}
-          </div>
+          {isContentBoard && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
+              <span style={{ fontSize: '12px', color: '#8b95a1' }}>정렬</span>
+              {(['recent', 'likes', 'score'] as const).map(s => (
+                <button key={s} onClick={() => setSort(s)}
+                  style={{ height: '28px', padding: '0 12px', borderRadius: '99px',
+                    border: '1px solid #e5e8eb',
+                    background: sort === s ? '#191f28' : '#fff',
+                    fontSize: '12px', fontWeight: sort === s ? 700 : 500,
+                    color: sort === s ? '#fff' : '#8b95a1',
+                    cursor: 'pointer', fontFamily: 'inherit' }}>
+                  {s === 'recent' ? '최신순' : s === 'likes' ? '좋아요순' : '정확도순'}
+                </button>
+              ))}
+            </div>
+          )}
 
-          <WikiList
-            refreshTrigger={listKey}
-            search={search}
-            activeTab={activeTab}
-            sort={sort}
-            isUnlocked={isFreeBoard}
-            board={board as '입시' | '자유'}
-            myPoints={myPoints}
-            onPointsChange={refreshPoints}
-          />
+          {/* 게시글 목록 */}
+          {isContentBoard && (
+            <WikiList
+              refreshTrigger={listKey}
+              search={search}
+              activeTab={activeTab}
+              sort={sort}
+              isUnlocked={isFreeBoard}
+              board={board as '입시' | '자유'}
+              myPoints={myPoints}
+              onPointsChange={refreshPoints}
+            />
+          )}
 
-          <div style={{ marginTop: '24px' }}>
-            <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
-          </div>
+          {isContentBoard && (
+            <div style={{ marginTop: '24px' }}>
+              <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+            </div>
+          )}
 
           <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #e5e8eb',
             textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2 }}>
             <div>© 2026 염우진 · All rights reserved</div>
             <div>woojin052501@gmail.com · @adlink_official</div>
             <div style={{ marginTop: '4px' }}>
-              <a href="/terms" style={{ color: '#8b95a1', textDecoration: 'underline' }}>이용약관 및 면책조항</a>
+              <a href="/terms" style={{ color: '#8b95a1', textDecoration: 'underline' }}>
+                이용약관 및 면책조항
+              </a>
             </div>
           </div>
         </main>

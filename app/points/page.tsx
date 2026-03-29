@@ -154,7 +154,7 @@ export default function PointsPage() {
             </div>
             <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.55)', lineHeight: 1.7 }}>
               첫 충전 시 <span style={{ color: '#fbbf24', fontWeight: 700 }}>+10% 보너스 추가 지급</span><br />
-              + 자료 업로드 시 <span style={{ color: '#34d399', fontWeight: 700 }}>100P 즉시 지급</span>
+              + 자료 업로드 시 <span style={{ color: '#34d399', fontWeight: 700 }}>25P 즉시 지급</span>
             </div>
           </div>
         </div>

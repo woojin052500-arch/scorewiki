@@ -9,8 +9,6 @@ export const supabase = createBrowserClient(
 export async function getUserRole(): Promise<UserRole> {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return 'user'
-  const metaRole = user.app_metadata?.role as UserRole
-  if (metaRole) return metaRole
   const { data } = await supabase
     .from('profiles').select('role').eq('id', user.id).single()
   return (data?.role as UserRole) ?? 'user'

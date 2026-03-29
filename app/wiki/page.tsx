@@ -398,10 +398,10 @@ export default function WikiPage() {
                 justifyContent: 'center', fontSize: '22px' }}>🎁</div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '3px' }}>
-                  지금 가입하면 300P 즉시 지급!
+                  지금 가입하면 100P 즉시 지급!
                 </div>
                 <div style={{ fontSize: '12px', color: '#16a34a', lineHeight: 1.5 }}>
-                  가입 즉시 <span style={{ fontWeight: 700 }}>300P 무료 지급</span> ·
+                  가입 즉시 <span style={{ fontWeight: 700 }}>100P 무료 지급</span> ·
                   족보 6개 바로 열람 가능
                 </div>
               </div>
@@ -446,7 +446,7 @@ export default function WikiPage() {
                 족보 등록하고 포인트 받기
               </div>
               <div style={{ fontSize: '12px', color: '#b45309', lineHeight: 1.5 }}>
-                글 작성 시 <span style={{ fontWeight: 700 }}>100P 즉시 지급</span> ·
+                글 작성 시 <span style={{ fontWeight: 700 }}>25P 즉시 지급</span> ·
                 모은 포인트로 다른 족보 열람 가능
               </div>
             </div>

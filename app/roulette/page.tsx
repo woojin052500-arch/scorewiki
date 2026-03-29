@@ -9,8 +9,6 @@ const ACCOUNT_BANK = 'NH농협(지역조합)'
 const ACCOUNT_HOLDER = '염우진'
 const KAKAO_URL = 'https://open.kakao.com/o/gJkgcDni'
 
-// 가격대별 룰렛 티어 (현금 결제)
-// EV가 결제금액보다 높게 설계 → 유저에게 이득
 const TIERS = [
   {
     id: 'basic', label: '기본', costKRW: 1000, color: '#3182f6',
@@ -81,11 +79,10 @@ export default function RoulettePage() {
   const [myRequests, setMyRequests] = useState<any[]>([])
   const [requesting, setRequesting] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [activeReqId, setActiveReqId] = useState<number | null>(null)
 
   const tier = TIERS[selectedTier]
 
-  // 이 티어에서 아직 스핀 안 한 pending 요청
+  // 이 티어에서 아직 스핀 안 한 pending 요청 (한 결제당 1스핀)
   const pendingReq = myRequests.find(r =>
     r.tier_label === tier.label && r.status === 'pending' && !r.has_spun
   )
@@ -112,7 +109,10 @@ export default function RoulettePage() {
 
   const handleRequest = async () => {
     if (!user) { router.push('/wiki'); return }
-    if (pendingReq) { alert('이미 신청한 티어예요. 입금 후 스핀 버튼을 눌러주세요!'); return }
+    if (pendingReq) {
+      alert('이미 신청한 티어예요. 입금 후 스핀 버튼을 눌러주세요!')
+      return
+    }
     setRequesting(true)
     const { data: profile } = await supabase
       .from('profiles').select('nickname').eq('id', user.id).single()
@@ -138,9 +138,15 @@ export default function RoulettePage() {
 
   const handleSpin = async () => {
     if (!canSpin || spinning || !pendingReq) return
+
+    // 이미 스핀했으면 차단 (프론트 이중 방어)
+    if (pendingReq.has_spun) {
+      alert('이미 스핀한 요청입니다.')
+      return
+    }
+
     setSpinning(true)
     setResult(null)
-    setActiveReqId(pendingReq.id)
 
     const prize = pickPrize(tier.prizes)
     const spins = 5 + Math.random() * 3
@@ -148,33 +154,38 @@ export default function RoulettePage() {
     const duration = 3500
     const start = performance.now()
     const startRot = rotation
+    const reqId: number = pendingReq.id  // int8 (number)
 
     const animate = (now: number) => {
       const progress = Math.min((now - start) / duration, 1)
       const ease = 1 - Math.pow(1 - progress, 4)
       setRotation(startRot + (targetRot - startRot) * ease)
-      if (progress < 1) requestAnimationFrame(animate)
-      else { setRotation(targetRot % 360); finishSpin(pendingReq.id, prize) }
+      if (progress < 1) {
+        requestAnimationFrame(animate)
+      } else {
+        setRotation(targetRot % 360)
+        finishSpin(reqId, prize)
+      }
     }
     requestAnimationFrame(animate)
   }
 
   const finishSpin = async (reqId: number, prize: typeof TIERS[0]['prizes'][0]) => {
     const { data, error } = await supabase.rpc('do_roulette_spin', {
-      p_request_id: reqId,
-      p_user_id: user.id,
+      p_request_id: reqId,        // BIGINT
+      p_user_id: user.id,         // UUID
       p_prize_points: prize.points,
       p_prize_label: prize.label,
     })
     setSpinning(false)
     if (error) { alert('오류: ' + error.message); return }
-    const res = data as any
+    const res = data as { success: boolean; message?: string }
     if (res.success) {
       setMyPoints(prev => prev + prize.points)
       setResult({ label: prize.label, points: prize.points })
       fetchMyData(user.id)
     } else {
-      alert(res.message)
+      alert(res.message ?? '오류가 발생했어요.')
     }
   }
 
@@ -211,7 +222,6 @@ export default function RoulettePage() {
       ctx.restore()
       startAngle += slice
     })
-    // 중앙 원
     ctx.beginPath()
     ctx.arc(center, center, 24, 0, 2 * Math.PI)
     ctx.fillStyle = '#fff'
@@ -299,7 +309,7 @@ export default function RoulettePage() {
           })}
         </div>
 
-        {/* 상태 표시 */}
+        {/* 신청 완료 상태 */}
         {pendingReq && (
           <div style={{ marginBottom: '16px', padding: '14px 16px', borderRadius: '12px',
             background: '#f0fdf4', border: '1px solid #86efac',
@@ -316,7 +326,7 @@ export default function RoulettePage() {
           </div>
         )}
 
-        {/* 계좌 정보 */}
+        {/* 계좌 정보 (신청 후만 노출) */}
         {pendingReq && (
           <div style={{ marginBottom: '16px', padding: '16px', borderRadius: '12px',
             background: '#fff', border: '1px solid #e5e8eb' }}>
@@ -358,7 +368,6 @@ export default function RoulettePage() {
         {/* 룰렛 휠 */}
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'center',
           alignItems: 'center', marginBottom: '16px' }}>
-          {/* 포인터 */}
           <div style={{ position: 'absolute', top: '-6px', left: '50%',
             transform: 'translateX(-50%)', zIndex: 10, width: 0, height: 0,
             borderLeft: '10px solid transparent', borderRight: '10px solid transparent',
@@ -392,7 +401,7 @@ export default function RoulettePage() {
           </div>
         )}
 
-        {/* 스핀/신청 버튼 */}
+        {/* 버튼 */}
         {!user ? (
           <button onClick={() => router.push('/wiki')}
             style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
@@ -405,7 +414,8 @@ export default function RoulettePage() {
             style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
               background: spinning ? '#f2f4f6' : tier.color,
               color: spinning ? '#8b95a1' : '#fff',
-              fontSize: '16px', fontWeight: 900, cursor: spinning ? 'not-allowed' : 'pointer',
+              fontSize: '16px', fontWeight: 900,
+              cursor: spinning ? 'not-allowed' : 'pointer',
               fontFamily: 'inherit', marginBottom: '10px',
               boxShadow: spinning ? 'none' : `0 4px 20px ${tier.color}50`,
               transition: 'all 0.2s' }}>
@@ -416,7 +426,8 @@ export default function RoulettePage() {
             style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
               background: requesting ? '#f2f4f6' : '#191f28',
               color: requesting ? '#8b95a1' : '#fff',
-              fontSize: '15px', fontWeight: 800, cursor: requesting ? 'not-allowed' : 'pointer',
+              fontSize: '15px', fontWeight: 800,
+              cursor: requesting ? 'not-allowed' : 'pointer',
               fontFamily: 'inherit', marginBottom: '10px' }}>
             {requesting ? '신청 중...' : `${tier.label} 스핀 신청하기 (${fmt(tier.costKRW)}원)`}
           </button>
@@ -440,7 +451,8 @@ export default function RoulettePage() {
                 <div style={{ width: '90px', height: '5px', background: '#f2f4f6',
                   borderRadius: '99px', overflow: 'hidden' }}>
                   <div style={{ height: '100%', borderRadius: '99px',
-                    width: `${pct}%`, background: prize.points > 0 ? tier.color : '#c7cdd4' }} />
+                    width: `${pct}%`,
+                    background: prize.points > 0 ? tier.color : '#c7cdd4' }} />
                 </div>
                 <span style={{ fontSize: '11px', color: '#8b95a1',
                   width: '36px', textAlign: 'right' }}>{pct}%</span>
@@ -452,7 +464,7 @@ export default function RoulettePage() {
         {/* 내 스핀 기록 */}
         {myRequests.length > 0 && (
           <div style={{ background: '#fff', borderRadius: '14px', padding: '16px',
-            border: '1px solid #e5e8eb' }}>
+            border: '1px solid #e5e8eb', marginBottom: '16px' }}>
             <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28',
               marginBottom: '12px' }}>내 스핀 기록</div>
             {myRequests.slice(0, 8).map((r, i) => (
@@ -465,11 +477,12 @@ export default function RoulettePage() {
                     {r.tier_label}
                   </span>
                   <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: '8px' }}>
-                    {r.cost_krw.toLocaleString()}원
+                    {r.cost_krw?.toLocaleString()}원
                   </span>
                   {r.has_spun && (
                     <span style={{ fontSize: '11px', fontWeight: 700,
-                      marginLeft: '6px', color: r.prize_points > 0 ? '#166534' : '#8b95a1' }}>
+                      marginLeft: '6px',
+                      color: r.prize_points > 0 ? '#166534' : '#8b95a1' }}>
                       → {r.prize_label}
                     </span>
                   )}
@@ -480,7 +493,8 @@ export default function RoulettePage() {
                     : r.status === 'rejected' ? '#fff1f2' : '#fef9c3',
                   color: r.status === 'approved' ? '#166534'
                     : r.status === 'rejected' ? '#dc2626' : '#92400e' }}>
-                  {r.status === 'approved' ? '승인' : r.status === 'rejected' ? '미납정지' : '입금대기'}
+                  {r.status === 'approved' ? '승인'
+                    : r.status === 'rejected' ? '미납정지' : '입금대기'}
                 </span>
               </div>
             ))}
@@ -488,7 +502,7 @@ export default function RoulettePage() {
         )}
 
         {/* 주의사항 */}
-        <div style={{ marginTop: '16px', padding: '14px 16px', borderRadius: '12px',
+        <div style={{ padding: '14px 16px', borderRadius: '12px',
           background: '#fff1f2', border: '1px solid #fecaca' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, color: '#dc2626',
             marginBottom: '6px' }}>주의사항</div>
@@ -496,7 +510,7 @@ export default function RoulettePage() {
             · 스핀 후 24시간 내 입금하지 않으면 포인트가 전액 회수됩니다.<br />
             · 미입금 확인 시 계정이 영구 정지됩니다.<br />
             · 반복 미입금 시 법적 제재 대상이 될 수 있습니다.<br />
-            · 스핀 비용은 환불되지 않습니다.
+            · 한 번 신청당 스핀은 1회만 가능합니다.
           </div>
         </div>
       </div>

@@ -52,12 +52,8 @@ export default function WikiPage() {
   }, [])
 
   useEffect(() => {
-    if (user) {
-      refreshPoints()
-      checkTodayAttendance()
-    } else {
-      setMyPoints(0)
-    }
+    if (user) { refreshPoints(); checkTodayAttendance() }
+    else setMyPoints(0)
   }, [user])
 
   const refreshPoints = async () => {
@@ -69,11 +65,8 @@ export default function WikiPage() {
     if (!user) return
     const today = new Date().toISOString().split('T')[0]
     const { data } = await supabase
-      .from('daily_attendance')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('attended_date', today)
-      .maybeSingle()
+      .from('daily_attendance').select('id')
+      .eq('user_id', user.id).eq('attended_date', today).maybeSingle()
     setAttendanceChecked(!!data)
   }
 
@@ -83,10 +76,7 @@ export default function WikiPage() {
     if (error) { setAttendanceMsg('오류가 발생했어요.'); return }
     const result = data as any
     setAttendanceMsg(result.message)
-    if (result.success) {
-      setAttendanceChecked(true)
-      refreshPoints()
-    }
+    if (result.success) { setAttendanceChecked(true); refreshPoints() }
     setTimeout(() => setAttendanceMsg(''), 3000)
   }
 
@@ -118,20 +108,19 @@ export default function WikiPage() {
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '8px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
-        <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1,
-          color: '#191f28' }}>
+        <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1, color: '#191f28' }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
 
-        {/* 출석체크 버튼 */}
+        {/* 출석 버튼 */}
         {user && (
           <button onClick={handleAttendance} disabled={attendanceChecked}
             style={{ height: '30px', padding: '0 10px', borderRadius: '8px', border: 'none',
               background: attendanceChecked ? '#f2f4f6' : '#3182f6',
               color: attendanceChecked ? '#8b95a1' : '#fff',
-              fontSize: '11px', fontWeight: 700, cursor: attendanceChecked ? 'not-allowed' : 'pointer',
-              fontFamily: 'inherit', flexShrink: 0,
-              display: 'flex', alignItems: 'center', gap: '4px' }}>
+              fontSize: '11px', fontWeight: 700,
+              cursor: attendanceChecked ? 'not-allowed' : 'pointer',
+              fontFamily: 'inherit', flexShrink: 0 }}>
             {attendanceChecked ? '출석완료' : '출석 +10P'}
           </button>
         )}
@@ -221,7 +210,7 @@ export default function WikiPage() {
         )}
       </nav>
 
-      {/* 출석 메시지 토스트 */}
+      {/* 출석 토스트 */}
       {attendanceMsg && (
         <div style={{ position: 'fixed', top: `${BANNER_HEIGHT + 64}px`, left: '50%',
           transform: 'translateX(-50%)', background: '#191f28', color: '#fff',
@@ -231,12 +220,12 @@ export default function WikiPage() {
         </div>
       )}
 
-      {/* 게시판 탭 - 입시 / 자유 / 챌린지 */}
+      {/* 게시판 탭 */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
         display: 'flex', padding: '0 16px' }}>
         {(['입시', '자유', '챌린지'] as const).map(b => (
           <button key={b} onClick={() => handleBoardChange(b)}
-            style={{ padding: '14px 16px', fontSize: '14px',
+            style={{ padding: '14px 14px', fontSize: '14px',
               fontWeight: board === b ? 800 : 500,
               color: board === b ? '#191f28' : '#8b95a1',
               border: 'none', background: 'transparent', cursor: 'pointer',
@@ -293,9 +282,7 @@ export default function WikiPage() {
             <span style={{ fontSize: '14px', fontWeight: 800, color: '#191f28' }}>백상하</span>
             <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px',
               borderRadius: '99px', background: '#fef3c7', color: '#92400e',
-              border: '1px solid #fde68a' }}>
-              최상위 개발 기여자
-            </span>
+              border: '1px solid #fde68a' }}>최상위 개발 기여자</span>
           </div>
           <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
             @dev.grade3 · ScoreWiki 후원자
@@ -326,22 +313,13 @@ export default function WikiPage() {
               <div style={{ marginTop: '16px', borderRadius: '12px',
                 background: '#3182f6', padding: '14px', color: '#fff' }}>
                 <div style={{ fontSize: '11px', opacity: 0.8, marginBottom: '4px' }}>내 포인트</div>
-                <div style={{ fontSize: '20px', fontWeight: 800 }}>
-                  {myPoints.toLocaleString()}P
-                </div>
+                <div style={{ fontSize: '20px', fontWeight: 800 }}>{myPoints.toLocaleString()}P</div>
                 <button onClick={() => router.push('/points')}
                   style={{ marginTop: '8px', width: '100%', height: '28px',
                     background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)',
                     borderRadius: '8px', fontSize: '11px', fontWeight: 600, color: '#fff',
                     cursor: 'pointer', fontFamily: 'inherit' }}>
                   충전하기
-                </button>
-                <button onClick={() => router.push('/roulette')}
-                  style={{ marginTop: '6px', width: '100%', height: '28px',
-                    background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)',
-                    borderRadius: '8px', fontSize: '11px', fontWeight: 600, color: 'rgba(255,255,255,0.8)',
-                    cursor: 'pointer', fontFamily: 'inherit' }}>
-                  룰렛 돌리기
                 </button>
               </div>
             )}
@@ -351,13 +329,6 @@ export default function WikiPage() {
                 color: '#3b4dd4', fontSize: '12px', fontWeight: 700,
                 cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
               챌린지 방 입장
-            </button>
-            <button onClick={() => router.push('/roulette')}
-              style={{ marginTop: '4px', width: '100%', padding: '9px 10px',
-                background: '#fdf4ff', border: '1px solid #e9d5ff', borderRadius: '8px',
-                color: '#7e22ce', fontSize: '12px', fontWeight: 700,
-                cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
-              룰렛
             </button>
             <div style={{ marginTop: '16px' }}>
               <KakaoAdFit adUnitId="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
@@ -374,15 +345,13 @@ export default function WikiPage() {
           {board === '입시' && (
             <div style={{ marginBottom: '16px', borderRadius: '12px', overflow: 'hidden',
               background: '#fff', border: '1px solid #e5e8eb' }}>
-              <div style={{ fontSize: '10px', color: '#c7cdd4', textAlign: 'center',
-                paddingTop: '8px' }}>광고</div>
+              <div style={{ fontSize: '10px', color: '#c7cdd4', textAlign: 'center', paddingTop: '8px' }}>광고</div>
               <KakaoAdFit adUnitId="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
             </div>
           )}
 
-          {/* 출석/룰렛/챌린지 배너 */}
+          {/* 출석/챌린지 배너 */}
           <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
-            {/* 출석 카드 */}
             <div onClick={handleAttendance}
               style={{ flex: 1, minWidth: '140px', borderRadius: '12px', padding: '12px 14px',
                 background: '#fff', border: `1px solid ${attendanceChecked ? '#e5e8eb' : '#bfdbfe'}`,
@@ -395,31 +364,27 @@ export default function WikiPage() {
                 7일 연속시 50P 보너스
               </div>
             </div>
-            {/* 룰렛 카드 */}
-            <div onClick={() => router.push('/roulette')}
+            <div onClick={() => router.push('/challenge')}
               style={{ flex: 1, minWidth: '140px', borderRadius: '12px', padding: '12px 14px',
-                background: '#fff', border: '1px solid #e9d5ff', cursor: 'pointer' }}>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#7e22ce' }}>
-                룰렛 돌리기
+                background: '#fff', border: '1px solid #c7d7fe', cursor: 'pointer' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#3b4dd4' }}>
+                챌린지 방
               </div>
               <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
-                50P~로 최대 500P 당첨!
+                500P 배팅 → 상금 획득
               </div>
             </div>
           </div>
 
-          {/* 자유 게시판 무료 안내 */}
+          {/* 자유 게시판 안내 */}
           {isFreeBoard && (
             <div style={{ marginBottom: '12px', borderRadius: '12px', padding: '12px 16px',
-              background: '#fff', border: '1px solid #86efac',
-              display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>
-                  자유 게시판은 무료로 열람 가능해요!
-                </div>
-                <div style={{ fontSize: '12px', color: '#16a34a' }}>
-                  잡담, 합격후기, 학교자랑, 오늘의질문
-                </div>
+              background: '#fff', border: '1px solid #86efac' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>
+                자유 게시판은 무료로 열람 가능해요!
+              </div>
+              <div style={{ fontSize: '12px', color: '#16a34a' }}>
+                잡담, 합격후기, 학교자랑, 오늘의질문
               </div>
             </div>
           )}
@@ -435,7 +400,7 @@ export default function WikiPage() {
                   지금 가입하면 100P 즉시 지급!
                 </div>
                 <div style={{ fontSize: '12px', color: '#3b82f6' }}>
-                  가입 즉시 100P 지급 · 족보 2개 바로 열람 가능
+                  가입 즉시 100P · 족보 2개 바로 열람 가능
                 </div>
               </div>
               <div style={{ height: '32px', padding: '0 14px', borderRadius: '8px',
@@ -453,12 +418,8 @@ export default function WikiPage() {
                 background: '#fff', border: '1px solid #bfdbfe', padding: '12px 16px',
                 display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>
-                  포인트가 부족해요!
-                </div>
-                <div style={{ fontSize: '12px', color: '#3b82f6' }}>
-                  충전하고 모든 족보를 열람하세요
-                </div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>포인트가 부족해요!</div>
+                <div style={{ fontSize: '12px', color: '#3b82f6' }}>충전하고 모든 족보를 열람하세요</div>
               </div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#3182f6',
                 background: '#eff6ff', padding: '6px 12px', borderRadius: '8px',
@@ -466,7 +427,7 @@ export default function WikiPage() {
             </div>
           )}
 
-          {/* 글 작성 배너 */}
+          {/* 글쓰기 배너 */}
           <div style={{ marginBottom: '16px', borderRadius: '12px', padding: '12px 16px',
             background: '#fff', border: '1px solid #fde68a',
             display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -474,9 +435,7 @@ export default function WikiPage() {
               <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400e' }}>
                 족보 등록하고 포인트 받기
               </div>
-              <div style={{ fontSize: '12px', color: '#b45309' }}>
-                글 작성 시 25P 즉시 지급
-              </div>
+              <div style={{ fontSize: '12px', color: '#b45309' }}>글 작성 시 25P 즉시 지급</div>
             </div>
             <button onClick={handlePostOpen}
               style={{ height: '32px', padding: '0 14px', borderRadius: '8px',
@@ -490,8 +449,7 @@ export default function WikiPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
             border: '1.5px solid #e5e8eb', borderRadius: '10px', padding: '0 14px',
             marginBottom: '16px' }}>
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="none"
-              stroke="#8b95a1" strokeWidth="1.8">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="#8b95a1" strokeWidth="1.8">
               <circle cx="9" cy="9" r="6"/><path d="M15 15l-3-3" strokeLinecap="round"/>
             </svg>
             <input value={search} onChange={e => setSearch(e.target.value)}
@@ -536,9 +494,7 @@ export default function WikiPage() {
             <div>© 2026 염우진 · All rights reserved</div>
             <div>woojin052501@gmail.com · @adlink_official</div>
             <div style={{ marginTop: '4px' }}>
-              <a href="/terms" style={{ color: '#8b95a1', textDecoration: 'underline' }}>
-                이용약관 및 면책조항
-              </a>
+              <a href="/terms" style={{ color: '#8b95a1', textDecoration: 'underline' }}>이용약관 및 면책조항</a>
             </div>
           </div>
         </main>

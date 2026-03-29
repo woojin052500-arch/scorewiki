@@ -1,13 +1,184 @@
 'use client'
 /**
- * AvatarRenderer3D.tsx — ZEPETO급 2.5D 일러스트 아바타
- * Canvas 2D API + 베지어 곡선 + 레이어드 그라디언트
- * Three.js 프리미티브 방식 → Canvas 2D 일러스트 방식으로 전면 재작성
+ * AvatarRenderer3D.tsx — 제페토급 리얼 3D 아바타
+ * 
+ * 핵심 개선사항:
+ * - 정확한 인체 비율 (머리:몸 = 1:2.5)
+ * - 갸름한 얼굴형 (타원 + 턱 라인)
+ * - 자연스럽게 흘러내리는 긴 머리 (PlaneGeometry 다층 레이어)
+ * - 섬세한 눈 (홍채 + 동공 + 하이라이트 3단계)
+ * - SSS 피부 셰이더 + Kajiya-Kay 헤어 셰이더
+ * - 카메라: 얼굴 위주 클로즈업 (제페토 앱 기본 뷰)
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useCallback } from 'react'
+import * as THREE from 'three'
 import type { AvatarConfig } from './AvatarConfig'
 
+// ── 색상 유틸 ─────────────────────────────────────────────────────────────
+function c3(hex: string): THREE.Vector3 {
+  const c = new THREE.Color(hex)
+  return new THREE.Vector3(c.r, c.g, c.b)
+}
+function col(hex: string): THREE.Color {
+  return new THREE.Color(hex)
+}
+function darken(hex: string, amt: number): string {
+  const c = new THREE.Color(hex)
+  c.r = Math.max(0, c.r - amt / 255)
+  c.g = Math.max(0, c.g - amt / 255)
+  c.b = Math.max(0, c.b - amt / 255)
+  return '#' + c.getHexString()
+}
+
+// ── 피부 셰이더 (SSS) ─────────────────────────────────────────────────────
+const SKIN_VERT = `
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vNormal = normalize(normalMatrix * normal);
+    vWorldPos = (modelMatrix * vec4(position,1.0)).xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+  }
+`
+const SKIN_FRAG = `
+  uniform vec3 uSkin;
+  uniform vec3 uSSSColor;
+  uniform float uSSS;
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  void main() {
+    vec3 N = normalize(vNormal);
+    vec3 L = normalize(vec3(1.5, 3.0, 2.0) - vWorldPos);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 H = normalize(L + V);
+
+    // Diffuse
+    float NdL = max(dot(N,L), 0.0);
+    // Specular (피부 은은한 광택)
+    float spec = pow(max(dot(N,H),0.0), 32.0) * 0.18;
+    // SSS — 역방향 빛이 피부를 통과하는 핑크빛
+    float sss = pow(max(dot(-L,V),0.0), 2.5) * uSSS;
+    // Rim
+    float rim = pow(1.0 - max(dot(N,V),0.0), 4.0) * 0.3;
+    // 앰비언트
+    vec3 amb = uSkin * 0.38;
+    vec3 diff = uSkin * vec3(1.0,0.96,0.90) * NdL;
+    vec3 color = amb + diff + vec3(spec) + uSSSColor*sss + vec3(0.55,0.72,1.0)*rim;
+    color.r = min(color.r*1.04, 1.0);
+    gl_FragColor = vec4(color, 1.0);
+  }
+`
+
+// ── 헤어 셰이더 (Kajiya-Kay 이방성) ──────────────────────────────────────
+const HAIR_VERT = `
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vNormal = normalize(normalMatrix * normal);
+    vWorldPos = (modelMatrix * vec4(position,1.0)).xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+  }
+`
+const HAIR_FRAG = `
+  uniform vec3 uHair;
+  uniform vec3 uHighlight;
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+
+  float KK(vec3 T, vec3 L, vec3 V, float p) {
+    float TL = dot(T,L), TV = dot(T,V);
+    float sinTL = sqrt(max(0.0,1.0-TL*TL));
+    float sinTV = sqrt(max(0.0,1.0-TV*TV));
+    return pow(max(0.0, sinTL*sinTV - TL*TV), p);
+  }
+
+  void main() {
+    vec3 N = normalize(vNormal);
+    // 머리카락 결 방향 (위→아래)
+    vec3 T = normalize(vec3(0.0,-1.0,0.2));
+    vec3 L = normalize(vec3(1.5,3.0,2.0) - vWorldPos);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+
+    float NdL = max(dot(N,L), 0.15);
+    vec3 diff = uHair * NdL;
+
+    // 1차 하이라이트 (선명)
+    float spec1 = KK(T, L, V, 90.0) * 0.7;
+    // 2차 하이라이트 (넓고 부드러움)
+    float spec2 = KK(T, L, V, 20.0) * 0.4;
+    vec3 h1 = uHighlight * spec1;
+    vec3 h2 = mix(uHair, uHighlight, 0.5) * spec2;
+
+    // 뿌리 어둡게
+    float root = mix(0.65, 1.0, vUv.y);
+    // 림라이트
+    float rim = pow(1.0-max(dot(N,V),0.0),5.0)*0.2;
+
+    vec3 color = (diff + h1 + h2)*root + uHighlight*rim;
+    gl_FragColor = vec4(color, 1.0);
+  }
+`
+
+// ── 재질 팩토리 ───────────────────────────────────────────────────────────
+function skinMat(cfg: AvatarConfig) {
+  const skin = c3(cfg.skin_color)
+  const sss  = new THREE.Vector3(
+    Math.min(skin.x * 1.35, 1.0),
+    skin.y * 0.80,
+    skin.z * 0.72
+  )
+  return new THREE.ShaderMaterial({
+    vertexShader: SKIN_VERT,
+    fragmentShader: SKIN_FRAG,
+    uniforms: {
+      uSkin:     { value: skin },
+      uSSSColor: { value: sss },
+      uSSS:      { value: 0.5 },
+    },
+  })
+}
+
+function hairMat(cfg: AvatarConfig) {
+  return new THREE.ShaderMaterial({
+    vertexShader: HAIR_VERT,
+    fragmentShader: HAIR_FRAG,
+    uniforms: {
+      uHair:      { value: c3(cfg.hair_color) },
+      uHighlight: { value: c3(cfg.hair_highlight || '#c8935a') },
+    },
+    side: THREE.DoubleSide,
+  })
+}
+
+function eyeMat(cfg: AvatarConfig) {
+  return new THREE.MeshPhysicalMaterial({
+    color: col(cfg.eye_color),
+    roughness: 0.05,
+    metalness: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+  })
+}
+
+function lipMat(cfg: AvatarConfig) {
+  return new THREE.MeshPhysicalMaterial({
+    color: col(cfg.lip_color),
+    roughness: 0.2,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.08,
+    sheen: 0.5,
+    sheenColor: col(cfg.lip_color).lerp(col('#ffffff'), 0.35),
+  })
+}
+
+// ════════════════════════════════════════════════════════════════════════════
 interface Props {
   config: AvatarConfig
   size?: number
@@ -15,1000 +186,692 @@ interface Props {
   autoRotate?: boolean
 }
 
-// ── 색상 유틸 ──────────────────────────────────────────────────────────────
-function hexToRgb(hex: string) {
-  const h = hex.replace('#', '')
-  return {
-    r: parseInt(h.slice(0, 2), 16),
-    g: parseInt(h.slice(2, 4), 16),
-    b: parseInt(h.slice(4, 6), 16),
-  }
-}
-function rgba(hex: string, a: number) {
-  const { r, g, b } = hexToRgb(hex)
-  return `rgba(${r},${g},${b},${a})`
-}
-function lighten(hex: string, amt: number) {
-  const { r, g, b } = hexToRgb(hex)
-  return `rgb(${Math.min(255, r + amt)},${Math.min(255, g + amt)},${Math.min(255, b + amt)})`
-}
-function darken(hex: string, amt: number) {
-  const { r, g, b } = hexToRgb(hex)
-  return `rgb(${Math.max(0, r - amt)},${Math.max(0, g - amt)},${Math.max(0, b - amt)})`
-}
-
-// ── 메인 드로우 ──────────────────────────────────────────────────────────────
-function drawAvatar(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, W: number, H: number, time: number) {
-  ctx.clearRect(0, 0, W, H)
-  const cx = W / 2
-  const fcy = H * 0.40   // 얼굴 중심 Y
-  const s = W / 400      // 스케일 (기준 400px)
-
-  // ── 배경 ──────────────────────────────────────────────────────────────────
-  if (cfg.bg_type === 'gradient') {
-    const bg = ctx.createLinearGradient(0, 0, 0, H)
-    bg.addColorStop(0, cfg.bg_value)
-    bg.addColorStop(1, '#ffffff')
-    ctx.fillStyle = bg
-  } else {
-    ctx.fillStyle = cfg.bg_value || '#f2f0f7'
-  }
-  ctx.fillRect(0, 0, W, H)
-
-  // 미세 흔들림
-  const sway = Math.sin(time) * 3 * s
-  ctx.save()
-  ctx.translate(sway * 0.25, Math.sin(time * 0.7) * 1.5 * s)
-
-  drawBackHair(ctx, cfg, cx, fcy, s)
-  drawNeckCollar(ctx, cfg, cx, fcy, s)
-  drawOutfit(ctx, cfg, cx, fcy, s)
-  drawFace(ctx, cfg, cx, fcy, s)
-  drawEars(ctx, cfg, cx, fcy, s)
-  drawEyebrows(ctx, cfg, cx, fcy, s)
-  drawEyes(ctx, cfg, cx, fcy, s)
-  drawNose(ctx, cfg, cx, fcy, s)
-  drawBlush(ctx, cfg, cx, fcy, s)
-  drawLips(ctx, cfg, cx, fcy, s)
-  drawFrontHair(ctx, cfg, cx, fcy, s)
-  drawNecklace(ctx, cfg, cx, fcy, s)
-
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 뒷머리
-// ─────────────────────────────────────────────────────────────────────────────
-function drawBackHair(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const hc = cfg.hair_color
-  const hl = cfg.hair_highlight || '#c8935a'
-  ctx.save()
-
-  if (cfg.hair_style === 'long' || cfg.hair_style === 'wavy') {
-    // 왼쪽
-    const lgL = ctx.createLinearGradient(cx - 160*s, fcy - 180*s, cx - 60*s, fcy + 320*s)
-    lgL.addColorStop(0, lighten(hc, 18))
-    lgL.addColorStop(0.3, hc)
-    lgL.addColorStop(0.7, darken(hc, 25))
-    lgL.addColorStop(1, darken(hc, 45))
-    ctx.fillStyle = lgL
-    ctx.beginPath()
-    ctx.moveTo(cx - 48*s, fcy - 188*s)
-    ctx.bezierCurveTo(cx - 125*s, fcy - 162*s, cx - 158*s, fcy - 72*s, cx - 152*s, fcy + 22*s)
-    ctx.bezierCurveTo(cx - 148*s, fcy + 125*s, cx - 142*s, fcy + 225*s, cx - 125*s, fcy + 325*s)
-    ctx.lineTo(cx - 75*s, fcy + 325*s)
-    ctx.bezierCurveTo(cx - 88*s, fcy + 182*s, cx - 95*s, fcy + 55*s, cx - 80*s, fcy - 22*s)
-    ctx.closePath()
-    ctx.fill()
-
-    // 오른쪽
-    const lgR = ctx.createLinearGradient(cx + 60*s, fcy - 180*s, cx + 160*s, fcy + 320*s)
-    lgR.addColorStop(0, lighten(hc, 18))
-    lgR.addColorStop(0.3, hc)
-    lgR.addColorStop(0.7, darken(hc, 25))
-    lgR.addColorStop(1, darken(hc, 45))
-    ctx.fillStyle = lgR
-    ctx.beginPath()
-    ctx.moveTo(cx + 48*s, fcy - 188*s)
-    ctx.bezierCurveTo(cx + 125*s, fcy - 162*s, cx + 158*s, fcy - 72*s, cx + 152*s, fcy + 22*s)
-    ctx.bezierCurveTo(cx + 148*s, fcy + 125*s, cx + 142*s, fcy + 225*s, cx + 125*s, fcy + 325*s)
-    ctx.lineTo(cx + 75*s, fcy + 325*s)
-    ctx.bezierCurveTo(cx + 88*s, fcy + 182*s, cx + 95*s, fcy + 55*s, cx + 80*s, fcy - 22*s)
-    ctx.closePath()
-    ctx.fill()
-
-    // 하이라이트 스트랜드
-    ;[-1, 1].forEach(side => {
-      for (let i = 0; i < 3; i++) {
-        const ox = (side < 0 ? -1 : 1) * (120 + i * 7) * s
-        const hlG = ctx.createLinearGradient(cx + ox, fcy - 100*s, cx + ox, fcy + 220*s)
-        hlG.addColorStop(0, rgba(hl, 0))
-        hlG.addColorStop(0.2, rgba(hl, 0.50))
-        hlG.addColorStop(0.6, rgba(hl, 0.28))
-        hlG.addColorStop(1, rgba(hl, 0))
-        ctx.strokeStyle = hlG
-        ctx.lineWidth = 3.5*s
-        ctx.lineCap = 'round'
-        ctx.beginPath()
-        ctx.moveTo(cx + ox, fcy - 100*s)
-        ctx.bezierCurveTo(cx + ox + side*8*s, fcy, cx + ox + side*10*s, fcy + 100*s, cx + ox + side*5*s, fcy + 230*s)
-        ctx.stroke()
-      }
-    })
-
-  } else if (cfg.hair_style === 'bob') {
-    const lg = ctx.createLinearGradient(cx, fcy - 160*s, cx, fcy + 115*s)
-    lg.addColorStop(0, lighten(hc, 15))
-    lg.addColorStop(1, darken(hc, 30))
-    ctx.fillStyle = lg
-    ctx.beginPath()
-    ctx.moveTo(cx - 52*s, fcy - 182*s)
-    ctx.bezierCurveTo(cx - 118*s, fcy - 148*s, cx - 132*s, fcy - 58*s, cx - 122*s, fcy + 62*s)
-    ctx.bezierCurveTo(cx - 118*s, fcy + 102*s, cx - 88*s, fcy + 112*s, cx - 48*s, fcy + 110*s)
-    ctx.lineTo(cx + 48*s, fcy + 110*s)
-    ctx.bezierCurveTo(cx + 88*s, fcy + 112*s, cx + 118*s, fcy + 102*s, cx + 122*s, fcy + 62*s)
-    ctx.bezierCurveTo(cx + 132*s, fcy - 58*s, cx + 118*s, fcy - 148*s, cx + 52*s, fcy - 182*s)
-    ctx.closePath()
-    ctx.fill()
-
-  } else if (cfg.hair_style === 'ponytail') {
-    const lg = ctx.createLinearGradient(cx + 30*s, fcy - 180*s, cx + 65*s, fcy + 285*s)
-    lg.addColorStop(0, lighten(hc, 15))
-    lg.addColorStop(1, darken(hc, 38))
-    ctx.fillStyle = lg
-    ctx.beginPath()
-    ctx.moveTo(cx + 28*s, fcy - 100*s)
-    ctx.bezierCurveTo(cx + 72*s, fcy - 78*s, cx + 82*s, fcy + 85*s, cx + 55*s, fcy + 282*s)
-    ctx.lineTo(cx + 28*s, fcy + 282*s)
-    ctx.bezierCurveTo(cx + 52*s, fcy + 82*s, cx + 48*s, fcy - 58*s, cx + 8*s, fcy - 100*s)
-    ctx.closePath()
-    ctx.fill()
-
-  } else if (cfg.hair_style === 'twintail') {
-    ;[-1, 1].forEach(side => {
-      const lg = ctx.createLinearGradient(cx + side*70*s, fcy - 100*s, cx + side*92*s, fcy + 225*s)
-      lg.addColorStop(0, lighten(hc, 15))
-      lg.addColorStop(1, darken(hc, 38))
-      ctx.fillStyle = lg
-      ctx.beginPath()
-      ctx.moveTo(cx + side*42*s, fcy - 80*s)
-      ctx.bezierCurveTo(cx + side*102*s, fcy - 68*s, cx + side*118*s, fcy + 62*s, cx + side*92*s, fcy + 225*s)
-      ctx.lineTo(cx + side*68*s, fcy + 225*s)
-      ctx.bezierCurveTo(cx + side*90*s, fcy + 62*s, cx + side*80*s, fcy - 50*s, cx + side*34*s, fcy - 80*s)
-      ctx.closePath()
-      ctx.fill()
-    })
-
-  } else if (cfg.hair_style === 'bun') {
-    const bunGrad = ctx.createRadialGradient(cx - 12*s, fcy - 228*s, 5*s, cx, fcy - 218*s, 54*s)
-    bunGrad.addColorStop(0, lighten(hc, 28))
-    bunGrad.addColorStop(1, darken(hc, 20))
-    ctx.fillStyle = bunGrad
-    ctx.beginPath()
-    ctx.ellipse(cx, fcy - 220*s, 50*s, 44*s, 0, 0, Math.PI * 2)
-    ctx.fill()
-    // 헤어타이
-    ctx.strokeStyle = darken(hc, 45)
-    ctx.lineWidth = 4*s
-    ctx.beginPath()
-    ctx.ellipse(cx, fcy - 175*s, 28*s, 8*s, 0, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 목 + 쇄골
-// ─────────────────────────────────────────────────────────────────────────────
-function drawNeckCollar(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const sk = cfg.skin_color
-  const neckTop = fcy + 125*s
-  const neckBot = fcy + 215*s
-
-  const ng = ctx.createLinearGradient(cx - 38*s, 0, cx + 38*s, 0)
-  ng.addColorStop(0, darken(sk, 20))
-  ng.addColorStop(0.28, sk)
-  ng.addColorStop(0.62, lighten(sk, 14))
-  ng.addColorStop(1, darken(sk, 24))
-  ctx.fillStyle = ng
-  ctx.beginPath()
-  ctx.moveTo(cx - 30*s, neckTop)
-  ctx.bezierCurveTo(cx - 32*s, neckTop + 32*s, cx - 35*s, neckBot - 18*s, cx - 40*s, neckBot)
-  ctx.lineTo(cx + 40*s, neckBot)
-  ctx.bezierCurveTo(cx + 35*s, neckBot - 18*s, cx + 32*s, neckTop + 32*s, cx + 30*s, neckTop)
-  ctx.closePath()
-  ctx.fill()
-
-  // 목 그림자
-  const ns = ctx.createLinearGradient(cx - 40*s, 0, cx - 15*s, 0)
-  ns.addColorStop(0, rgba(darken(sk, 45), 0.50))
-  ns.addColorStop(1, rgba(darken(sk, 45), 0))
-  ctx.fillStyle = ns
-  ctx.beginPath()
-  ctx.moveTo(cx - 30*s, neckTop)
-  ctx.bezierCurveTo(cx - 32*s, neckTop + 32*s, cx - 35*s, neckBot - 18*s, cx - 40*s, neckBot)
-  ctx.lineTo(cx - 18*s, neckBot)
-  ctx.lineTo(cx - 14*s, neckTop)
-  ctx.closePath()
-  ctx.fill()
-
-  // 쇄골
-  ctx.strokeStyle = rgba(darken(sk, 38), 0.38)
-  ctx.lineWidth = 1.8*s
-  ctx.lineCap = 'round'
-  ;[-1, 1].forEach(side => {
-    ctx.beginPath()
-    ctx.moveTo(cx + side*40*s, neckBot - 4*s)
-    ctx.bezierCurveTo(cx + side*70*s, neckBot + 9*s, cx + side*96*s, neckBot + 23*s, cx + side*118*s, neckBot + 13*s)
-    ctx.stroke()
-  })
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 의상
-// ─────────────────────────────────────────────────────────────────────────────
-function drawBow(ctx: CanvasRenderingContext2D, cx: number, y: number, s: number) {
-  ctx.save()
-  ctx.fillStyle = '#f4f4f4'
-  ctx.strokeStyle = '#d8d8d8'
-  ctx.lineWidth = 0.8*s
-  ;[-1, 1].forEach(side => {
-    ctx.beginPath()
-    ctx.moveTo(cx, y)
-    ctx.bezierCurveTo(cx + side*24*s, y - 11*s, cx + side*30*s, y - 4*s, cx + side*20*s, y + 6*s)
-    ctx.bezierCurveTo(cx + side*26*s, y + 9*s, cx + side*20*s, y + 15*s, cx, y)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-  })
-  ctx.fillStyle = '#eaeaea'
-  ctx.beginPath()
-  ctx.ellipse(cx, y + 2*s, 5.5*s, 5.5*s, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawOutfit(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const oc = cfg.outfit_color
-  const sk = cfg.skin_color
-  const bodyTop = fcy + 215*s
-  const bodyBot = fcy + 395*s
-
-  ctx.save()
-
-  if (cfg.outfit_top === 'off_shoulder') {
-    // 어깨 피부
-    const sg = ctx.createLinearGradient(cx, bodyTop, cx, bodyTop + 45*s)
-    sg.addColorStop(0, sk)
-    sg.addColorStop(1, darken(sk, 18))
-    ctx.fillStyle = sg
-    ctx.beginPath()
-    ctx.moveTo(cx - 132*s, bodyTop + 12*s)
-    ctx.bezierCurveTo(cx - 102*s, bodyTop - 4*s, cx - 50*s, bodyTop + 2*s, cx, bodyTop + 6*s)
-    ctx.bezierCurveTo(cx + 50*s, bodyTop + 2*s, cx + 102*s, bodyTop - 4*s, cx + 132*s, bodyTop + 12*s)
-    ctx.lineTo(cx + 136*s, bodyTop + 52*s)
-    ctx.lineTo(cx - 136*s, bodyTop + 52*s)
-    ctx.closePath()
-    ctx.fill()
-
-    // 가슴 피부
-    const cg = ctx.createRadialGradient(cx, bodyTop + 28*s, 8*s, cx, bodyTop + 28*s, 88*s)
-    cg.addColorStop(0, lighten(sk, 10))
-    cg.addColorStop(1, darken(sk, 22))
-    ctx.fillStyle = cg
-    ctx.beginPath()
-    ctx.moveTo(cx - 82*s, bodyTop + 8*s)
-    ctx.bezierCurveTo(cx - 50*s, bodyTop - 2*s, cx - 20*s, bodyTop + 4*s, cx, bodyTop + 12*s)
-    ctx.bezierCurveTo(cx + 20*s, bodyTop + 4*s, cx + 50*s, bodyTop - 2*s, cx + 82*s, bodyTop + 8*s)
-    ctx.bezierCurveTo(cx + 62*s, bodyTop + 64*s, cx + 32*s, bodyTop + 70*s, cx, bodyTop + 70*s)
-    ctx.bezierCurveTo(cx - 32*s, bodyTop + 70*s, cx - 62*s, bodyTop + 64*s, cx - 82*s, bodyTop + 8*s)
-    ctx.closePath()
-    ctx.fill()
-
-    // 의상
-    const og = ctx.createLinearGradient(cx - 128*s, bodyTop + 52*s, cx + 128*s, bodyBot)
-    og.addColorStop(0, lighten(oc, 22))
-    og.addColorStop(0.18, oc)
-    og.addColorStop(0.72, darken(oc, 28))
-    og.addColorStop(1, darken(oc, 48))
-    ctx.fillStyle = og
-    ctx.beginPath()
-    ctx.moveTo(cx - 132*s, bodyTop + 52*s)
-    ctx.bezierCurveTo(cx - 142*s, bodyTop + 105*s, cx - 128*s, bodyBot - 28*s, cx - 112*s, bodyBot)
-    ctx.lineTo(cx + 112*s, bodyBot)
-    ctx.bezierCurveTo(cx + 128*s, bodyBot - 28*s, cx + 142*s, bodyTop + 105*s, cx + 132*s, bodyTop + 52*s)
-    ctx.closePath()
-    ctx.fill()
-
-    // 의상 하이라이트
-    const oHL = ctx.createLinearGradient(cx - 132*s, bodyTop + 52*s, cx - 60*s, bodyBot)
-    oHL.addColorStop(0, rgba(lighten(oc, 65), 0.28))
-    oHL.addColorStop(1, rgba(lighten(oc, 65), 0))
-    ctx.fillStyle = oHL
-    ctx.beginPath()
-    ctx.moveTo(cx - 132*s, bodyTop + 52*s)
-    ctx.bezierCurveTo(cx - 102*s, bodyTop + 82*s, cx - 82*s, bodyBot - 52*s, cx - 92*s, bodyBot)
-    ctx.lineTo(cx - 112*s, bodyBot)
-    ctx.bezierCurveTo(cx - 128*s, bodyBot - 28*s, cx - 142*s, bodyTop + 105*s, cx - 132*s, bodyTop + 52*s)
-    ctx.closePath()
-    ctx.fill()
-
-    // 네크라인
-    ctx.strokeStyle = darken(oc, 32)
-    ctx.lineWidth = 2.2*s
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(cx - 84*s, bodyTop + 8*s)
-    ctx.bezierCurveTo(cx - 62*s, bodyTop + 66*s, cx - 30*s, bodyTop + 72*s, cx, bodyTop + 72*s)
-    ctx.bezierCurveTo(cx + 30*s, bodyTop + 72*s, cx + 62*s, bodyTop + 66*s, cx + 84*s, bodyTop + 8*s)
-    ctx.stroke()
-
-    drawBow(ctx, cx, bodyTop + 72*s, s)
-
-  } else if (cfg.outfit_top === 'hoodie') {
-    const hg = ctx.createLinearGradient(cx - 142*s, bodyTop, cx + 142*s, bodyBot)
-    hg.addColorStop(0, lighten(oc, 28))
-    hg.addColorStop(0.5, oc)
-    hg.addColorStop(1, darken(oc, 42))
-    ctx.fillStyle = hg
-    ctx.beginPath()
-    ctx.moveTo(cx - 58*s, bodyTop - 22*s)
-    ctx.bezierCurveTo(cx - 142*s, bodyTop + 22*s, cx - 148*s, bodyTop + 82*s, cx - 132*s, bodyBot)
-    ctx.lineTo(cx + 132*s, bodyBot)
-    ctx.bezierCurveTo(cx + 148*s, bodyTop + 82*s, cx + 142*s, bodyTop + 22*s, cx + 58*s, bodyTop - 22*s)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = darken(oc, 22)
-    ctx.beginPath()
-    if (ctx.roundRect) ctx.roundRect(cx - 52*s, bodyBot - 82*s, 104*s, 58*s, 8*s)
-    else ctx.rect(cx - 52*s, bodyBot - 82*s, 104*s, 58*s)
-    ctx.fill()
-
-  } else if (cfg.outfit_top === 'uniform') {
-    const jg = ctx.createLinearGradient(cx - 132*s, bodyTop, cx + 132*s, bodyBot)
-    jg.addColorStop(0, '#2d56b2')
-    jg.addColorStop(1, '#1a2e70')
-    ctx.fillStyle = jg
-    ctx.beginPath()
-    ctx.moveTo(cx - 68*s, bodyTop)
-    ctx.bezierCurveTo(cx - 142*s, bodyTop + 32*s, cx - 148*s, bodyTop + 92*s, cx - 132*s, bodyBot)
-    ctx.lineTo(cx + 132*s, bodyBot)
-    ctx.bezierCurveTo(cx + 148*s, bodyTop + 92*s, cx + 142*s, bodyTop + 32*s, cx + 68*s, bodyTop)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = '#f8fafc'
-    ctx.fillRect(cx - 18*s, bodyTop, 36*s, bodyBot - bodyTop)
-    drawBow(ctx, cx, bodyTop + 28*s, s * 0.75)
-
-  } else {
-    const bg = ctx.createLinearGradient(cx - 132*s, bodyTop, cx + 132*s, bodyBot)
-    bg.addColorStop(0, lighten(oc, 22))
-    bg.addColorStop(1, darken(oc, 32))
-    ctx.fillStyle = bg
-    ctx.beginPath()
-    ctx.moveTo(cx - 68*s, bodyTop)
-    ctx.bezierCurveTo(cx - 142*s, bodyTop + 32*s, cx - 142*s, bodyTop + 92*s, cx - 122*s, bodyBot)
-    ctx.lineTo(cx + 122*s, bodyBot)
-    ctx.bezierCurveTo(cx + 142*s, bodyTop + 92*s, cx + 142*s, bodyTop + 32*s, cx + 68*s, bodyTop)
-    ctx.closePath()
-    ctx.fill()
-  }
-
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 얼굴형
-// ─────────────────────────────────────────────────────────────────────────────
-function drawFace(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const sk = cfg.skin_color
-  const isOval = cfg.face_shape === 'oval'
-  const isHeart = cfg.face_shape === 'heart'
-  const fw = (isHeart ? 86 : isOval ? 82 : 88) * s
-  const fh = (isOval ? 116 : isHeart ? 110 : 105) * s
-
-  // 피부 기본
-  const sg = ctx.createRadialGradient(cx - 22*s, fcy - 32*s, 8*s, cx, fcy, 145*s)
-  sg.addColorStop(0, lighten(sk, 30))
-  sg.addColorStop(0.32, lighten(sk, 14))
-  sg.addColorStop(0.62, sk)
-  sg.addColorStop(0.88, darken(sk, 16))
-  sg.addColorStop(1, darken(sk, 38))
-
-  ctx.save()
-  ctx.beginPath()
-  if (isHeart) {
-    ctx.moveTo(cx, fcy - fh)
-    ctx.bezierCurveTo(cx - fw*0.5, fcy - fh, cx - fw, fcy - fh*0.5, cx - fw, fcy)
-    ctx.bezierCurveTo(cx - fw, fcy + fh*0.42, cx - fw*0.5, fcy + fh*0.72, cx, fcy + fh)
-    ctx.bezierCurveTo(cx + fw*0.5, fcy + fh*0.72, cx + fw, fcy + fh*0.42, cx + fw, fcy)
-    ctx.bezierCurveTo(cx + fw, fcy - fh*0.5, cx + fw*0.5, fcy - fh, cx, fcy - fh)
-  } else {
-    ctx.ellipse(cx, fcy, fw, fh, 0, 0, Math.PI * 2)
-  }
-  ctx.fillStyle = sg
-  ctx.fill()
-
-  // 미묘한 윤곽선
-  ctx.strokeStyle = rgba(darken(sk, 52), 0.15)
-  ctx.lineWidth = 2*s
-  ctx.stroke()
-
-  // 이마 하이라이트
-  const iHL = ctx.createRadialGradient(cx, fcy - fh*0.55, 4*s, cx, fcy - fh*0.55, 65*s)
-  iHL.addColorStop(0, rgba('#ffffff', 0.24))
-  iHL.addColorStop(1, rgba('#ffffff', 0))
-  ctx.fillStyle = iHL
-  ctx.fill()
-
-  // 양볼 쉐도우
-  ;[-1, 1].forEach(side => {
-    const sg2 = ctx.createLinearGradient(cx + side*fw*0.58, fcy, cx + side*fw, fcy)
-    sg2.addColorStop(0, rgba(darken(sk, 32), 0))
-    sg2.addColorStop(1, rgba(darken(sk, 52), 0.42))
-    ctx.fillStyle = sg2
-    ctx.fill()
-  })
-
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 귀
-// ─────────────────────────────────────────────────────────────────────────────
-function drawEars(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const sk = cfg.skin_color
-  const fw = (cfg.face_shape === 'oval' ? 82 : 88) * s
-  ;[-1, 1].forEach(side => {
-    const ex = cx + side*fw
-    const ey = fcy + 12*s
-    const eg = ctx.createRadialGradient(ex + side*7*s, ey, 3*s, ex, ey, 19*s)
-    eg.addColorStop(0, lighten(sk, 10))
-    eg.addColorStop(1, darken(sk, 24))
-    ctx.fillStyle = eg
-    ctx.beginPath()
-    ctx.ellipse(ex, ey, 14*s, 21*s, side*0.15, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = rgba(darken(sk, 38), 0.32)
-    ctx.beginPath()
-    ctx.ellipse(ex, ey, 7.5*s, 12.5*s, side*0.15, 0, Math.PI * 2)
-    ctx.fill()
-  })
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 눈썹
-// ─────────────────────────────────────────────────────────────────────────────
-function drawEyebrows(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const browColor = darken(cfg.hair_color, 14)
-  const eyeY = fcy - 18*s
-  const browY = eyeY - 36*s
-
-  ctx.save()
-  const isArch = cfg.eyebrow_style === 'arch'
-  const thick = cfg.eyebrow_style === 'thick' ? 7*s : cfg.eyebrow_style === 'thin' ? 2.8*s : 4.8*s
-
-  ;[-1, 1].forEach(side => {
-    const bx = cx + side*50*s
-    const bg = ctx.createLinearGradient(bx - 32*s, 0, bx + 32*s, 0)
-    bg.addColorStop(0, rgba(browColor, 0.35))
-    bg.addColorStop(0.3, browColor)
-    bg.addColorStop(0.7, browColor)
-    bg.addColorStop(1, rgba(browColor, 0.28))
-    ctx.strokeStyle = bg
-    ctx.lineWidth = thick
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    if (isArch) {
-      ctx.moveTo(bx - 32*s, browY + 5*s)
-      ctx.bezierCurveTo(bx - 16*s, browY - 11*s, bx + 10*s, browY - 11*s, bx + 32*s, browY + 5*s)
-    } else {
-      ctx.moveTo(bx - 32*s, browY + side*3*s)
-      ctx.bezierCurveTo(bx - 8*s, browY - 3*s, bx + 10*s, browY - 3*s, bx + 32*s, browY + side*-3*s)
-    }
-    ctx.stroke()
-  })
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 눈
-// ─────────────────────────────────────────────────────────────────────────────
-function drawEyes(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const eyeY = fcy - 18*s
-  ;[-1, 1].forEach(side => drawSingleEye(ctx, cfg, cx + side*50*s, eyeY, s, side))
-}
-
-function drawSingleEye(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, ex: number, ey: number, s: number, side: number) {
-  const isCat = cfg.eye_style === 'cat' || cfg.eye_style === 'sharp'
-  const ew = 36*s
-  const eh = 18*s
-
-  // 아이섀도우
-  if (cfg.eyeshadow_color && cfg.eyeshadow_color !== 'none') {
-    const esg = ctx.createRadialGradient(ex, ey - 5*s, 2*s, ex, ey, 44*s)
-    esg.addColorStop(0, rgba(cfg.eyeshadow_color, 0.58))
-    esg.addColorStop(0.55, rgba(cfg.eyeshadow_color, 0.32))
-    esg.addColorStop(1, rgba(cfg.eyeshadow_color, 0))
-    ctx.fillStyle = esg
-    ctx.beginPath()
-    ctx.ellipse(ex, ey - 8*s, ew*1.35, eh*1.85, 0, 0, Math.PI*2)
-    ctx.fill()
-  }
-
-  // 눈 경로 함수
-  const eyePath = (xOffset = 0) => {
-    ctx.beginPath()
-    if (isCat) {
-      ctx.moveTo(ex - ew + xOffset, ey)
-      ctx.bezierCurveTo(ex - ew*0.5 + xOffset, ey - eh*1.12, ex + ew*0.28 + xOffset, ey - eh*1.12, ex + ew + xOffset, ey - eh*0.4)
-      ctx.bezierCurveTo(ex + ew*1.18 + xOffset, ey - eh*0.82, ex + ew*0.72 + xOffset, ey + eh*0.72, ex + ew*0.2 + xOffset, ey + eh*0.62)
-      ctx.bezierCurveTo(ex - ew*0.28 + xOffset, ey + eh, ex - ew*0.82 + xOffset, ey + eh*0.62, ex - ew + xOffset, ey)
-    } else {
-      ctx.moveTo(ex - ew + xOffset, ey)
-      ctx.bezierCurveTo(ex - ew*0.62 + xOffset, ey - eh*1.22, ex + ew*0.62 + xOffset, ey - eh*1.22, ex + ew + xOffset, ey)
-      ctx.bezierCurveTo(ex + ew*0.62 + xOffset, ey + eh*0.92, ex - ew*0.62 + xOffset, ey + eh*0.92, ex - ew + xOffset, ey)
-    }
-    ctx.closePath()
-  }
-
-  // 흰자
-  const scleraG = ctx.createRadialGradient(ex - 9*s, ey - 6*s, 2*s, ex, ey, ew)
-  scleraG.addColorStop(0, '#ffffff')
-  scleraG.addColorStop(0.72, '#f8f4ff')
-  scleraG.addColorStop(1, '#e8e0f2')
-  ctx.save()
-  eyePath()
-  ctx.fillStyle = scleraG
-  ctx.fill()
-
-  // 위 그림자
-  const topS = ctx.createLinearGradient(ex, ey - eh, ex, ey)
-  topS.addColorStop(0, rgba('#c0a8e0', 0.42))
-  topS.addColorStop(0.4, rgba('#c0a8e0', 0))
-  ctx.fillStyle = topS
-  ctx.fill()
-
-  // 클립
-  eyePath()
-  ctx.clip()
-
-  // 홍채
-  const ir = 14*s
-  const irisg = ctx.createRadialGradient(ex - 3*s, ey - 3*s, 1*s, ex, ey, ir)
-  irisg.addColorStop(0, lighten(cfg.eye_color, 42))
-  irisg.addColorStop(0.42, cfg.eye_color)
-  irisg.addColorStop(0.88, darken(cfg.eye_color, 32))
-  irisg.addColorStop(1, darken(cfg.eye_color, 52))
-  ctx.fillStyle = irisg
-  ctx.beginPath()
-  ctx.arc(ex, ey, ir, 0, Math.PI*2)
-  ctx.fill()
-
-  // 홍채 방사 패턴
-  ctx.strokeStyle = rgba(darken(cfg.eye_color, 22), 0.38)
-  ctx.lineWidth = 0.5*s
-  for (let i = 0; i < 12; i++) {
-    const a = (i/12)*Math.PI*2
-    ctx.beginPath()
-    ctx.moveTo(ex + Math.cos(a)*4.5*s, ey + Math.sin(a)*4.5*s)
-    ctx.lineTo(ex + Math.cos(a)*ir, ey + Math.sin(a)*ir)
-    ctx.stroke()
-  }
-
-  // 동공
-  const pupilG = ctx.createRadialGradient(ex - 2*s, ey - 2*s, 0.5*s, ex, ey, 8*s)
-  pupilG.addColorStop(0, '#1e0528')
-  pupilG.addColorStop(1, '#0a0112')
-  ctx.fillStyle = pupilG
-  ctx.beginPath()
-  ctx.arc(ex, ey, 7.8*s, 0, Math.PI*2)
-  ctx.fill()
-
-  // 눈 하이라이트 (클립 안)
-  const h1g = ctx.createRadialGradient(ex - 7*s, ey - 7*s, 0, ex - 7*s, ey - 7*s, 6.5*s)
-  h1g.addColorStop(0, 'rgba(255,255,255,0.95)')
-  h1g.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = h1g
-  ctx.beginPath()
-  ctx.arc(ex - 7*s, ey - 7*s, 6.5*s, 0, Math.PI*2)
-  ctx.fill()
-
-  const h2g = ctx.createRadialGradient(ex + 6*s, ey + 3*s, 0, ex + 6*s, ey + 3*s, 3*s)
-  h2g.addColorStop(0, 'rgba(255,255,255,0.72)')
-  h2g.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = h2g
-  ctx.beginPath()
-  ctx.arc(ex + 6*s, ey + 3*s, 3*s, 0, Math.PI*2)
-  ctx.fill()
-
-  ctx.restore()
-
-  // 위 속눈썹 (클립 밖, 눈 모양 위에 그림)
-  ctx.save()
-  ctx.strokeStyle = '#09020e'
-  ctx.lineWidth = 3.8*s
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  eyePath()
-  ctx.clip()
-  ctx.beginPath()
-  if (isCat) {
-    ctx.moveTo(ex - ew, ey)
-    ctx.bezierCurveTo(ex - ew*0.5, ey - eh*1.18, ex + ew*0.28, ey - eh*1.18, ex + ew, ey - eh*0.42)
-    ctx.bezierCurveTo(ex + ew*1.22, ey - eh, ex + ew*1.1, ey - eh*0.48, ex + ew, ey - eh*0.42)
-  } else {
-    ctx.moveTo(ex - ew, ey)
-    ctx.bezierCurveTo(ex - ew*0.62, ey - eh*1.28, ex + ew*0.62, ey - eh*1.28, ex + ew, ey)
-  }
-  ctx.stroke()
-  ctx.restore()
-
-  // 속눈썹 가닥
-  ctx.save()
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8
-    let lx: number, ly: number, angle: number
-    if (isCat) {
-      lx = ex - ew + ew*2*t + (t > 0.72 ? (t - 0.72)*18*s : 0)
-      ly = ey - eh*1.12*Math.sin(Math.PI*t*0.82) + (t > 0.72 ? -(1-t)*9*s : 0)
-      angle = -Math.PI*0.5 - (t - 0.5)*0.28 + (t > 0.82 ? -0.38 : 0)
-    } else {
-      lx = ex - ew + ew*2*t
-      ly = ey - eh*Math.sin(Math.PI*t)*1.22
-      angle = -Math.PI*0.5 - (t - 0.5)*0.38
-    }
-    const llen = (3.8 + (t > 0.18 && t < 0.82 ? 3.2 : 0.8)) * s
-    ctx.strokeStyle = '#09020e'
-    ctx.lineWidth = (1.8 + (t > 0.28 && t < 0.72 ? 1 : 0)) * s
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(lx, ly)
-    ctx.lineTo(lx + Math.cos(angle)*llen, ly + Math.sin(angle)*llen)
-    ctx.stroke()
-  }
-
-  // 아래 속눈썹
-  ctx.strokeStyle = rgba('#09020e', 0.42)
-  ctx.lineWidth = 1.4*s
-  ctx.beginPath()
-  ctx.moveTo(ex - ew*0.78, ey)
-  ctx.bezierCurveTo(ex - ew*0.28, ey + eh*0.72, ex + ew*0.28, ey + eh*0.72, ex + ew*0.78, ey)
-  ctx.stroke()
-  for (let i = 0; i < 5; i++) {
-    const t = i/4
-    const lx = ex - ew*0.78 + ew*1.56*t
-    const ly = ey + eh*0.68*Math.sin(Math.PI*t)
-    ctx.lineWidth = 0.9*s
-    ctx.strokeStyle = rgba('#09020e', 0.28)
-    ctx.beginPath()
-    ctx.moveTo(lx, ly)
-    ctx.lineTo(lx - 1.2*s, ly + 3.8*s)
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 코
-// ─────────────────────────────────────────────────────────────────────────────
-function drawNose(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const sk = cfg.skin_color
-  ctx.save()
-  ctx.strokeStyle = rgba(darken(sk, 44), 0.36)
-  ctx.lineWidth = 1.4*s
-  ctx.lineCap = 'round'
-  ;[-1, 1].forEach(side => {
-    ctx.beginPath()
-    ctx.arc(cx + side*12*s, fcy + 40*s, 5*s, Math.PI*0.15, Math.PI*0.85)
-    ctx.stroke()
-  })
-  // 코끝 하이라이트
-  const nlg = ctx.createRadialGradient(cx + 4*s, fcy + 30*s, 1*s, cx + 4*s, fcy + 30*s, 9*s)
-  nlg.addColorStop(0, rgba('#ffffff', 0.58))
-  nlg.addColorStop(1, rgba('#ffffff', 0))
-  ctx.fillStyle = nlg
-  ctx.beginPath()
-  ctx.arc(cx + 4*s, fcy + 30*s, 9*s, 0, Math.PI*2)
-  ctx.fill()
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 볼터치
-// ─────────────────────────────────────────────────────────────────────────────
-function drawBlush(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  if (!cfg.blush_color || cfg.blush_color === 'none') return
-  ;[-1, 1].forEach(side => {
-    const bx = cx + side*68*s
-    const by = fcy + 28*s
-    const bg = ctx.createRadialGradient(bx, by, 2*s, bx, by, 40*s)
-    bg.addColorStop(0, rgba(cfg.blush_color, 0.48))
-    bg.addColorStop(0.52, rgba(cfg.blush_color, 0.24))
-    bg.addColorStop(1, rgba(cfg.blush_color, 0))
-    ctx.save()
-    ctx.fillStyle = bg
-    ctx.beginPath()
-    ctx.ellipse(bx, by, 40*s, 25*s, 0, 0, Math.PI*2)
-    ctx.fill()
-    ctx.restore()
-  })
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 입술
-// ─────────────────────────────────────────────────────────────────────────────
-function drawLips(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const lc = cfg.lip_color
-  const lipY = fcy + 76*s
-
-  ctx.save()
-
-  // 아랫입술
-  const log = ctx.createLinearGradient(cx, lipY, cx, lipY + 24*s)
-  log.addColorStop(0, lc)
-  log.addColorStop(0.38, lighten(lc, 14))
-  log.addColorStop(1, darken(lc, 26))
-  ctx.fillStyle = log
-  ctx.beginPath()
-  ctx.moveTo(cx - 33*s, lipY + 4*s)
-  ctx.bezierCurveTo(cx - 20*s, lipY - 2*s, cx - 8*s, lipY + 17*s, cx, lipY + 18*s)
-  ctx.bezierCurveTo(cx + 8*s, lipY + 17*s, cx + 20*s, lipY - 2*s, cx + 33*s, lipY + 4*s)
-  ctx.bezierCurveTo(cx + 28*s, lipY + 30*s, cx + 14*s, lipY + 32*s, cx, lipY + 32*s)
-  ctx.bezierCurveTo(cx - 14*s, lipY + 32*s, cx - 28*s, lipY + 30*s, cx - 33*s, lipY + 4*s)
-  ctx.closePath()
-  ctx.fill()
-
-  // 윗입술
-  const upg = ctx.createLinearGradient(cx, lipY - 14*s, cx, lipY + 5*s)
-  upg.addColorStop(0, darken(lc, 16))
-  upg.addColorStop(1, lc)
-  ctx.fillStyle = upg
-  ctx.beginPath()
-  ctx.moveTo(cx - 33*s, lipY + 4*s)
-  ctx.bezierCurveTo(cx - 24*s, lipY - 8*s, cx - 12*s, lipY - 14*s, cx - 5*s, lipY - 5*s)
-  ctx.bezierCurveTo(cx - 1.5*s, lipY - 10*s, cx + 1.5*s, lipY - 10*s, cx + 5*s, lipY - 5*s)
-  ctx.bezierCurveTo(cx + 12*s, lipY - 14*s, cx + 24*s, lipY - 8*s, cx + 33*s, lipY + 4*s)
-  ctx.bezierCurveTo(cx + 20*s, lipY, cx + 8*s, lipY + 4*s, cx, lipY + 3.5*s)
-  ctx.bezierCurveTo(cx - 8*s, lipY + 4*s, cx - 20*s, lipY, cx - 33*s, lipY + 4*s)
-  ctx.closePath()
-  ctx.fill()
-
-  // 립 라인
-  ctx.strokeStyle = rgba(darken(lc, 22), 0.7)
-  ctx.lineWidth = 0.7*s
-  ctx.beginPath()
-  ctx.moveTo(cx - 33*s, lipY + 4*s)
-  ctx.bezierCurveTo(cx - 24*s, lipY - 8*s, cx - 12*s, lipY - 14*s, cx - 5*s, lipY - 5*s)
-  ctx.bezierCurveTo(cx - 1.5*s, lipY - 10*s, cx + 1.5*s, lipY - 10*s, cx + 5*s, lipY - 5*s)
-  ctx.bezierCurveTo(cx + 12*s, lipY - 14*s, cx + 24*s, lipY - 8*s, cx + 33*s, lipY + 4*s)
-  ctx.stroke()
-
-  // 립글로스
-  const glg = ctx.createRadialGradient(cx - 9*s, lipY + 20*s, 0, cx - 9*s, lipY + 20*s, 15*s)
-  glg.addColorStop(0, rgba('#ffffff', 0.68))
-  glg.addColorStop(0.5, rgba('#ffffff', 0.32))
-  glg.addColorStop(1, rgba('#ffffff', 0))
-  ctx.fillStyle = glg
-  ctx.beginPath()
-  ctx.ellipse(cx - 9*s, lipY + 20*s, 15*s, 7*s, -0.28, 0, Math.PI*2)
-  ctx.fill()
-
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 앞머리
-// ─────────────────────────────────────────────────────────────────────────────
-function drawFrontHair(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const hc = cfg.hair_color
-  const hl = cfg.hair_highlight || '#c8935a'
-  const headTop = fcy - 115*s
-
-  ctx.save()
-
-  if (cfg.hair_style === 'bun') {
-    // 번: 두피
-    const cr = ctx.createRadialGradient(cx - 12*s, headTop, 5*s, cx, headTop + 32*s, 98*s)
-    cr.addColorStop(0, lighten(hc, 24))
-    cr.addColorStop(0.5, hc)
-    cr.addColorStop(1, darken(hc, 30))
-    ctx.fillStyle = cr
-    ctx.beginPath()
-    ctx.arc(cx, headTop + 20*s, 94*s, Math.PI*1.08, Math.PI*1.92, false)
-    ctx.bezierCurveTo(cx + 15*s, headTop + 20*s, cx + 5*s, headTop + 20*s, cx, headTop + 20*s)
-    ctx.closePath()
-    ctx.fill()
-    ctx.restore()
-    return
-  }
-
-  // 두피 크라운
-  const crg = ctx.createRadialGradient(cx - 18*s, headTop, 8*s, cx, headTop + 32*s, 102*s)
-  crg.addColorStop(0, lighten(hc, 24))
-  crg.addColorStop(0.48, hc)
-  crg.addColorStop(1, darken(hc, 30))
-  ctx.fillStyle = crg
-  ctx.beginPath()
-  ctx.arc(cx, headTop + 18*s, 96*s, Math.PI*1.08, Math.PI*1.92, false)
-  ctx.bezierCurveTo(cx + 12*s, headTop + 18*s, cx + 4*s, headTop + 18*s, cx, headTop + 18*s)
-  ctx.closePath()
-  ctx.fill()
-
-  // 앞머리 패널
-  const bg = ctx.createLinearGradient(cx - 96*s, headTop, cx + 96*s, headTop + 88*s)
-  bg.addColorStop(0, lighten(hc, 18))
-  bg.addColorStop(0.4, hc)
-  bg.addColorStop(1, darken(hc, 36))
-  ctx.fillStyle = bg
-
-  if (cfg.hair_style === 'short') {
-    ctx.beginPath()
-    ctx.moveTo(cx - 90*s, headTop + 24*s)
-    ctx.bezierCurveTo(cx - 72*s, headTop - 6*s, cx - 32*s, headTop - 20*s, cx, headTop - 20*s)
-    ctx.bezierCurveTo(cx + 32*s, headTop - 20*s, cx + 72*s, headTop - 6*s, cx + 90*s, headTop + 24*s)
-    ctx.bezierCurveTo(cx + 76*s, headTop + 48*s, cx + 42*s, headTop + 62*s, cx, headTop + 64*s)
-    ctx.bezierCurveTo(cx - 42*s, headTop + 62*s, cx - 76*s, headTop + 48*s, cx - 90*s, headTop + 24*s)
-    ctx.closePath()
-    ctx.fill()
-  } else {
-    // 중앙 가르마 기반 앞머리
-    ctx.beginPath()
-    ctx.moveTo(cx - 94*s, headTop + 26*s)
-    ctx.bezierCurveTo(cx - 76*s, headTop - 8*s, cx - 36*s, headTop - 22*s, cx - 4*s, headTop - 20*s)
-    ctx.lineTo(cx + 4*s, headTop - 20*s)
-    ctx.bezierCurveTo(cx + 36*s, headTop - 22*s, cx + 76*s, headTop - 8*s, cx + 94*s, headTop + 26*s)
-    ctx.bezierCurveTo(cx + 80*s, headTop + 38*s, cx + 56*s, headTop + 56*s, cx + 14*s, headTop + 62*s)
-    ctx.lineTo(cx + 4*s, headTop - 20*s)
-    ctx.lineTo(cx - 4*s, headTop - 20*s)
-    ctx.lineTo(cx - 14*s, headTop + 62*s)
-    ctx.bezierCurveTo(cx - 56*s, headTop + 56*s, cx - 80*s, headTop + 38*s, cx - 94*s, headTop + 26*s)
-    ctx.closePath()
-    ctx.fill()
-
-    // 앞머리 스트랜드
-    const strandData = [
-      { x: cx - 72*s, curve: -10*s, len: 38*s },
-      { x: cx - 46*s, curve: -5*s,  len: 45*s },
-      { x: cx - 20*s, curve: 4*s,   len: 40*s },
-      { x: cx + 20*s, curve: -4*s,  len: 40*s },
-      { x: cx + 46*s, curve: 5*s,   len: 45*s },
-      { x: cx + 72*s, curve: 10*s,  len: 38*s },
-    ]
-    const bangBase = headTop + 58*s
-    strandData.forEach(({ x, curve, len }) => {
-      const sg = ctx.createLinearGradient(x, bangBase, x + curve, bangBase + len)
-      sg.addColorStop(0, darken(hc, 18))
-      sg.addColorStop(1, rgba(darken(hc, 28), 0))
-      ctx.strokeStyle = sg
-      ctx.lineWidth = 2.8*s
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(x, bangBase)
-      ctx.bezierCurveTo(x + curve*0.3, bangBase + len*0.42, x + curve*0.7, bangBase + len*0.72, x + curve, bangBase + len)
-      ctx.stroke()
-    })
-
-    // 크라운 하이라이트
-    const chl = ctx.createRadialGradient(cx - 16*s, headTop - 4*s, 2*s, cx - 16*s, headTop - 4*s, 55*s)
-    chl.addColorStop(0, rgba(hl, 0.68))
-    chl.addColorStop(0.42, rgba(hl, 0.32))
-    chl.addColorStop(1, rgba(hl, 0))
-    ctx.fillStyle = chl
-    ctx.beginPath()
-    ctx.ellipse(cx - 16*s, headTop + 8*s, 62*s, 44*s, -0.28, 0, Math.PI*2)
-    ctx.fill()
-  }
-
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 목걸이
-// ─────────────────────────────────────────────────────────────────────────────
-function drawNecklace(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, cx: number, fcy: number, s: number) {
-  const neckBot = fcy + 215*s
-  const chainY = neckBot + 32*s
-
-  ctx.save()
-
-  // 체인
-  ctx.strokeStyle = '#c2c2cc'
-  ctx.lineWidth = 1.1*s
-  ctx.setLineDash([2.8*s, 1.8*s])
-  ctx.beginPath()
-  ctx.moveTo(cx - 56*s, neckBot - 4*s)
-  ctx.bezierCurveTo(cx - 28*s, chainY, cx + 28*s, chainY, cx + 56*s, neckBot - 4*s)
-  ctx.stroke()
-  ctx.setLineDash([])
-
-  // 십자가
-  const px = cx
-  const py = chainY + 9*s
-  const cs = 10*s
-
-  // 그림자
-  ctx.fillStyle = rgba('#404040', 0.28)
-  ctx.fillRect(px - cs*0.18 + 1.2*s, py - cs + 1.2*s, cs*0.36, cs*2)
-  ctx.fillRect(px - cs + 1.2*s, py - cs*0.32 + 1.2*s, cs*2, cs*0.64)
-
-  // 십자가 본체
-  const cg = ctx.createLinearGradient(px - cs, py, px + cs, py)
-  cg.addColorStop(0, '#a2a2aa')
-  cg.addColorStop(0.4, '#eaeaf2')
-  cg.addColorStop(0.62, '#d2d2da')
-  cg.addColorStop(1, '#929298')
-  ctx.fillStyle = cg
-
-  // 세로
-  ctx.save()
-  ctx.beginPath()
-  if (ctx.roundRect) ctx.roundRect(px - cs*0.18, py - cs, cs*0.36, cs*2, 1.5*s)
-  else ctx.rect(px - cs*0.18, py - cs, cs*0.36, cs*2)
-  ctx.fill()
-  // 가로
-  ctx.beginPath()
-  if (ctx.roundRect) ctx.roundRect(px - cs, py - cs*0.32, cs*2, cs*0.64, 1.5*s)
-  else ctx.rect(px - cs, py - cs*0.32, cs*2, cs*0.64)
-  ctx.fill()
-  ctx.restore()
-
-  // 십자가 하이라이트
-  ctx.fillStyle = rgba('#ffffff', 0.52)
-  ctx.beginPath()
-  if (ctx.roundRect) ctx.roundRect(px - cs*0.07, py - cs, cs*0.15, cs*0.82, 1*s)
-  else ctx.rect(px - cs*0.07, py - cs, cs*0.15, cs*0.82)
-  ctx.fill()
-
-  ctx.restore()
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 컴포넌트
-// ─────────────────────────────────────────────────────────────────────────────
 export default function AvatarRenderer3D({
   config,
   size = 320,
   showBg = true,
   autoRotate = true,
 }: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const mountRef  = useRef<HTMLDivElement>(null)
+  const sceneRef  = useRef<THREE.Scene | null>(null)
+  const camRef    = useRef<THREE.PerspectiveCamera | null>(null)
+  const rendRef   = useRef<THREE.WebGLRenderer | null>(null)
+  const groupRef  = useRef<THREE.Group | null>(null)
   const rafRef    = useRef<number>(0)
-  const timeRef   = useRef<number>(0)
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    canvas.width  = size * dpr
-    canvas.height = size * dpr
-    canvas.style.width  = `${size}px`
-    canvas.style.height = `${size}px`
-    ctx.scale(dpr, dpr)
-
-    const loop = () => {
-      timeRef.current += 0.011
-      drawAvatar(ctx, config, size, size, autoRotate ? timeRef.current : 0)
-      rafRef.current = requestAnimationFrame(loop)
+  // ── 아바타 빌드 ──────────────────────────────────────────────────────────
+  const build = useCallback((scene: THREE.Scene, cfg: AvatarConfig) => {
+    // 기존 제거
+    if (groupRef.current) {
+      scene.remove(groupRef.current)
+      groupRef.current.traverse(o => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose()
+          ;(Array.isArray(o.material) ? o.material : [o.material])
+            .forEach((m: THREE.Material) => m.dispose())
+        }
+      })
     }
-    loop()
 
-    return () => cancelAnimationFrame(rafRef.current)
-  }, [config, size, showBg, autoRotate])
+    const g = new THREE.Group()
+    const sm = skinMat(cfg)
+    const hm = hairMat(cfg)
+
+    // ══ 얼굴 ══════════════════════════════════════════════════════════════
+    // 제페토처럼 갸름한 타원형 얼굴
+    // SphereGeometry + Y스케일로 타원형 만들기
+    const faceGeo = new THREE.SphereGeometry(0.46, 64, 64)
+    const face = new THREE.Mesh(faceGeo, sm)
+    face.scale.set(
+      cfg.face_shape === 'round' ? 1.06 : 0.98,  // X: 둥글기
+      cfg.face_shape === 'oval'  ? 1.30 :         // Y: 높이
+      cfg.face_shape === 'heart' ? 1.22 : 1.10,
+      0.88   // Z: 앞뒤 납작하게 (얼굴은 구가 아니라 납작한 타원)
+    )
+    face.position.set(0, 0, 0)
+    g.add(face)
+
+    // 턱 (아래 살짝 뾰족하게)
+    const jawGeo = new THREE.SphereGeometry(0.28, 32, 32)
+    const jaw = new THREE.Mesh(jawGeo, sm)
+    jaw.scale.set(
+      cfg.face_shape === 'heart' ? 0.72 : 0.88,
+      0.62,
+      0.75
+    )
+    jaw.position.set(0, -0.38, 0.02)
+    g.add(jaw)
+
+    // ══ 눈 ════════════════════════════════════════════════════════════════
+    const EYE_X = 0.155   // 눈 좌우 간격
+    const EYE_Y = 0.055   // 눈 높이 (얼굴 중심 약간 위)
+    const EYE_Z = 0.40    // 눈 앞면 Z
+
+    ;[-1, 1].forEach(side => {
+      const ex = side * EYE_X
+
+      // 흰자 (납작한 타원)
+      const scleraGeo = new THREE.SphereGeometry(0.082, 32, 32)
+      const scleraMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        roughness: 0.06,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.04,
+      })
+      const sclera = new THREE.Mesh(scleraGeo, scleraMat)
+      sclera.position.set(ex, EYE_Y, EYE_Z)
+      sclera.scale.set(1.0, 0.72, 0.45)
+      g.add(sclera)
+
+      // 홍채
+      const irisGeo = new THREE.CircleGeometry(0.048, 32)
+      const iris = new THREE.Mesh(irisGeo, eyeMat(cfg))
+      iris.position.set(ex, EYE_Y, EYE_Z + 0.038)
+      g.add(iris)
+
+      // 동공
+      const pupilGeo = new THREE.CircleGeometry(0.024, 32)
+      const pupilM = new THREE.MeshBasicMaterial({ color: '#03010a' })
+      const pupil = new THREE.Mesh(pupilGeo, pupilM)
+      pupil.position.set(ex, EYE_Y, EYE_Z + 0.040)
+      g.add(pupil)
+
+      // 눈 하이라이트 큰 것 (왼쪽 위)
+      const sp1Geo = new THREE.CircleGeometry(0.013, 16)
+      const spM = new THREE.MeshBasicMaterial({ color: '#ffffff' })
+      const sp1 = new THREE.Mesh(sp1Geo, spM)
+      sp1.position.set(ex - 0.018, EYE_Y + 0.022, EYE_Z + 0.041)
+      g.add(sp1)
+
+      // 눈 하이라이트 작은 것 (오른쪽 아래)
+      const sp2Geo = new THREE.CircleGeometry(0.006, 16)
+      const sp2 = new THREE.Mesh(sp2Geo, spM.clone())
+      sp2.position.set(ex + 0.022, EYE_Y - 0.010, EYE_Z + 0.041)
+      g.add(sp2)
+
+      // 아이섀도우 (눈 위 반투명 타원)
+      if (cfg.eyeshadow_color && cfg.eyeshadow_color !== 'none') {
+        const esGeo = new THREE.CircleGeometry(0.072, 32)
+        const esMat = new THREE.MeshBasicMaterial({
+          color: col(cfg.eyeshadow_color),
+          transparent: true,
+          opacity: 0.30,
+        })
+        const es = new THREE.Mesh(esGeo, esMat)
+        es.position.set(ex, EYE_Y + 0.032, EYE_Z + 0.036)
+        es.scale.set(1.1, 0.7, 1)
+        g.add(es)
+      }
+
+      // 속눈썹 (위 눈꺼풀 - 반원 Torus)
+      const lashGeo = new THREE.TorusGeometry(0.065, 0.007, 8, 32, Math.PI)
+      const lashM = new THREE.MeshBasicMaterial({ color: '#08020f' })
+      const lash = new THREE.Mesh(lashGeo, lashM)
+      lash.position.set(ex, EYE_Y, EYE_Z + 0.038)
+      lash.rotation.z = Math.PI
+      lash.scale.set(1.0, 0.68, 1)
+      g.add(lash)
+
+      // 눈꺼풀 끝 (cat eye 라인 연장)
+      if (cfg.eye_style === 'cat' || cfg.eye_style === 'sharp') {
+        const lineGeo = new THREE.BoxGeometry(0.022, 0.006, 0.002)
+        const lineM = new THREE.MeshBasicMaterial({ color: '#08020f' })
+        const line = new THREE.Mesh(lineGeo, lineM)
+        line.position.set(ex + side * 0.072, EYE_Y + 0.008, EYE_Z + 0.038)
+        line.rotation.z = side * -0.45
+        g.add(line)
+      }
+
+      // 아래 속눈썹 (얇은 선)
+      const lowLashGeo = new THREE.TorusGeometry(0.065, 0.003, 8, 32, Math.PI * 0.6)
+      const lowLashM = new THREE.MeshBasicMaterial({
+        color: '#1a0a22',
+        transparent: true,
+        opacity: 0.5,
+      })
+      const lowLash = new THREE.Mesh(lowLashGeo, lowLashM)
+      lowLash.position.set(ex, EYE_Y - 0.005, EYE_Z + 0.036)
+      lowLash.scale.set(1.0, 0.55, 1)
+      g.add(lowLash)
+    })
+
+    // ══ 눈썹 ══════════════════════════════════════════════════════════════
+    const browColor = darken(cfg.hair_color, 15)
+    ;[-1, 1].forEach(side => {
+      const bx = side * EYE_X
+      const browGeo = new THREE.BoxGeometry(0.130, 0.016, 0.008)
+      const browM = new THREE.MeshBasicMaterial({ color: browColor })
+      const brow = new THREE.Mesh(browGeo, browM)
+      brow.position.set(bx, EYE_Y + 0.115, EYE_Z - 0.02)
+
+      if (cfg.eyebrow_style === 'arch') {
+        brow.rotation.z = side * -0.22
+      } else if (cfg.eyebrow_style === 'thick') {
+        brow.scale.y = 1.7
+      } else if (cfg.eyebrow_style === 'thin') {
+        brow.scale.y = 0.55
+      } else {
+        brow.rotation.z = side * -0.10
+      }
+      g.add(brow)
+    })
+
+    // ══ 코 ════════════════════════════════════════════════════════════════
+    // 제페토식: 코끝 작은 구 + 콧볼 두 점
+    const noseTipGeo = new THREE.SphereGeometry(0.022, 16, 16)
+    const noseTip = new THREE.Mesh(noseTipGeo, sm.clone())
+    noseTip.position.set(0, -0.065, 0.445)
+    noseTip.scale.set(1.5, 0.85, 0.9)
+    g.add(noseTip)
+
+    ;[-1, 1].forEach(side => {
+      const nostrilGeo = new THREE.SphereGeometry(0.014, 12, 12)
+      const nostril = new THREE.Mesh(nostrilGeo, sm.clone())
+      nostril.position.set(side * 0.032, -0.075, 0.438)
+      g.add(nostril)
+    })
+
+    // ══ 입술 ══════════════════════════════════════════════════════════════
+    const lm = lipMat(cfg)
+    const LIP_Y = -0.170
+    const LIP_Z = 0.395
+
+    // 윗입술 (큐피드 활)
+    const upLipGeo = new THREE.SphereGeometry(0.095, 32, 32)
+    const upLip = new THREE.Mesh(upLipGeo, lm)
+    upLip.position.set(0, LIP_Y, LIP_Z)
+    upLip.scale.set(1.0, 0.38, 0.32)
+    g.add(upLip)
+
+    // 아랫입술 (더 통통하게)
+    const loLipGeo = new THREE.SphereGeometry(0.102, 32, 32)
+    const loLip = new THREE.Mesh(loLipGeo, lm)
+    loLip.position.set(0, LIP_Y - 0.040, LIP_Z)
+    loLip.scale.set(1.0, 0.45, 0.35)
+    g.add(loLip)
+
+    // 립글로스 하이라이트
+    const glossGeo = new THREE.CircleGeometry(0.028, 16)
+    const glossM = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.45,
+    })
+    const gloss = new THREE.Mesh(glossGeo, glossM)
+    gloss.position.set(-0.018, LIP_Y - 0.028, LIP_Z + 0.026)
+    gloss.scale.set(1.4, 0.7, 1)
+    g.add(gloss)
+
+    // ══ 볼터치 ════════════════════════════════════════════════════════════
+    if (cfg.blush_color && cfg.blush_color !== 'none') {
+      ;[-1, 1].forEach(side => {
+        const bGeo = new THREE.CircleGeometry(0.082, 32)
+        const bM = new THREE.MeshBasicMaterial({
+          color: col(cfg.blush_color),
+          transparent: true,
+          opacity: 0.28,
+        })
+        const blush = new THREE.Mesh(bGeo, bM)
+        blush.position.set(side * 0.235, 0.008, EYE_Z - 0.02)
+        blush.scale.set(1.0, 0.65, 1)
+        g.add(blush)
+      })
+    }
+
+    // ══ 목 ════════════════════════════════════════════════════════════════
+    const neckGeo = new THREE.CylinderGeometry(0.13, 0.15, 0.30, 32)
+    const neck = new THREE.Mesh(neckGeo, sm.clone())
+    neck.position.set(0, -0.64, 0)
+    g.add(neck)
+
+    // 쇄골 라인 (얇은 박스)
+    ;[-1, 1].forEach(side => {
+      const clavGeo = new THREE.BoxGeometry(0.22, 0.012, 0.04)
+      const clavM = new THREE.MeshBasicMaterial({
+        color: darken(cfg.skin_color, 22),
+        transparent: true,
+        opacity: 0.35,
+      })
+      const clav = new THREE.Mesh(clavGeo, clavM)
+      clav.position.set(side * 0.22, -0.80, 0.10)
+      clav.rotation.z = side * 0.18
+      g.add(clav)
+    })
+
+    // ══ 몸통 (어깨 + 의상) ════════════════════════════════════════════════
+    buildBody(g, cfg, sm)
+
+    // ══ 머리카락 ══════════════════════════════════════════════════════════
+    buildHair(g, cfg, hm)
+
+    // 전체 위치 (카메라가 얼굴 클로즈업)
+    g.position.set(0, 0.22, 0)
+
+    scene.add(g)
+    groupRef.current = g
+  }, [])
+
+  // ── 머리카락 빌더 ─────────────────────────────────────────────────────────
+  function buildHair(g: THREE.Group, cfg: AvatarConfig, hm: THREE.ShaderMaterial) {
+    const h = new THREE.Group()
+
+    // 두피 (크라운) — 모든 헤어스타일 공통
+    const crownGeo = new THREE.SphereGeometry(0.468, 48, 48)
+    const crown = new THREE.Mesh(crownGeo, hm)
+    crown.scale.set(1.01, 1.04, 0.96)
+    crown.position.set(0, 0.04, -0.01)
+    h.add(crown)
+
+    switch (cfg.hair_style) {
+      case 'long':
+      case 'wavy': {
+        // ── 긴 머리 ── 다층 패널로 볼륨감
+        const isWavy = cfg.hair_style === 'wavy'
+
+        // 뒷머리 (메인 패널 - 넓고 길게)
+        const backGeo = new THREE.PlaneGeometry(0.88, 1.55, 6, 24)
+        if (isWavy) {
+          const pos = backGeo.attributes.position
+          for (let i = 0; i < pos.count; i++) {
+            const y = pos.getY(i)
+            const x = pos.getX(i)
+            pos.setX(i, x + Math.sin(y * 4.0 + x) * 0.035)
+          }
+          backGeo.attributes.position.needsUpdate = true
+          backGeo.computeVertexNormals()
+        }
+        const back = new THREE.Mesh(backGeo, hm)
+        back.position.set(0, -0.46, -0.32)
+        back.rotation.x = 0.12
+        h.add(back)
+
+        // 왼쪽 옆머리
+        const leftGeo = new THREE.PlaneGeometry(0.30, 1.40, 4, 20)
+        if (isWavy) {
+          const pos = leftGeo.attributes.position
+          for (let i = 0; i < pos.count; i++) {
+            pos.setZ(i, Math.sin(pos.getY(i) * 3.5) * 0.04)
+          }
+          leftGeo.attributes.position.needsUpdate = true
+          leftGeo.computeVertexNormals()
+        }
+        const leftHair = new THREE.Mesh(leftGeo, hm)
+        leftHair.position.set(-0.46, -0.42, -0.02)
+        leftHair.rotation.y = 0.55
+        h.add(leftHair)
+
+        // 오른쪽 옆머리
+        const rightGeo = new THREE.PlaneGeometry(0.30, 1.40, 4, 20)
+        if (isWavy) {
+          const pos = rightGeo.attributes.position
+          for (let i = 0; i < pos.count; i++) {
+            pos.setZ(i, Math.sin(pos.getY(i) * 3.5) * 0.04)
+          }
+          rightGeo.attributes.position.needsUpdate = true
+          rightGeo.computeVertexNormals()
+        }
+        const rightHair = new THREE.Mesh(rightGeo, hm)
+        rightHair.position.set(0.46, -0.42, -0.02)
+        rightHair.rotation.y = -0.55
+        h.add(rightHair)
+
+        // 앞머리 (뱅) — 이마를 자연스럽게 덮음
+        const bangGeo = new THREE.PlaneGeometry(0.80, 0.32, 8, 6)
+        // 아래쪽을 약간 구불하게
+        const bangPos = bangGeo.attributes.position
+        for (let i = 0; i < bangPos.count; i++) {
+          const x = bangPos.getX(i)
+          const y = bangPos.getY(i)
+          if (y < 0) bangPos.setZ(i, Math.cos(x * 2.0) * 0.02)
+        }
+        bangPos.needsUpdate = true
+        bangGeo.computeVertexNormals()
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.295, 0.38)
+        bang.rotation.x = -0.42
+        h.add(bang)
+
+        // 가르마 (약간 비대칭으로 자연스럽게)
+        const partGeo = new THREE.PlaneGeometry(0.38, 0.20, 4, 4)
+        const part = new THREE.Mesh(partGeo, hm)
+        part.position.set(-0.04, 0.35, 0.28)
+        part.rotation.x = -0.65
+        h.add(part)
+
+        break
+      }
+
+      case 'bob': {
+        const sideGeo = new THREE.PlaneGeometry(0.32, 0.68, 4, 10)
+        ;[-1, 1].forEach(side => {
+          const s = new THREE.Mesh(sideGeo, hm)
+          s.position.set(side * 0.44, -0.32, 0.0)
+          s.rotation.y = side * 0.5
+          h.add(s)
+        })
+        const backGeo = new THREE.PlaneGeometry(0.82, 0.62, 6, 10)
+        const back = new THREE.Mesh(backGeo, hm)
+        back.position.set(0, -0.30, -0.30)
+        back.rotation.x = 0.10
+        h.add(back)
+
+        const bangGeo = new THREE.PlaneGeometry(0.75, 0.24, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.285, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
+        break
+      }
+
+      case 'short': {
+        const backGeo = new THREE.PlaneGeometry(0.72, 0.38, 6, 8)
+        const back = new THREE.Mesh(backGeo, hm)
+        back.position.set(0, -0.10, -0.28)
+        back.rotation.x = 0.08
+        h.add(back)
+
+        const bangGeo = new THREE.PlaneGeometry(0.72, 0.20, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.275, 0.36)
+        bang.rotation.x = -0.38
+        h.add(bang)
+        break
+      }
+
+      case 'bun': {
+        // 번
+        const bunGeo = new THREE.SphereGeometry(0.19, 32, 32)
+        const bun = new THREE.Mesh(bunGeo, hm)
+        bun.position.set(0, 0.54, -0.08)
+        bun.scale.set(1.0, 0.80, 0.88)
+        h.add(bun)
+
+        // 헤어타이
+        const tieGeo = new THREE.TorusGeometry(0.155, 0.020, 8, 32)
+        const tieMat = new THREE.MeshStandardMaterial({
+          color: darken(cfg.hair_color, 40),
+          roughness: 0.6,
+        })
+        const tie = new THREE.Mesh(tieGeo, tieMat)
+        tie.position.set(0, 0.40, -0.05)
+        tie.rotation.x = Math.PI / 2
+        h.add(tie)
+
+        // 앞머리
+        const bangGeo = new THREE.PlaneGeometry(0.74, 0.22, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.28, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
+        break
+      }
+
+      case 'ponytail': {
+        // 포니테일
+        const tailGeo = new THREE.PlaneGeometry(0.26, 1.10, 4, 16)
+        const tail = new THREE.Mesh(tailGeo, hm)
+        tail.position.set(0.08, -0.32, -0.35)
+        tail.rotation.y = 0.20
+        h.add(tail)
+
+        const bangGeo = new THREE.PlaneGeometry(0.76, 0.22, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.28, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
+        break
+      }
+
+      case 'twintail': {
+        ;[-1, 1].forEach(side => {
+          const tailGeo = new THREE.PlaneGeometry(0.22, 1.0, 4, 14)
+          const tail = new THREE.Mesh(tailGeo, hm)
+          tail.position.set(side * 0.46, -0.34, -0.05)
+          tail.rotation.y = side * -0.22
+          h.add(tail)
+
+          const tieGeo = new THREE.TorusGeometry(0.055, 0.014, 8, 16)
+          const tieMat = new THREE.MeshStandardMaterial({ color: '#ffb6c1' })
+          const tie = new THREE.Mesh(tieGeo, tieMat)
+          tie.position.set(side * 0.44, -0.06, -0.05)
+          tie.rotation.x = Math.PI / 2
+          h.add(tie)
+        })
+
+        const bangGeo = new THREE.PlaneGeometry(0.78, 0.24, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.29, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
+        break
+      }
+    }
+
+    g.add(h)
+  }
+
+  // ── 몸통 빌더 ─────────────────────────────────────────────────────────────
+  function buildBody(g: THREE.Group, cfg: AvatarConfig, sm: THREE.ShaderMaterial) {
+    const outfitM = new THREE.MeshStandardMaterial({
+      color: col(cfg.outfit_color),
+      roughness: cfg.outfit_top === 'hoodie' ? 0.88 : 0.52,
+      metalness: 0.0,
+    })
+
+    switch (cfg.outfit_top) {
+      case 'off_shoulder': {
+        // 피부 어깨 (노출)
+        ;[-1, 1].forEach(side => {
+          const shGeo = new THREE.SphereGeometry(0.36, 32, 24)
+          const sh = new THREE.Mesh(shGeo, sm.clone())
+          sh.position.set(side * 0.50, -0.88, 0.02)
+          sh.scale.set(0.72, 0.55, 0.62)
+          g.add(sh)
+        })
+        // 가슴 노출 피부
+        const chestGeo = new THREE.SphereGeometry(0.34, 32, 16)
+        const chest = new THREE.Mesh(chestGeo, sm.clone())
+        chest.position.set(0, -0.82, 0.06)
+        chest.scale.set(1.0, 0.42, 0.65)
+        g.add(chest)
+
+        // 상체 의상
+        const bodyGeo = new THREE.CylinderGeometry(0.38, 0.34, 0.52, 32)
+        const body = new THREE.Mesh(bodyGeo, outfitM)
+        body.position.set(0, -1.08, 0)
+        g.add(body)
+
+        // 러플 네크라인
+        const ruffleGeo = new THREE.TorusGeometry(0.30, 0.028, 8, 32)
+        const ruffleM = new THREE.MeshStandardMaterial({
+          color: darken(cfg.outfit_color, 25),
+          roughness: 0.7,
+        })
+        const ruffle = new THREE.Mesh(ruffleGeo, ruffleM)
+        ruffle.position.set(0, -0.84, 0.10)
+        ruffle.rotation.x = -0.55
+        g.add(ruffle)
+
+        // 보 (리본)
+        ;[-1, 1].forEach(side => {
+          const bowGeo = new THREE.BoxGeometry(0.06, 0.055, 0.02)
+          const bowM = new THREE.MeshStandardMaterial({ color: '#f8f8f8', roughness: 0.5 })
+          const bow = new THREE.Mesh(bowGeo, bowM)
+          bow.position.set(side * 0.042, -0.84, 0.28)
+          bow.rotation.z = side * 0.55
+          g.add(bow)
+        })
+        break
+      }
+
+      case 'hoodie': {
+        const bodyGeo = new THREE.CylinderGeometry(0.42, 0.40, 0.65, 32)
+        const body = new THREE.Mesh(bodyGeo, outfitM)
+        body.position.set(0, -1.05, 0)
+        g.add(body)
+
+        // 후드
+        const hoodGeo = new THREE.SphereGeometry(0.50, 32, 32)
+        const hoodM = outfitM.clone()
+        const hood = new THREE.Mesh(hoodGeo, hoodM)
+        hood.position.set(0, 0.08, -0.20)
+        hood.scale.set(1.05, 0.82, 0.78)
+        g.add(hood)
+
+        // 캥거루 포켓
+        const pocketGeo = new THREE.BoxGeometry(0.28, 0.12, 0.04)
+        const pocket = new THREE.Mesh(pocketGeo, hoodM.clone())
+        pocket.position.set(0, -1.12, 0.38)
+        g.add(pocket)
+        break
+      }
+
+      case 'uniform': {
+        const jacketM = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.58 })
+        const bodyGeo = new THREE.CylinderGeometry(0.40, 0.38, 0.65, 32)
+        const body = new THREE.Mesh(bodyGeo, jacketM)
+        body.position.set(0, -1.05, 0)
+        g.add(body)
+
+        // 흰 셔츠
+        const shirtM = new THREE.MeshStandardMaterial({ color: '#f8fafc' })
+        const shirtGeo = new THREE.BoxGeometry(0.10, 0.52, 0.06)
+        const shirt = new THREE.Mesh(shirtGeo, shirtM)
+        shirt.position.set(0, -1.05, 0.36)
+        g.add(shirt)
+
+        // 빨간 리본
+        const ribbonM = new THREE.MeshStandardMaterial({ color: '#dc2626' })
+        const ribbonGeo = new THREE.BoxGeometry(0.10, 0.12, 0.04)
+        const ribbon = new THREE.Mesh(ribbonGeo, ribbonM)
+        ribbon.position.set(0, -0.82, 0.38)
+        g.add(ribbon)
+        break
+      }
+
+      default: {
+        const bodyGeo = new THREE.CylinderGeometry(0.40, 0.38, 0.60, 32)
+        const body = new THREE.Mesh(bodyGeo, outfitM)
+        body.position.set(0, -1.04, 0)
+        g.add(body)
+        break
+      }
+    }
+
+    // 어깨 (공통)
+    ;[-1, 1].forEach(side => {
+      const shGeo = new THREE.SphereGeometry(0.20, 16, 16)
+      const shM = cfg.outfit_top === 'off_shoulder'
+        ? sm.clone()
+        : new THREE.MeshStandardMaterial({ color: col(cfg.outfit_color), roughness: 0.55 })
+      const sh = new THREE.Mesh(shGeo, shM)
+      sh.position.set(side * 0.46, -0.88, 0)
+      sh.scale.set(0.8, 0.68, 0.72)
+      g.add(sh)
+    })
+  }
+
+  // ── Three.js 씬 초기화 ────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!mountRef.current) return
+
+    const scene = new THREE.Scene()
+    sceneRef.current = scene
+
+    // 카메라 — 얼굴 클로즈업 (제페토 앱 기본 뷰)
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100)
+    camera.position.set(0, 0.22, 2.4)
+    camera.lookAt(0, 0.12, 0)
+    camRef.current = camera
+
+    // 렌더러
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    })
+    renderer.setSize(size, size)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.15
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    rendRef.current = renderer
+    mountRef.current.appendChild(renderer.domElement)
+
+    // ── 조명 ──
+    // 키라이트 (왼쪽 위 — 따뜻한 백색)
+    const key = new THREE.DirectionalLight(0xfff4e8, 2.4)
+    key.position.set(-1.2, 2.8, 2.5)
+    key.castShadow = true
+    scene.add(key)
+
+    // 필라이트 (오른쪽 — 차가운 파랑)
+    const fill = new THREE.DirectionalLight(0xc8deff, 0.9)
+    fill.position.set(2.0, 0.8, 1.0)
+    scene.add(fill)
+
+    // 림라이트 (뒤 — 윤곽)
+    const rim = new THREE.DirectionalLight(0xaac8ff, 1.1)
+    rim.position.set(0, 1.5, -3)
+    scene.add(rim)
+
+    // 앰비언트
+    const amb = new THREE.AmbientLight(0xffe8f5, 0.45)
+    scene.add(amb)
+
+    // ── 배경 ──
+    if (showBg) {
+      if (config.bg_type === 'gradient') {
+        const cvs = document.createElement('canvas')
+        cvs.width = 2; cvs.height = 512
+        const ctx = cvs.getContext('2d')!
+        const grad = ctx.createLinearGradient(0, 0, 0, 512)
+        grad.addColorStop(0, config.bg_value)
+        grad.addColorStop(1, '#ffffff')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, 2, 512)
+        scene.background = new THREE.CanvasTexture(cvs)
+      } else {
+        scene.background = new THREE.Color(config.bg_value)
+      }
+    }
+
+    // ── 아바타 빌드 ──
+    build(scene, config)
+
+    // ── 애니메이션 루프 ──
+    let t = 0
+    const animate = () => {
+      rafRef.current = requestAnimationFrame(animate)
+      t += 0.007
+      if (autoRotate && groupRef.current) {
+        // 자연스러운 살짝 흔들림
+        groupRef.current.rotation.y = Math.sin(t) * 0.14
+        groupRef.current.rotation.x = Math.sin(t * 0.6) * 0.025
+      }
+      renderer.render(scene, camera)
+    }
+    animate()
+
+    return () => {
+      cancelAnimationFrame(rafRef.current)
+      renderer.dispose()
+      mountRef.current?.removeChild(renderer.domElement)
+    }
+  }, [size, showBg])
+
+  // config 변경 시 아바타만 재빌드
+  useEffect(() => {
+    if (!sceneRef.current) return
+    build(sceneRef.current, config)
+  }, [config, build])
 
   return (
-    <canvas
-      ref={canvasRef}
-      style={{
-        borderRadius: size * 0.08,
-        display: 'block',
-        imageRendering: 'auto',
-      }}
+    <div
+      ref={mountRef}
+      style={{ width: size, height: size, borderRadius: size * 0.08, overflow: 'hidden', display: 'block' }}
     />
   )
 }

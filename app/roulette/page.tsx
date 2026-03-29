@@ -5,13 +5,9 @@ import { supabase, getMyPoints } from '@/lib/supabase'
 
 const BANNER_HEIGHT = 80
 
-// 룰렛 구성 (cost별 당첨 테이블)
 const ROULETTE_TIERS = [
   {
-    cost: 50,
-    label: '기본 스핀',
-    desc: '최대 200P 당첨',
-    color: '#3182f6',
+    cost: 50, label: '기본 스핀', color: '#3182f6',
     prizes: [
       { label: '꽝', points: 0, weight: 35, color: '#e5e8eb', text: '#8b95a1' },
       { label: '10P', points: 10, weight: 30, color: '#dbeafe', text: '#1e40af' },
@@ -22,10 +18,7 @@ const ROULETTE_TIERS = [
     ]
   },
   {
-    cost: 100,
-    label: '프리미엄 스핀',
-    desc: '최대 500P 당첨',
-    color: '#8b5cf6',
+    cost: 100, label: '프리미엄', color: '#8b5cf6',
     prizes: [
       { label: '꽝', points: 0, weight: 25, color: '#e5e8eb', text: '#8b95a1' },
       { label: '50P', points: 50, weight: 30, color: '#ede9fe', text: '#6d28d9' },
@@ -36,10 +29,7 @@ const ROULETTE_TIERS = [
     ]
   },
   {
-    cost: 200,
-    label: 'VIP 스핀',
-    desc: '최대 1000P 당첨',
-    color: '#f59e0b',
+    cost: 200, label: 'VIP', color: '#f59e0b',
     prizes: [
       { label: '꽝', points: 0, weight: 15, color: '#e5e8eb', text: '#8b95a1' },
       { label: '100P', points: 100, weight: 30, color: '#fef3c7', text: '#92400e' },
@@ -84,17 +74,12 @@ export default function RoulettePage() {
     })
   }, [])
 
-  useEffect(() => {
-    drawWheel()
-  }, [selectedTier, rotation])
+  useEffect(() => { drawWheel() }, [selectedTier, rotation])
 
   const fetchHistory = async (uid: string) => {
     const { data } = await supabase
-      .from('roulette_spins')
-      .select('*')
-      .eq('user_id', uid)
-      .order('created_at', { ascending: false })
-      .limit(5)
+      .from('roulette_spins').select('*').eq('user_id', uid)
+      .order('created_at', { ascending: false }).limit(5)
     if (data) setHistory(data)
   }
 
@@ -106,16 +91,12 @@ export default function RoulettePage() {
     const size = canvas.width
     const center = size / 2
     const radius = center - 10
-
     ctx.clearRect(0, 0, size, size)
-
     const prizes = tier.prizes
     const total = prizes.reduce((s, p) => s + p.weight, 0)
     let startAngle = (rotation * Math.PI) / 180
-
     prizes.forEach(prize => {
       const slice = (prize.weight / total) * 2 * Math.PI
-      // 배경
       ctx.beginPath()
       ctx.moveTo(center, center)
       ctx.arc(center, center, radius, startAngle, startAngle + slice)
@@ -125,8 +106,6 @@ export default function RoulettePage() {
       ctx.strokeStyle = '#fff'
       ctx.lineWidth = 2
       ctx.stroke()
-
-      // 텍스트
       ctx.save()
       ctx.translate(center, center)
       ctx.rotate(startAngle + slice / 2)
@@ -135,11 +114,8 @@ export default function RoulettePage() {
       ctx.font = `bold ${prize.label.length > 4 ? 11 : 13}px -apple-system, sans-serif`
       ctx.fillText(prize.label, radius - 12, 4)
       ctx.restore()
-
       startAngle += slice
     })
-
-    // 중앙 원
     ctx.beginPath()
     ctx.arc(center, center, 22, 0, 2 * Math.PI)
     ctx.fillStyle = '#fff'
@@ -147,8 +123,6 @@ export default function RoulettePage() {
     ctx.strokeStyle = '#e5e8eb'
     ctx.lineWidth = 2
     ctx.stroke()
-
-    // 중앙 텍스트
     ctx.fillStyle = '#191f28'
     ctx.font = 'bold 10px -apple-system, sans-serif'
     ctx.textAlign = 'center'
@@ -163,44 +137,29 @@ export default function RoulettePage() {
       return
     }
     if (spinning) return
-
     setResult(null)
     setSpinning(true)
-
-    // 당첨 결과 미리 결정
     const prize = pickPrize(tier.prizes)
-
-    // 애니메이션
     const spins = 5 + Math.random() * 3
     const targetRotation = rotation + spins * 360
     const duration = 3000
     const start = performance.now()
     const startRot = rotation
-
     const animate = (now: number) => {
       const elapsed = now - start
       const progress = Math.min(elapsed / duration, 1)
-      // easeOut
       const ease = 1 - Math.pow(1 - progress, 4)
-      const currentRot = startRot + (targetRotation - startRot) * ease
-      setRotation(currentRot)
-
-      if (progress < 1) {
-        requestAnimationFrame(animate)
-      } else {
-        setRotation(targetRotation % 360)
-        finishSpin(prize)
-      }
+      setRotation(startRot + (targetRotation - startRot) * ease)
+      if (progress < 1) requestAnimationFrame(animate)
+      else { setRotation(targetRotation % 360); finishSpin(prize) }
     }
     requestAnimationFrame(animate)
   }
 
   const finishSpin = async (prize: typeof ROULETTE_TIERS[0]['prizes'][0]) => {
     const { data, error } = await supabase.rpc('spin_roulette', {
-      p_user_id: user.id,
-      p_cost: tier.cost,
-      p_prize: prize.points,
-      p_prize_label: prize.label,
+      p_user_id: user.id, p_cost: tier.cost,
+      p_prize: prize.points, p_prize_label: prize.label,
     })
     setSpinning(false)
     if (error) { alert('오류: ' + error.message); return }
@@ -214,9 +173,8 @@ export default function RoulettePage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc',
-      fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
+      fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif", color: '#191f28' }}>
 
-      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
@@ -226,7 +184,7 @@ export default function RoulettePage() {
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#191f28' }}>
           ←
         </button>
-        <span style={{ fontSize: '16px', fontWeight: 800, flex: 1, color: '#191f28' }}>
+        <span style={{ fontSize: '16px', fontWeight: 800, flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span> 룰렛
         </span>
         {user && (
@@ -242,27 +200,33 @@ export default function RoulettePage() {
 
         {/* 티어 선택 */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
-          {ROULETTE_TIERS.map((t, i) => (
-            <button key={i} onClick={() => { setSelectedTier(i); setResult(null) }}
-              style={{ flex: 1, padding: '10px 8px', borderRadius: '10px', border: 'none',
-                background: selectedTier === i ? t.color : '#fff',
-                color: selectedTier === i ? '#fff' : '#4e5968',
-                fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
-                boxShadow: selectedTier === i ? `0 4px 12px ${t.color}40` : 'none',
-                border: `1px solid ${selectedTier === i ? t.color : '#e5e8eb'}` as any }}>
-              <div>{t.label}</div>
-              <div style={{ fontSize: '11px', marginTop: '2px',
-                opacity: selectedTier === i ? 0.8 : 0.6 }}>
-                {t.cost}P
-              </div>
-            </button>
-          ))}
+          {ROULETTE_TIERS.map((t, i) => {
+            const isActive = selectedTier === i
+            const btnStyle: React.CSSProperties = {
+              flex: 1, padding: '10px 8px', borderRadius: '10px',
+              background: isActive ? t.color : '#fff',
+              color: isActive ? '#fff' : '#4e5968',
+              fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+              boxShadow: isActive ? `0 4px 12px ${t.color}40` : 'none',
+              borderWidth: '1px', borderStyle: 'solid',
+              borderColor: isActive ? t.color : '#e5e8eb',
+              transition: 'all 0.15s',
+            }
+            return (
+              <button key={i} onClick={() => { setSelectedTier(i); setResult(null) }}
+                style={btnStyle}>
+                <div>{t.label}</div>
+                <div style={{ fontSize: '11px', marginTop: '2px', opacity: isActive ? 0.85 : 0.6 }}>
+                  {t.cost}P
+                </div>
+              </button>
+            )
+          })}
         </div>
 
         {/* 룰렛 휠 */}
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'center',
           alignItems: 'center', marginBottom: '20px' }}>
-          {/* 포인터 */}
           <div style={{ position: 'absolute', top: '-8px', left: '50%',
             transform: 'translateX(-50%)', zIndex: 10,
             width: 0, height: 0,
@@ -280,14 +244,12 @@ export default function RoulettePage() {
             background: result.points > 0 ? '#f0fdf4' : '#f8fafc',
             border: `1px solid ${result.points > 0 ? '#86efac' : '#e5e8eb'}`,
             textAlign: 'center' }}>
-            <div style={{ fontSize: '28px', fontWeight: 900,
-              color: result.points > 0 ? '#166534' : '#8b95a1', marginBottom: '4px' }}>
+            <div style={{ fontSize: '28px', fontWeight: 900, marginBottom: '4px',
+              color: result.points > 0 ? '#166534' : '#8b95a1' }}>
               {result.label}
             </div>
             <div style={{ fontSize: '13px', color: '#8b95a1' }}>
-              {result.net >= 0
-                ? `+${result.net}P 순이익`
-                : `${Math.abs(result.net)}P 손실`}
+              {result.net >= 0 ? `+${result.net}P 순이익` : `${Math.abs(result.net)}P 손실`}
             </div>
           </div>
         )}
@@ -295,7 +257,7 @@ export default function RoulettePage() {
         {/* 스핀 버튼 */}
         <button onClick={handleSpin} disabled={spinning}
           style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
-            background: spinning ? '#e5e8eb' : tier.color,
+            background: spinning ? '#f2f4f6' : tier.color,
             color: spinning ? '#8b95a1' : '#fff',
             fontSize: '16px', fontWeight: 800, cursor: spinning ? 'not-allowed' : 'pointer',
             fontFamily: 'inherit', marginBottom: '16px',
@@ -323,8 +285,8 @@ export default function RoulettePage() {
                   <div style={{ height: '100%', borderRadius: '99px',
                     width: `${pct}%`, background: prize.color }} />
                 </div>
-                <span style={{ fontSize: '11px', color: '#8b95a1', width: '36px',
-                  textAlign: 'right' }}>{pct}%</span>
+                <span style={{ fontSize: '11px', color: '#8b95a1',
+                  width: '36px', textAlign: 'right' }}>{pct}%</span>
               </div>
             )
           })}
@@ -358,8 +320,7 @@ export default function RoulettePage() {
           </div>
         )}
 
-        {/* 안내 */}
-        <div style={{ marginTop: '16px', fontSize: '11px', color: '#8b95a1', lineHeight: 1.7 }}>
+        <div style={{ marginTop: '16px', fontSize: '11px', color: '#8b95a1', lineHeight: 1.8 }}>
           · 스핀 비용은 환불되지 않아요.<br />
           · 당첨 포인트는 즉시 지급돼요.<br />
           · 확률은 위 표와 동일하게 적용돼요.

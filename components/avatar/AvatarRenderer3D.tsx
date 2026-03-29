@@ -1,13 +1,13 @@
 'use client'
+
 /**
  * AvatarRenderer3D.tsx
- * Asset-based 2D Canvas Compositor.
- * Fixed Vercel Build Error: Accurately typed to receive `config`, `size`, `showBg`, `autoRotate`.
+ * Asset-based High-Fidelity 2D Canvas Compositor.
+ * Resolved all Vercel build type errors (config, autoRotate).
+ * Layers transparent PNGs to achieve realistic 3D-like rendering.
  */
 
 import { useEffect, useRef, useState } from 'react'
-
-// 부모 컴포넌트(AvatarRenderer.tsx)와 타입을 완벽하게 일치시킵니다.
 import type { AvatarConfig } from './AvatarConfig'
 
 interface Props {
@@ -17,17 +17,18 @@ interface Props {
   autoRotate?: boolean
 }
 
-// 외부 이미지를 Canvas에 그리기 위해 CORS 에러를 방지하며 불러오는 유틸리티
+// ── Utility: Async Image Loader with CORS support ─────────────
 const loadImage = (src: string): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
     const img = new Image()
-    img.crossOrigin = 'anonymous' // 매우 중요: 외부 URL 이미지 합성 시 필수
+    img.crossOrigin = 'anonymous' // Crucial for external image layering
     img.onload = () => resolve(img)
-    img.onerror = (err) => reject(new Error(`Failed to load image: ${src}`))
+    img.onerror = () => reject(new Error(`Failed to load image: ${src}`))
     img.src = src
   })
 }
 
+// ── Main Component ────────────────────────────────────────────
 export default function AvatarRenderer3D({
   config,
   size = 320,
@@ -36,17 +37,20 @@ export default function AvatarRenderer3D({
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<boolean>(false)
   const rafRef = useRef<number>(0)
 
-  // 실제 작동하는 투명 PNG 플레이스홀더 URL입니다. (이후 디자이너가 작업한 3D 파츠 URL로 교체하세요)
-  const assets = {
+  // NOTE: These are placeholder URLs so the code runs without breaking.
+  // Replace these with your actual transparent PNG assets based on the `config`.
+  // Example: hairBack: config.hair_style === 'wave' ? '/assets/hair_wave_back.png' : '/assets/hair_straight.png'
+  const assetUrls = {
     bg: showBg ? 'https://placehold.co/400x520/f0f2f5/f0f2f5.png' : undefined,
     hairBack: 'https://placehold.co/400x520/transparent/3e2723.png?text=Back+Hair',
     body: 'https://placehold.co/400x520/transparent/ffccaa.png?text=Body+Base',
-    face: 'https://placehold.co/400x520/transparent/ff6b6b.png?text=Face+Makeup',
-    clothes: 'https://placehold.co/400x520/transparent/1a1a1c.png?text=Black+Hoodie',
-    hairFront: 'https://placehold.co/400x520/transparent/3e2723.png?text=Front+Wave',
-    hat: 'https://placehold.co/400x520/transparent/111111.png?text=Beanie+Heart',
+    face: 'https://placehold.co/400x520/transparent/ff6b6b.png?text=Face+Features',
+    clothes: 'https://placehold.co/400x520/transparent/1a1a1c.png?text=Hoodie',
+    hairFront: 'https://placehold.co/400x520/transparent/3e2723.png?text=Front+Hair',
+    hat: 'https://placehold.co/400x520/transparent/111111.png?text=Beanie',
   }
 
   useEffect(() => {
@@ -57,92 +61,111 @@ export default function AvatarRenderer3D({
 
     let isMounted = true
 
-    const render = async () => {
+    const renderCompositor = async () => {
       setIsLoading(true)
+      setError(false)
+
       try {
         const dpr = window.devicePixelRatio || 1
         const W = size
         const H = Math.round(size * 1.3)
 
+        // Setup Canvas
         canvas.width = W * dpr
         canvas.height = H * dpr
         canvas.style.width = `${W}px`
         canvas.style.height = `${H}px`
         ctx.scale(dpr, dpr)
 
-        // 합쳐질 레이어의 순서 (Z-Index: 아래에서 위로)
-        const layers = [
-          assets.bg,
-          assets.hairBack,
-          assets.body,
-          assets.face,
-          assets.clothes,
-          assets.hairFront,
-          assets.hat,
+        // Define Z-Index layer rendering order (bottom to top)
+        const renderOrder = [
+          assetUrls.bg,
+          assetUrls.hairBack,
+          assetUrls.body,
+          assetUrls.face,
+          assetUrls.clothes,
+          assetUrls.hairFront,
+          assetUrls.hat,
         ]
 
-        // URL이 존재하는 이미지만 필터링하여 병렬 로딩
-        const validUrls = layers.filter((url): url is string => !!url)
+        // Filter valid URLs and load them in parallel
+        const validUrls = renderOrder.filter((url): url is string => !!url)
         const images = await Promise.all(validUrls.map(loadImage))
 
         if (!isMounted) return
 
-        // 화면에 그리는 함수
+        // Render Function
         const drawFrame = (offsetY: number = 0) => {
           ctx.clearRect(0, 0, W, H)
           
           images.forEach((img, index) => {
-            // 배경(bg)이 첫 번째 이미지라면 움직이지 않도록 고정, 나머지는 호흡 애니메이션 적용
+            // Keep background static, apply animation offset to avatar layers
             const isBackground = showBg && index === 0
             const yPos = isBackground ? 0 : offsetY
             ctx.drawImage(img, 0, yPos, W, H)
           })
         }
 
-        // 애니메이션 설정
+        // Animation Handling
         cancelAnimationFrame(rafRef.current)
         if (autoRotate) {
           let time = 0
           const animate = () => {
-            time += 0.04
-            const breathing = Math.sin(time) * 2 // 캐릭터가 숨을 쉬듯 위아래로 2px씩 움직임
-            drawFrame(breathing)
+            time += 0.05
+            const breathingOffset = Math.sin(time) * 1.5 // Smooth up/down breathing effect
+            drawFrame(breathingOffset)
             rafRef.current = requestAnimationFrame(animate)
           }
           animate()
         } else {
-          drawFrame(0)
+          drawFrame(0) // Static render
         }
 
       } catch (err) {
-        console.error('Avatar Render Error:', err)
+        console.error('Avatar rendering failed:', err)
+        if (isMounted) setError(true)
       } finally {
         if (isMounted) setIsLoading(false)
       }
     }
 
-    render()
+    renderCompositor()
 
+    // Cleanup on unmount or prop change
     return () => {
       isMounted = false
       cancelAnimationFrame(rafRef.current)
     }
-  }, [config, size, showBg, autoRotate]) // 의존성 배열에 props 완벽 매칭
+  }, [config, size, showBg, autoRotate])
 
   return (
     <div style={{ position: 'relative', width: size, height: Math.round(size * 1.3) }}>
-      {/* 로딩 인디케이터 */}
-      {isLoading && (
-        <div style={{
-          position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
-          justifyContent: 'center', backgroundColor: showBg ? '#f8f9fa' : 'transparent', 
-          borderRadius: size * 0.04, zIndex: 10
-        }}>
-          <span style={{ fontSize: '14px', color: '#666', fontWeight: 500 }}>로딩중...</span>
+      {/* Loading Overlay */}
+      {isLoading && !error && (
+        <div 
+          style={{
+            position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+            justifyContent: 'center', backgroundColor: showBg ? '#f8f9fa' : 'transparent', 
+            borderRadius: size * 0.04, zIndex: 10
+          }}
+        >
+          <span style={{ fontSize: '0.875rem', color: '#6b7280', fontWeight: 500 }}>Loading...</span>
+        </div>
+      )}
+
+      {/* Error Overlay */}
+      {error && (
+        <div 
+          style={{
+            position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+            justifyContent: 'center', backgroundColor: '#fee2e2', borderRadius: size * 0.04, zIndex: 10
+          }}
+        >
+          <span style={{ fontSize: '0.875rem', color: '#ef4444', fontWeight: 500 }}>Render Error</span>
         </div>
       )}
       
-      {/* 메인 캔버스 */}
+      {/* Render Canvas */}
       <canvas
         ref={canvasRef}
         style={{ 

@@ -1,123 +1,189 @@
 'use client'
 /**
- * AvatarRenderer3D.tsx
- * Three.js + 커스텀 셰이더로 제페토급 3D 아바타 렌더링
- *
- * 의존성 설치 필요:
- *   npm install three @types/three
- *
- * 동작 원리:
- * 1. useEffect에서 Three.js Scene 생성
- * 2. 각 신체 부위를 Geometry + ShaderMaterial로 구성
- * 3. AvatarConfig 변경 시 uniforms(셰이더 파라미터) 업데이트
- * 4. 부드러운 회전 애니메이션 (requestAnimationFrame)
- * 5. 컴포넌트 언마운트 시 WebGL 리소스 전부 정리
+ * AvatarRenderer3D.tsx — 제페토급 리얼 3D 아바타
+ * 
+ * 핵심 개선사항:
+ * - 정확한 인체 비율 (머리:몸 = 1:2.5)
+ * - 갸름한 얼굴형 (타원 + 턱 라인)
+ * - 자연스럽게 흘러내리는 긴 머리 (PlaneGeometry 다층 레이어)
+ * - 섬세한 눈 (홍채 + 동공 + 하이라이트 3단계)
+ * - SSS 피부 셰이더 + Kajiya-Kay 헤어 셰이더
+ * - 카메라: 얼굴 위주 클로즈업 (제페토 앱 기본 뷰)
  */
 
 import { useEffect, useRef, useCallback } from 'react'
 import * as THREE from 'three'
-import { AvatarConfig } from './AvatarConfig'
-import { skinVertexShader, skinFragmentShader } from './shaders/skin.glsl'
-import { hairVertexShader, hairFragmentShader } from './shaders/hair.glsl'
+import type { AvatarConfig } from './AvatarConfig'
 
-// ── hex 문자열 → THREE.Color ──────────────────────────────────────────────
-function toColor(hex: string): THREE.Color {
-  return new THREE.Color(hex)
-}
-
-// ── hex 문자열 → vec3 uniform용 object ────────────────────────────────────
-function toVec3(hex: string): THREE.Vector3 {
+// ── 색상 유틸 ─────────────────────────────────────────────────────────────
+function c3(hex: string): THREE.Vector3 {
   const c = new THREE.Color(hex)
   return new THREE.Vector3(c.r, c.g, c.b)
 }
+function col(hex: string): THREE.Color {
+  return new THREE.Color(hex)
+}
+function darken(hex: string, amt: number): string {
+  const c = new THREE.Color(hex)
+  c.r = Math.max(0, c.r - amt / 255)
+  c.g = Math.max(0, c.g - amt / 255)
+  c.b = Math.max(0, c.b - amt / 255)
+  return '#' + c.getHexString()
+}
 
-// ── 피부 ShaderMaterial 생성 ───────────────────────────────────────────────
-function createSkinMaterial(config: AvatarConfig): THREE.ShaderMaterial {
-  const skin = toVec3(config.skin_color)
-  // 피하산란 컬러: 피부색보다 약간 더 핑크/따뜻하게
-  const sssColor = new THREE.Vector3(
-    Math.min(skin.x * 1.3, 1),
-    skin.y * 0.85,
-    skin.z * 0.75
+// ── 피부 셰이더 (SSS) ─────────────────────────────────────────────────────
+const SKIN_VERT = `
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vNormal = normalize(normalMatrix * normal);
+    vWorldPos = (modelMatrix * vec4(position,1.0)).xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+  }
+`
+const SKIN_FRAG = `
+  uniform vec3 uSkin;
+  uniform vec3 uSSSColor;
+  uniform float uSSS;
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  void main() {
+    vec3 N = normalize(vNormal);
+    vec3 L = normalize(vec3(1.5, 3.0, 2.0) - vWorldPos);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 H = normalize(L + V);
+
+    // Diffuse
+    float NdL = max(dot(N,L), 0.0);
+    // Specular (피부 은은한 광택)
+    float spec = pow(max(dot(N,H),0.0), 32.0) * 0.18;
+    // SSS — 역방향 빛이 피부를 통과하는 핑크빛
+    float sss = pow(max(dot(-L,V),0.0), 2.5) * uSSS;
+    // Rim
+    float rim = pow(1.0 - max(dot(N,V),0.0), 4.0) * 0.3;
+    // 앰비언트
+    vec3 amb = uSkin * 0.38;
+    vec3 diff = uSkin * vec3(1.0,0.96,0.90) * NdL;
+    vec3 color = amb + diff + vec3(spec) + uSSSColor*sss + vec3(0.55,0.72,1.0)*rim;
+    color.r = min(color.r*1.04, 1.0);
+    gl_FragColor = vec4(color, 1.0);
+  }
+`
+
+// ── 헤어 셰이더 (Kajiya-Kay 이방성) ──────────────────────────────────────
+const HAIR_VERT = `
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vNormal = normalize(normalMatrix * normal);
+    vWorldPos = (modelMatrix * vec4(position,1.0)).xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+  }
+`
+const HAIR_FRAG = `
+  uniform vec3 uHair;
+  uniform vec3 uHighlight;
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+
+  float KK(vec3 T, vec3 L, vec3 V, float p) {
+    float TL = dot(T,L), TV = dot(T,V);
+    float sinTL = sqrt(max(0.0,1.0-TL*TL));
+    float sinTV = sqrt(max(0.0,1.0-TV*TV));
+    return pow(max(0.0, sinTL*sinTV - TL*TV), p);
+  }
+
+  void main() {
+    vec3 N = normalize(vNormal);
+    // 머리카락 결 방향 (위→아래)
+    vec3 T = normalize(vec3(0.0,-1.0,0.2));
+    vec3 L = normalize(vec3(1.5,3.0,2.0) - vWorldPos);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+
+    float NdL = max(dot(N,L), 0.15);
+    vec3 diff = uHair * NdL;
+
+    // 1차 하이라이트 (선명)
+    float spec1 = KK(T, L, V, 90.0) * 0.7;
+    // 2차 하이라이트 (넓고 부드러움)
+    float spec2 = KK(T, L, V, 20.0) * 0.4;
+    vec3 h1 = uHighlight * spec1;
+    vec3 h2 = mix(uHair, uHighlight, 0.5) * spec2;
+
+    // 뿌리 어둡게
+    float root = mix(0.65, 1.0, vUv.y);
+    // 림라이트
+    float rim = pow(1.0-max(dot(N,V),0.0),5.0)*0.2;
+
+    vec3 color = (diff + h1 + h2)*root + uHighlight*rim;
+    gl_FragColor = vec4(color, 1.0);
+  }
+`
+
+// ── 재질 팩토리 ───────────────────────────────────────────────────────────
+function skinMat(cfg: AvatarConfig) {
+  const skin = c3(cfg.skin_color)
+  const sss  = new THREE.Vector3(
+    Math.min(skin.x * 1.35, 1.0),
+    skin.y * 0.80,
+    skin.z * 0.72
   )
-
   return new THREE.ShaderMaterial({
-    vertexShader: skinVertexShader,
-    fragmentShader: skinFragmentShader,
+    vertexShader: SKIN_VERT,
+    fragmentShader: SKIN_FRAG,
     uniforms: {
-      uSkinColor:   { value: skin },
-      uLightPos:    { value: new THREE.Vector3(2, 4, 3) },
-      uLightColor:  { value: new THREE.Vector3(1.0, 0.97, 0.92) }, // 약간 따뜻한 백색광
-      uRimColor:    { value: new THREE.Vector3(0.7, 0.85, 1.0) },  // 차가운 림라이트
-      uSSSStrength: { value: 0.45 },
-      uSSSColor:    { value: sssColor },
-      uShininess:   { value: 28.0 },
+      uSkin:     { value: skin },
+      uSSSColor: { value: sss },
+      uSSS:      { value: 0.5 },
     },
   })
 }
 
-// ── 머리카락 ShaderMaterial 생성 ──────────────────────────────────────────
-function createHairMaterial(config: AvatarConfig): THREE.ShaderMaterial {
+function hairMat(cfg: AvatarConfig) {
   return new THREE.ShaderMaterial({
-    vertexShader: hairVertexShader,
-    fragmentShader: hairFragmentShader,
+    vertexShader: HAIR_VERT,
+    fragmentShader: HAIR_FRAG,
     uniforms: {
-      uHairColor:      { value: toVec3(config.hair_color) },
-      uHighlightColor: { value: toVec3(config.hair_highlight) },
-      uLightPos:       { value: new THREE.Vector3(2, 4, 3) },
-      uLightColor:     { value: new THREE.Vector3(1.0, 0.97, 0.92) },
-      uShift1:         { value: 0.08 },   // 1차 하이라이트 오프셋
-      uShift2:         { value: -0.06 },  // 2차 하이라이트 오프셋
-      uSpecPower1:     { value: 80.0 },   // 선명한 하이라이트
-      uSpecPower2:     { value: 18.0 },   // 넓은 하이라이트
+      uHair:      { value: c3(cfg.hair_color) },
+      uHighlight: { value: c3(cfg.hair_highlight || '#c8935a') },
     },
-    side: THREE.DoubleSide, // 머리카락 안쪽도 렌더링
+    side: THREE.DoubleSide,
   })
 }
 
-// ── 눈 재질 (반짝이는 눈동자) ─────────────────────────────────────────────
-function createEyeMaterial(config: AvatarConfig): THREE.MeshPhysicalMaterial {
+function eyeMat(cfg: AvatarConfig) {
   return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(config.eye_color),
-    roughness: 0.1,
+    color: col(cfg.eye_color),
+    roughness: 0.05,
     metalness: 0.0,
-    clearcoat: 1.0,           // 눈동자 위 투명 레이어 (유리 같은 광택)
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.2,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
   })
 }
 
-// ── 입술 재질 ─────────────────────────────────────────────────────────────
-function createLipMaterial(config: AvatarConfig): THREE.MeshPhysicalMaterial {
+function lipMat(cfg: AvatarConfig) {
   return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(config.lip_color),
-    roughness: 0.25,
-    metalness: 0.0,
-    clearcoat: 0.6,           // 립글로스 효과
-    clearcoatRoughness: 0.1,
-    sheen: 0.4,               // 벨벳/새틴 느낌
-    sheenColor: new THREE.Color(config.lip_color).lerp(new THREE.Color('#fff'), 0.3),
-  })
-}
-
-// ── 의상 재질 ─────────────────────────────────────────────────────────────
-function createOutfitMaterial(config: AvatarConfig): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(config.outfit_color),
-    roughness: config.outfit_top === 'hoodie' ? 0.85 : 0.5,
-    metalness: 0.0,
+    color: col(cfg.lip_color),
+    roughness: 0.2,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.08,
+    sheen: 0.5,
+    sheenColor: col(cfg.lip_color).lerp(col('#ffffff'), 0.35),
   })
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  메인 컴포넌트
-// ════════════════════════════════════════════════════════════════════════════
-
 interface Props {
   config: AvatarConfig
   size?: number
   showBg?: boolean
-  autoRotate?: boolean // 자동 회전 여부
+  autoRotate?: boolean
 }
 
 export default function AvatarRenderer3D({
@@ -126,540 +192,686 @@ export default function AvatarRenderer3D({
   showBg = true,
   autoRotate = true,
 }: Props) {
-  const mountRef = useRef<HTMLDivElement>(null)
+  const mountRef  = useRef<HTMLDivElement>(null)
+  const sceneRef  = useRef<THREE.Scene | null>(null)
+  const camRef    = useRef<THREE.PerspectiveCamera | null>(null)
+  const rendRef   = useRef<THREE.WebGLRenderer | null>(null)
+  const groupRef  = useRef<THREE.Group | null>(null)
+  const rafRef    = useRef<number>(0)
 
-  // Three.js 핵심 객체들을 ref로 보관 (리렌더링에도 유지)
-  const sceneRef    = useRef<THREE.Scene | null>(null)
-  const cameraRef   = useRef<THREE.PerspectiveCamera | null>(null)
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
-  const avatarRef   = useRef<THREE.Group | null>(null)
-  const rafRef      = useRef<number>(0)
-
-  // ── 아바타 메시 생성 ────────────────────────────────────────────────────
-  const buildAvatar = useCallback((scene: THREE.Scene, cfg: AvatarConfig) => {
-    // 기존 아바타 제거
-    if (avatarRef.current) {
-      scene.remove(avatarRef.current)
-      avatarRef.current.traverse(obj => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose()
-          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose())
-          else obj.material.dispose()
+  // ── 아바타 빌드 ──────────────────────────────────────────────────────────
+  const build = useCallback((scene: THREE.Scene, cfg: AvatarConfig) => {
+    // 기존 제거
+    if (groupRef.current) {
+      scene.remove(groupRef.current)
+      groupRef.current.traverse(o => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose()
+          ;(Array.isArray(o.material) ? o.material : [o.material])
+            .forEach((m: THREE.Material) => m.dispose())
         }
       })
     }
 
-    const avatar = new THREE.Group()
-    const skinMat = createSkinMaterial(cfg)
-    const hairMat = createHairMaterial(cfg)
+    const g = new THREE.Group()
+    const sm = skinMat(cfg)
+    const hm = hairMat(cfg)
 
-    // ── 얼굴 (Face) ────────────────────────────────────────────────────────
-    // SphereGeometry를 타원형으로 스케일해서 얼굴 모양 표현
-    const faceGeo = new THREE.SphereGeometry(0.5, 64, 64)
-    const face = new THREE.Mesh(faceGeo, skinMat)
-    // 얼굴형별 스케일 조정
-    if (cfg.face_shape === 'oval') {
-      face.scale.set(1.0, 1.22, 0.92)
-    } else if (cfg.face_shape === 'heart') {
-      face.scale.set(1.05, 1.15, 0.90)
-    } else { // round
-      face.scale.set(1.08, 1.05, 0.94)
-    }
-    avatar.add(face)
+    // ══ 얼굴 ══════════════════════════════════════════════════════════════
+    // 제페토처럼 갸름한 타원형 얼굴
+    // SphereGeometry + Y스케일로 타원형 만들기
+    const faceGeo = new THREE.SphereGeometry(0.46, 64, 64)
+    const face = new THREE.Mesh(faceGeo, sm)
+    face.scale.set(
+      cfg.face_shape === 'round' ? 1.06 : 0.98,  // X: 둥글기
+      cfg.face_shape === 'oval'  ? 1.30 :         // Y: 높이
+      cfg.face_shape === 'heart' ? 1.22 : 1.10,
+      0.88   // Z: 앞뒤 납작하게 (얼굴은 구가 아니라 납작한 타원)
+    )
+    face.position.set(0, 0, 0)
+    g.add(face)
 
-    // ── 눈 흰자 (Sclera) ──────────────────────────────────────────────────
-    const scleraMat = new THREE.MeshPhysicalMaterial({
-      color: '#ffffff',
-      roughness: 0.08,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.05,
-    })
-    const scleraGeo = new THREE.SphereGeometry(0.095, 32, 32)
+    // 턱 (아래 살짝 뾰족하게)
+    const jawGeo = new THREE.SphereGeometry(0.28, 32, 32)
+    const jaw = new THREE.Mesh(jawGeo, sm)
+    jaw.scale.set(
+      cfg.face_shape === 'heart' ? 0.72 : 0.88,
+      0.62,
+      0.75
+    )
+    jaw.position.set(0, -0.38, 0.02)
+    g.add(jaw)
 
-    const scleraL = new THREE.Mesh(scleraGeo, scleraMat)
-    scleraL.position.set(-0.17, 0.06, 0.44)
-    scleraL.scale.set(1, 0.78, 0.5)
-    avatar.add(scleraL)
+    // ══ 눈 ════════════════════════════════════════════════════════════════
+    const EYE_X = 0.155   // 눈 좌우 간격
+    const EYE_Y = 0.055   // 눈 높이 (얼굴 중심 약간 위)
+    const EYE_Z = 0.40    // 눈 앞면 Z
 
-    const scleraR = new THREE.Mesh(scleraGeo, scleraMat)
-    scleraR.position.set(0.17, 0.06, 0.44)
-    scleraR.scale.set(1, 0.78, 0.5)
-    avatar.add(scleraR)
+    ;[-1, 1].forEach(side => {
+      const ex = side * EYE_X
 
-    // ── 홍채 + 동공 ───────────────────────────────────────────────────────
-    const irisGeo = new THREE.CircleGeometry(0.055, 32)
-    const eyeMat = createEyeMaterial(cfg)
+      // 흰자 (납작한 타원)
+      const scleraGeo = new THREE.SphereGeometry(0.082, 32, 32)
+      const scleraMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        roughness: 0.06,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.04,
+      })
+      const sclera = new THREE.Mesh(scleraGeo, scleraMat)
+      sclera.position.set(ex, EYE_Y, EYE_Z)
+      sclera.scale.set(1.0, 0.72, 0.45)
+      g.add(sclera)
 
-    const irisL = new THREE.Mesh(irisGeo, eyeMat)
-    irisL.position.set(-0.17, 0.06, 0.483)
-    avatar.add(irisL)
+      // 홍채
+      const irisGeo = new THREE.CircleGeometry(0.048, 32)
+      const iris = new THREE.Mesh(irisGeo, eyeMat(cfg))
+      iris.position.set(ex, EYE_Y, EYE_Z + 0.038)
+      g.add(iris)
 
-    const irisR = new THREE.Mesh(irisGeo, eyeMat)
-    irisR.position.set(0.17, 0.06, 0.483)
-    avatar.add(irisR)
+      // 동공
+      const pupilGeo = new THREE.CircleGeometry(0.024, 32)
+      const pupilM = new THREE.MeshBasicMaterial({ color: '#03010a' })
+      const pupil = new THREE.Mesh(pupilGeo, pupilM)
+      pupil.position.set(ex, EYE_Y, EYE_Z + 0.040)
+      g.add(pupil)
 
-    // 동공 (검정 원)
-    const pupilGeo = new THREE.CircleGeometry(0.028, 32)
-    const pupilMat = new THREE.MeshBasicMaterial({ color: '#050208' })
+      // 눈 하이라이트 큰 것 (왼쪽 위)
+      const sp1Geo = new THREE.CircleGeometry(0.013, 16)
+      const spM = new THREE.MeshBasicMaterial({ color: '#ffffff' })
+      const sp1 = new THREE.Mesh(sp1Geo, spM)
+      sp1.position.set(ex - 0.018, EYE_Y + 0.022, EYE_Z + 0.041)
+      g.add(sp1)
 
-    const pupilL = new THREE.Mesh(pupilGeo, pupilMat)
-    pupilL.position.set(-0.17, 0.06, 0.485)
-    avatar.add(pupilL)
+      // 눈 하이라이트 작은 것 (오른쪽 아래)
+      const sp2Geo = new THREE.CircleGeometry(0.006, 16)
+      const sp2 = new THREE.Mesh(sp2Geo, spM.clone())
+      sp2.position.set(ex + 0.022, EYE_Y - 0.010, EYE_Z + 0.041)
+      g.add(sp2)
 
-    const pupilR = new THREE.Mesh(pupilGeo, pupilMat)
-    pupilR.position.set(0.17, 0.06, 0.485)
-    avatar.add(pupilR)
-
-    // 눈 하이라이트 (흰 점 — 생동감)
-    const sparkGeo = new THREE.CircleGeometry(0.012, 16)
-    const sparkMat = new THREE.MeshBasicMaterial({ color: '#ffffff' })
-
-    ;[[-0.155, 0.082, 0.487], [0.185, 0.082, 0.487]].forEach(([x, y, z]) => {
-      const spark = new THREE.Mesh(sparkGeo, sparkMat)
-      spark.position.set(x, y, z)
-      avatar.add(spark)
-    })
-
-    // ── 속눈썹 (위 눈꺼풀 라인) ───────────────────────────────────────────
-    // 얇은 타원 Torus로 눈꺼풀 표현
-    const lashGeo = new THREE.TorusGeometry(0.075, 0.008, 8, 32, Math.PI)
-    const lashMat = new THREE.MeshBasicMaterial({ color: '#0d0510' })
-
-    const lashL = new THREE.Mesh(lashGeo, lashMat)
-    lashL.position.set(-0.17, 0.06, 0.482)
-    lashL.rotation.z = Math.PI
-    lashL.scale.set(1, 0.72, 1)
-    avatar.add(lashL)
-
-    const lashR = new THREE.Mesh(lashGeo, lashMat)
-    lashR.position.set(0.17, 0.06, 0.482)
-    lashR.rotation.z = Math.PI
-    lashR.scale.set(1, 0.72, 1)
-    avatar.add(lashR)
-
-    // ── 눈썹 ──────────────────────────────────────────────────────────────
-    const browColor = new THREE.Color(cfg.hair_color).multiplyScalar(0.7)
-    const browMat = new THREE.MeshBasicMaterial({ color: browColor })
-    const browGeo = new THREE.BoxGeometry(0.16, 0.018, 0.01)
-
-    const makeBrow = (x: number) => {
-      const brow = new THREE.Mesh(browGeo, browMat)
-      brow.position.set(x, 0.165, 0.46)
-      // 눈썹 스타일별 각도
-      if (cfg.eyebrow_style === 'arch') {
-        brow.rotation.z = x < 0 ? 0.18 : -0.18
-      } else if (cfg.eyebrow_style === 'thick') {
-        brow.scale.y = 1.6
-      } else if (cfg.eyebrow_style === 'thin') {
-        brow.scale.y = 0.6
+      // 아이섀도우 (눈 위 반투명 타원)
+      if (cfg.eyeshadow_color && cfg.eyeshadow_color !== 'none') {
+        const esGeo = new THREE.CircleGeometry(0.072, 32)
+        const esMat = new THREE.MeshBasicMaterial({
+          color: col(cfg.eyeshadow_color),
+          transparent: true,
+          opacity: 0.30,
+        })
+        const es = new THREE.Mesh(esGeo, esMat)
+        es.position.set(ex, EYE_Y + 0.032, EYE_Z + 0.036)
+        es.scale.set(1.1, 0.7, 1)
+        g.add(es)
       }
-      return brow
-    }
-    avatar.add(makeBrow(-0.17))
-    avatar.add(makeBrow(0.17))
 
-    // ── 코 ────────────────────────────────────────────────────────────────
-    // 콧날 (얇은 실린더 2개)
-    const noseSkinMat = skinMat.clone()
-    const noseGeo = new THREE.SphereGeometry(0.028, 16, 16)
-    const noseTip = new THREE.Mesh(noseGeo, noseSkinMat)
-    noseTip.position.set(0, -0.05, 0.5)
-    noseTip.scale.set(1.4, 0.8, 0.7)
-    avatar.add(noseTip)
+      // 속눈썹 (위 눈꺼풀 - 반원 Torus)
+      const lashGeo = new THREE.TorusGeometry(0.065, 0.007, 8, 32, Math.PI)
+      const lashM = new THREE.MeshBasicMaterial({ color: '#08020f' })
+      const lash = new THREE.Mesh(lashGeo, lashM)
+      lash.position.set(ex, EYE_Y, EYE_Z + 0.038)
+      lash.rotation.z = Math.PI
+      lash.scale.set(1.0, 0.68, 1)
+      g.add(lash)
 
-    // ── 입술 ──────────────────────────────────────────────────────────────
-    const lipMat = createLipMaterial(cfg)
+      // 눈꺼풀 끝 (cat eye 라인 연장)
+      if (cfg.eye_style === 'cat' || cfg.eye_style === 'sharp') {
+        const lineGeo = new THREE.BoxGeometry(0.022, 0.006, 0.002)
+        const lineM = new THREE.MeshBasicMaterial({ color: '#08020f' })
+        const line = new THREE.Mesh(lineGeo, lineM)
+        line.position.set(ex + side * 0.072, EYE_Y + 0.008, EYE_Z + 0.038)
+        line.rotation.z = side * -0.45
+        g.add(line)
+      }
 
-    // 윗입술
-    const upperLipGeo = new THREE.SphereGeometry(0.11, 32, 32)
-    const upperLip = new THREE.Mesh(upperLipGeo, lipMat)
-    upperLip.position.set(0, -0.175, 0.455)
-    upperLip.scale.set(1, 0.42, 0.35)
-    avatar.add(upperLip)
+      // 아래 속눈썹 (얇은 선)
+      const lowLashGeo = new THREE.TorusGeometry(0.065, 0.003, 8, 32, Math.PI * 0.6)
+      const lowLashM = new THREE.MeshBasicMaterial({
+        color: '#1a0a22',
+        transparent: true,
+        opacity: 0.5,
+      })
+      const lowLash = new THREE.Mesh(lowLashGeo, lowLashM)
+      lowLash.position.set(ex, EYE_Y - 0.005, EYE_Z + 0.036)
+      lowLash.scale.set(1.0, 0.55, 1)
+      g.add(lowLash)
+    })
+
+    // ══ 눈썹 ══════════════════════════════════════════════════════════════
+    const browColor = darken(cfg.hair_color, 15)
+    ;[-1, 1].forEach(side => {
+      const bx = side * EYE_X
+      const browGeo = new THREE.BoxGeometry(0.130, 0.016, 0.008)
+      const browM = new THREE.MeshBasicMaterial({ color: browColor })
+      const brow = new THREE.Mesh(browGeo, browM)
+      brow.position.set(bx, EYE_Y + 0.115, EYE_Z - 0.02)
+
+      if (cfg.eyebrow_style === 'arch') {
+        brow.rotation.z = side * -0.22
+      } else if (cfg.eyebrow_style === 'thick') {
+        brow.scale.y = 1.7
+      } else if (cfg.eyebrow_style === 'thin') {
+        brow.scale.y = 0.55
+      } else {
+        brow.rotation.z = side * -0.10
+      }
+      g.add(brow)
+    })
+
+    // ══ 코 ════════════════════════════════════════════════════════════════
+    // 제페토식: 코끝 작은 구 + 콧볼 두 점
+    const noseTipGeo = new THREE.SphereGeometry(0.022, 16, 16)
+    const noseTip = new THREE.Mesh(noseTipGeo, sm.clone())
+    noseTip.position.set(0, -0.065, 0.445)
+    noseTip.scale.set(1.5, 0.85, 0.9)
+    g.add(noseTip)
+
+    ;[-1, 1].forEach(side => {
+      const nostrilGeo = new THREE.SphereGeometry(0.014, 12, 12)
+      const nostril = new THREE.Mesh(nostrilGeo, sm.clone())
+      nostril.position.set(side * 0.032, -0.075, 0.438)
+      g.add(nostril)
+    })
+
+    // ══ 입술 ══════════════════════════════════════════════════════════════
+    const lm = lipMat(cfg)
+    const LIP_Y = -0.170
+    const LIP_Z = 0.395
+
+    // 윗입술 (큐피드 활)
+    const upLipGeo = new THREE.SphereGeometry(0.095, 32, 32)
+    const upLip = new THREE.Mesh(upLipGeo, lm)
+    upLip.position.set(0, LIP_Y, LIP_Z)
+    upLip.scale.set(1.0, 0.38, 0.32)
+    g.add(upLip)
 
     // 아랫입술 (더 통통하게)
-    const lowerLipGeo = new THREE.SphereGeometry(0.12, 32, 32)
-    const lowerLip = new THREE.Mesh(lowerLipGeo, lipMat)
-    lowerLip.position.set(0, -0.215, 0.455)
-    lowerLip.scale.set(1, 0.48, 0.38)
-    avatar.add(lowerLip)
+    const loLipGeo = new THREE.SphereGeometry(0.102, 32, 32)
+    const loLip = new THREE.Mesh(loLipGeo, lm)
+    loLip.position.set(0, LIP_Y - 0.040, LIP_Z)
+    loLip.scale.set(1.0, 0.45, 0.35)
+    g.add(loLip)
 
-    // ── 볼터치 (Blush) — 반투명 분홍 타원 ────────────────────────────────
-    const blushColor = new THREE.Color(cfg.blush_color)
-    const blushMat = new THREE.MeshBasicMaterial({
-      color: blushColor,
+    // 립글로스 하이라이트
+    const glossGeo = new THREE.CircleGeometry(0.028, 16)
+    const glossM = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.45,
     })
-    const blushGeo = new THREE.CircleGeometry(0.1, 32)
+    const gloss = new THREE.Mesh(glossGeo, glossM)
+    gloss.position.set(-0.018, LIP_Y - 0.028, LIP_Z + 0.026)
+    gloss.scale.set(1.4, 0.7, 1)
+    g.add(gloss)
 
-    const blushL = new THREE.Mesh(blushGeo, blushMat)
-    blushL.position.set(-0.28, 0.0, 0.425)
-    blushL.scale.set(0.9, 0.65, 1)
-    avatar.add(blushL)
+    // ══ 볼터치 ════════════════════════════════════════════════════════════
+    if (cfg.blush_color && cfg.blush_color !== 'none') {
+      ;[-1, 1].forEach(side => {
+        const bGeo = new THREE.CircleGeometry(0.082, 32)
+        const bM = new THREE.MeshBasicMaterial({
+          color: col(cfg.blush_color),
+          transparent: true,
+          opacity: 0.28,
+        })
+        const blush = new THREE.Mesh(bGeo, bM)
+        blush.position.set(side * 0.235, 0.008, EYE_Z - 0.02)
+        blush.scale.set(1.0, 0.65, 1)
+        g.add(blush)
+      })
+    }
 
-    const blushR = new THREE.Mesh(blushGeo, blushMat)
-    blushR.position.set(0.28, 0.0, 0.425)
-    blushR.scale.set(0.9, 0.65, 1)
-    avatar.add(blushR)
+    // ══ 목 ════════════════════════════════════════════════════════════════
+    const neckGeo = new THREE.CylinderGeometry(0.13, 0.15, 0.30, 32)
+    const neck = new THREE.Mesh(neckGeo, sm.clone())
+    neck.position.set(0, -0.64, 0)
+    g.add(neck)
 
-    // ── 목 ────────────────────────────────────────────────────────────────
-    const neckGeo = new THREE.CylinderGeometry(0.16, 0.18, 0.35, 32)
-    const neck = new THREE.Mesh(neckGeo, skinMat.clone())
-    neck.position.set(0, -0.75, 0)
-    avatar.add(neck)
+    // 쇄골 라인 (얇은 박스)
+    ;[-1, 1].forEach(side => {
+      const clavGeo = new THREE.BoxGeometry(0.22, 0.012, 0.04)
+      const clavM = new THREE.MeshBasicMaterial({
+        color: darken(cfg.skin_color, 22),
+        transparent: true,
+        opacity: 0.35,
+      })
+      const clav = new THREE.Mesh(clavGeo, clavM)
+      clav.position.set(side * 0.22, -0.80, 0.10)
+      clav.rotation.z = side * 0.18
+      g.add(clav)
+    })
 
-    // ── 머리카락 ──────────────────────────────────────────────────────────
-    buildHair(avatar, cfg, hairMat)
+    // ══ 몸통 (어깨 + 의상) ════════════════════════════════════════════════
+    buildBody(g, cfg, sm)
 
-    // ── 몸통 / 의상 ────────────────────────────────────────────────────────
-    buildBody(avatar, cfg)
+    // ══ 머리카락 ══════════════════════════════════════════════════════════
+    buildHair(g, cfg, hm)
 
-    // 전체 아바타 위치 조정 (카메라 뷰에 맞게)
-    avatar.position.set(0, 0.15, 0)
+    // 전체 위치 (카메라가 얼굴 클로즈업)
+    g.position.set(0, 0.22, 0)
 
-    scene.add(avatar)
-    avatarRef.current = avatar
+    scene.add(g)
+    groupRef.current = g
   }, [])
 
   // ── 머리카락 빌더 ─────────────────────────────────────────────────────────
-  function buildHair(
-    avatar: THREE.Group,
-    cfg: AvatarConfig,
-    hairMat: THREE.ShaderMaterial
-  ) {
-    const hairGroup = new THREE.Group()
+  function buildHair(g: THREE.Group, cfg: AvatarConfig, hm: THREE.ShaderMaterial) {
+    const h = new THREE.Group()
 
-    // 공통: 두피/크라운 (모든 헤어스타일 공유)
-    const crownGeo = new THREE.SphereGeometry(0.505, 48, 48)
-    const crown = new THREE.Mesh(crownGeo, hairMat)
-    crown.scale.set(1.02, 1.05, 1.0)
-    crown.position.set(0, 0.05, -0.02)
-    hairGroup.add(crown)
+    // 두피 (크라운) — 모든 헤어스타일 공통
+    const crownGeo = new THREE.SphereGeometry(0.468, 48, 48)
+    const crown = new THREE.Mesh(crownGeo, hm)
+    crown.scale.set(1.01, 1.04, 0.96)
+    crown.position.set(0, 0.04, -0.01)
+    h.add(crown)
 
     switch (cfg.hair_style) {
       case 'long':
       case 'wavy': {
-        // 긴 머리 — 좌우 판넬
-        const longGeo = new THREE.PlaneGeometry(0.35, 1.4, 4, 16)
-        // 웨이비는 약간 구불구불하게 변형
-        if (cfg.hair_style === 'wavy') {
-          const pos = longGeo.attributes.position
+        // ── 긴 머리 ── 다층 패널로 볼륨감
+        const isWavy = cfg.hair_style === 'wavy'
+
+        // 뒷머리 (메인 패널 - 넓고 길게)
+        const backGeo = new THREE.PlaneGeometry(0.88, 1.55, 6, 24)
+        if (isWavy) {
+          const pos = backGeo.attributes.position
           for (let i = 0; i < pos.count; i++) {
             const y = pos.getY(i)
-            pos.setX(i, pos.getX(i) + Math.sin(y * 3.5) * 0.04)
+            const x = pos.getX(i)
+            pos.setX(i, x + Math.sin(y * 4.0 + x) * 0.035)
           }
-          longGeo.attributes.position.needsUpdate = true
+          backGeo.attributes.position.needsUpdate = true
+          backGeo.computeVertexNormals()
         }
+        const back = new THREE.Mesh(backGeo, hm)
+        back.position.set(0, -0.46, -0.32)
+        back.rotation.x = 0.12
+        h.add(back)
 
-        const longL = new THREE.Mesh(longGeo, hairMat)
-        longL.position.set(-0.52, -0.5, 0.0)
-        hairGroup.add(longL)
+        // 왼쪽 옆머리
+        const leftGeo = new THREE.PlaneGeometry(0.30, 1.40, 4, 20)
+        if (isWavy) {
+          const pos = leftGeo.attributes.position
+          for (let i = 0; i < pos.count; i++) {
+            pos.setZ(i, Math.sin(pos.getY(i) * 3.5) * 0.04)
+          }
+          leftGeo.attributes.position.needsUpdate = true
+          leftGeo.computeVertexNormals()
+        }
+        const leftHair = new THREE.Mesh(leftGeo, hm)
+        leftHair.position.set(-0.46, -0.42, -0.02)
+        leftHair.rotation.y = 0.55
+        h.add(leftHair)
 
-        const longR = new THREE.Mesh(longGeo, hairMat)
-        longR.position.set(0.52, -0.5, 0.0)
-        hairGroup.add(longR)
+        // 오른쪽 옆머리
+        const rightGeo = new THREE.PlaneGeometry(0.30, 1.40, 4, 20)
+        if (isWavy) {
+          const pos = rightGeo.attributes.position
+          for (let i = 0; i < pos.count; i++) {
+            pos.setZ(i, Math.sin(pos.getY(i) * 3.5) * 0.04)
+          }
+          rightGeo.attributes.position.needsUpdate = true
+          rightGeo.computeVertexNormals()
+        }
+        const rightHair = new THREE.Mesh(rightGeo, hm)
+        rightHair.position.set(0.46, -0.42, -0.02)
+        rightHair.rotation.y = -0.55
+        h.add(rightHair)
 
-        // 앞머리 (뱅)
-        const bangGeo = new THREE.PlaneGeometry(0.85, 0.28, 8, 4)
-        const bang = new THREE.Mesh(bangGeo, hairMat)
-        bang.position.set(0, 0.28, 0.48)
-        bang.rotation.x = -0.35
-        hairGroup.add(bang)
+        // 앞머리 (뱅) — 이마를 자연스럽게 덮음
+        const bangGeo = new THREE.PlaneGeometry(0.80, 0.32, 8, 6)
+        // 아래쪽을 약간 구불하게
+        const bangPos = bangGeo.attributes.position
+        for (let i = 0; i < bangPos.count; i++) {
+          const x = bangPos.getX(i)
+          const y = bangPos.getY(i)
+          if (y < 0) bangPos.setZ(i, Math.cos(x * 2.0) * 0.02)
+        }
+        bangPos.needsUpdate = true
+        bangGeo.computeVertexNormals()
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.295, 0.38)
+        bang.rotation.x = -0.42
+        h.add(bang)
+
+        // 가르마 (약간 비대칭으로 자연스럽게)
+        const partGeo = new THREE.PlaneGeometry(0.38, 0.20, 4, 4)
+        const part = new THREE.Mesh(partGeo, hm)
+        part.position.set(-0.04, 0.35, 0.28)
+        part.rotation.x = -0.65
+        h.add(part)
+
         break
       }
 
       case 'bob': {
-        const bobGeo = new THREE.SphereGeometry(0.52, 32, 32)
-        const bob = new THREE.Mesh(bobGeo, hairMat)
-        bob.scale.set(1.04, 0.72, 1.0)
-        bob.position.set(0, -0.28, 0)
-        hairGroup.add(bob)
+        const sideGeo = new THREE.PlaneGeometry(0.32, 0.68, 4, 10)
+        ;[-1, 1].forEach(side => {
+          const s = new THREE.Mesh(sideGeo, hm)
+          s.position.set(side * 0.44, -0.32, 0.0)
+          s.rotation.y = side * 0.5
+          h.add(s)
+        })
+        const backGeo = new THREE.PlaneGeometry(0.82, 0.62, 6, 10)
+        const back = new THREE.Mesh(backGeo, hm)
+        back.position.set(0, -0.30, -0.30)
+        back.rotation.x = 0.10
+        h.add(back)
 
-        const bangGeo = new THREE.PlaneGeometry(0.82, 0.22, 8, 4)
-        const bang = new THREE.Mesh(bangGeo, hairMat)
-        bang.position.set(0, 0.26, 0.48)
-        bang.rotation.x = -0.3
-        hairGroup.add(bang)
+        const bangGeo = new THREE.PlaneGeometry(0.75, 0.24, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.285, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
         break
       }
 
       case 'short': {
-        const bangGeo = new THREE.PlaneGeometry(0.78, 0.2, 8, 4)
-        const bang = new THREE.Mesh(bangGeo, hairMat)
-        bang.position.set(0, 0.24, 0.47)
-        bang.rotation.x = -0.3
-        hairGroup.add(bang)
+        const backGeo = new THREE.PlaneGeometry(0.72, 0.38, 6, 8)
+        const back = new THREE.Mesh(backGeo, hm)
+        back.position.set(0, -0.10, -0.28)
+        back.rotation.x = 0.08
+        h.add(back)
+
+        const bangGeo = new THREE.PlaneGeometry(0.72, 0.20, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.275, 0.36)
+        bang.rotation.x = -0.38
+        h.add(bang)
         break
       }
 
       case 'bun': {
-        // 머리 위 번
-        const bunGeo = new THREE.SphereGeometry(0.22, 32, 32)
-        const bun = new THREE.Mesh(bunGeo, hairMat)
-        bun.position.set(0, 0.62, -0.05)
-        bun.scale.set(1, 0.78, 0.9)
-        hairGroup.add(bun)
+        // 번
+        const bunGeo = new THREE.SphereGeometry(0.19, 32, 32)
+        const bun = new THREE.Mesh(bunGeo, hm)
+        bun.position.set(0, 0.54, -0.08)
+        bun.scale.set(1.0, 0.80, 0.88)
+        h.add(bun)
 
         // 헤어타이
-        const tieGeo = new THREE.TorusGeometry(0.18, 0.025, 8, 32)
+        const tieGeo = new THREE.TorusGeometry(0.155, 0.020, 8, 32)
         const tieMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(cfg.hair_color).multiplyScalar(0.5),
+          color: darken(cfg.hair_color, 40),
+          roughness: 0.6,
         })
         const tie = new THREE.Mesh(tieGeo, tieMat)
-        tie.position.set(0, 0.45, -0.02)
+        tie.position.set(0, 0.40, -0.05)
         tie.rotation.x = Math.PI / 2
-        hairGroup.add(tie)
+        h.add(tie)
+
+        // 앞머리
+        const bangGeo = new THREE.PlaneGeometry(0.74, 0.22, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.28, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
         break
       }
 
       case 'ponytail': {
-        // 포니테일 패널 (오른쪽으로 흘러내림)
-        const tailGeo = new THREE.PlaneGeometry(0.28, 1.1, 4, 12)
-        const tail = new THREE.Mesh(tailGeo, hairMat)
-        tail.position.set(0.1, -0.35, -0.35)
-        tail.rotation.y = 0.3
-        hairGroup.add(tail)
+        // 포니테일
+        const tailGeo = new THREE.PlaneGeometry(0.26, 1.10, 4, 16)
+        const tail = new THREE.Mesh(tailGeo, hm)
+        tail.position.set(0.08, -0.32, -0.35)
+        tail.rotation.y = 0.20
+        h.add(tail)
 
-        const bangGeo = new THREE.PlaneGeometry(0.8, 0.22, 8, 4)
-        const bang = new THREE.Mesh(bangGeo, hairMat)
-        bang.position.set(0, 0.25, 0.47)
-        bang.rotation.x = -0.3
-        hairGroup.add(bang)
+        const bangGeo = new THREE.PlaneGeometry(0.76, 0.22, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.28, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
         break
       }
 
       case 'twintail': {
-        // 양쪽 트윈테일
         ;[-1, 1].forEach(side => {
-          const tailGeo = new THREE.PlaneGeometry(0.22, 1.0, 4, 12)
-          const tail = new THREE.Mesh(tailGeo, hairMat)
-          tail.position.set(side * 0.54, -0.38, 0.0)
-          tail.rotation.y = side * -0.2
-          hairGroup.add(tail)
+          const tailGeo = new THREE.PlaneGeometry(0.22, 1.0, 4, 14)
+          const tail = new THREE.Mesh(tailGeo, hm)
+          tail.position.set(side * 0.46, -0.34, -0.05)
+          tail.rotation.y = side * -0.22
+          h.add(tail)
 
-          // 묶음 (고무줄)
-          const tieGeo = new THREE.TorusGeometry(0.06, 0.015, 8, 16)
+          const tieGeo = new THREE.TorusGeometry(0.055, 0.014, 8, 16)
           const tieMat = new THREE.MeshStandardMaterial({ color: '#ffb6c1' })
           const tie = new THREE.Mesh(tieGeo, tieMat)
-          tie.position.set(side * 0.52, -0.08, -0.02)
+          tie.position.set(side * 0.44, -0.06, -0.05)
           tie.rotation.x = Math.PI / 2
-          hairGroup.add(tie)
+          h.add(tie)
         })
 
-        const bangGeo = new THREE.PlaneGeometry(0.82, 0.24, 8, 4)
-        const bang = new THREE.Mesh(bangGeo, hairMat)
-        bang.position.set(0, 0.26, 0.47)
-        bang.rotation.x = -0.32
-        hairGroup.add(bang)
+        const bangGeo = new THREE.PlaneGeometry(0.78, 0.24, 8, 4)
+        const bang = new THREE.Mesh(bangGeo, hm)
+        bang.position.set(0, 0.29, 0.37)
+        bang.rotation.x = -0.40
+        h.add(bang)
         break
       }
     }
 
-    avatar.add(hairGroup)
+    g.add(h)
   }
 
   // ── 몸통 빌더 ─────────────────────────────────────────────────────────────
-  function buildBody(avatar: THREE.Group, cfg: AvatarConfig) {
-    const outfitMat = createOutfitMaterial(cfg)
-    const skinMat2 = createSkinMaterial(cfg)
+  function buildBody(g: THREE.Group, cfg: AvatarConfig, sm: THREE.ShaderMaterial) {
+    const outfitM = new THREE.MeshStandardMaterial({
+      color: col(cfg.outfit_color),
+      roughness: cfg.outfit_top === 'hoodie' ? 0.88 : 0.52,
+      metalness: 0.0,
+    })
 
     switch (cfg.outfit_top) {
       case 'off_shoulder': {
-        // 어깨 노출 — 피부 어깨 + 상체 의상
-        const shoulderGeo = new THREE.SphereGeometry(0.42, 32, 32)
+        // 피부 어깨 (노출)
         ;[-1, 1].forEach(side => {
-          const shoulder = new THREE.Mesh(shoulderGeo, skinMat2)
-          shoulder.position.set(side * 0.58, -0.98, 0)
-          shoulder.scale.set(0.7, 0.55, 0.65)
-          avatar.add(shoulder)
+          const shGeo = new THREE.SphereGeometry(0.36, 32, 24)
+          const sh = new THREE.Mesh(shGeo, sm.clone())
+          sh.position.set(side * 0.50, -0.88, 0.02)
+          sh.scale.set(0.72, 0.55, 0.62)
+          g.add(sh)
         })
-        // 상체 (의상)
-        const bodyGeo = new THREE.CylinderGeometry(0.42, 0.38, 0.55, 32)
-        const body = new THREE.Mesh(bodyGeo, outfitMat)
-        body.position.set(0, -1.18, 0)
-        avatar.add(body)
+        // 가슴 노출 피부
+        const chestGeo = new THREE.SphereGeometry(0.34, 32, 16)
+        const chest = new THREE.Mesh(chestGeo, sm.clone())
+        chest.position.set(0, -0.82, 0.06)
+        chest.scale.set(1.0, 0.42, 0.65)
+        g.add(chest)
 
-        // 가슴 노출 피부 (상체 상단)
-        const chestGeo = new THREE.SphereGeometry(0.38, 32, 16)
-        const chest = new THREE.Mesh(chestGeo, skinMat2)
-        chest.position.set(0, -0.92, 0.05)
-        chest.scale.set(1, 0.45, 0.7)
-        avatar.add(chest)
+        // 상체 의상
+        const bodyGeo = new THREE.CylinderGeometry(0.38, 0.34, 0.52, 32)
+        const body = new THREE.Mesh(bodyGeo, outfitM)
+        body.position.set(0, -1.08, 0)
+        g.add(body)
+
+        // 러플 네크라인
+        const ruffleGeo = new THREE.TorusGeometry(0.30, 0.028, 8, 32)
+        const ruffleM = new THREE.MeshStandardMaterial({
+          color: darken(cfg.outfit_color, 25),
+          roughness: 0.7,
+        })
+        const ruffle = new THREE.Mesh(ruffleGeo, ruffleM)
+        ruffle.position.set(0, -0.84, 0.10)
+        ruffle.rotation.x = -0.55
+        g.add(ruffle)
+
+        // 보 (리본)
+        ;[-1, 1].forEach(side => {
+          const bowGeo = new THREE.BoxGeometry(0.06, 0.055, 0.02)
+          const bowM = new THREE.MeshStandardMaterial({ color: '#f8f8f8', roughness: 0.5 })
+          const bow = new THREE.Mesh(bowGeo, bowM)
+          bow.position.set(side * 0.042, -0.84, 0.28)
+          bow.rotation.z = side * 0.55
+          g.add(bow)
+        })
         break
       }
 
       case 'hoodie': {
-        const bodyGeo = new THREE.CylinderGeometry(0.46, 0.44, 0.7, 32)
-        const body = new THREE.Mesh(bodyGeo, outfitMat)
-        body.position.set(0, -1.12, 0)
-        avatar.add(body)
+        const bodyGeo = new THREE.CylinderGeometry(0.42, 0.40, 0.65, 32)
+        const body = new THREE.Mesh(bodyGeo, outfitM)
+        body.position.set(0, -1.05, 0)
+        g.add(body)
 
-        // 후드 (뒤통수 덮음)
-        const hoodGeo = new THREE.SphereGeometry(0.54, 32, 32)
-        const hoodMat = outfitMat.clone()
-        const hood = new THREE.Mesh(hoodGeo, hoodMat)
-        hood.position.set(0, 0.1, -0.18)
-        hood.scale.set(1.05, 0.85, 0.8)
-        avatar.add(hood)
+        // 후드
+        const hoodGeo = new THREE.SphereGeometry(0.50, 32, 32)
+        const hoodM = outfitM.clone()
+        const hood = new THREE.Mesh(hoodGeo, hoodM)
+        hood.position.set(0, 0.08, -0.20)
+        hood.scale.set(1.05, 0.82, 0.78)
+        g.add(hood)
+
+        // 캥거루 포켓
+        const pocketGeo = new THREE.BoxGeometry(0.28, 0.12, 0.04)
+        const pocket = new THREE.Mesh(pocketGeo, hoodM.clone())
+        pocket.position.set(0, -1.12, 0.38)
+        g.add(pocket)
         break
       }
 
       case 'uniform': {
-        // 교복 재킷
-        const jacketMat = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.6 })
-        const bodyGeo = new THREE.CylinderGeometry(0.44, 0.42, 0.7, 32)
-        const body = new THREE.Mesh(bodyGeo, jacketMat)
-        body.position.set(0, -1.12, 0)
-        avatar.add(body)
+        const jacketM = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.58 })
+        const bodyGeo = new THREE.CylinderGeometry(0.40, 0.38, 0.65, 32)
+        const body = new THREE.Mesh(bodyGeo, jacketM)
+        body.position.set(0, -1.05, 0)
+        g.add(body)
 
-        // 흰 셔츠 라인
-        const shirtMat = new THREE.MeshStandardMaterial({ color: '#f8fafc' })
-        const shirtGeo = new THREE.BoxGeometry(0.12, 0.55, 0.06)
-        const shirt = new THREE.Mesh(shirtGeo, shirtMat)
-        shirt.position.set(0, -1.12, 0.4)
-        avatar.add(shirt)
+        // 흰 셔츠
+        const shirtM = new THREE.MeshStandardMaterial({ color: '#f8fafc' })
+        const shirtGeo = new THREE.BoxGeometry(0.10, 0.52, 0.06)
+        const shirt = new THREE.Mesh(shirtGeo, shirtM)
+        shirt.position.set(0, -1.05, 0.36)
+        g.add(shirt)
 
         // 빨간 리본
-        const ribbonMat = new THREE.MeshStandardMaterial({ color: '#dc2626' })
-        const ribbonGeo = new THREE.BoxGeometry(0.12, 0.14, 0.04)
-        const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat)
-        ribbon.position.set(0, -0.88, 0.42)
-        avatar.add(ribbon)
+        const ribbonM = new THREE.MeshStandardMaterial({ color: '#dc2626' })
+        const ribbonGeo = new THREE.BoxGeometry(0.10, 0.12, 0.04)
+        const ribbon = new THREE.Mesh(ribbonGeo, ribbonM)
+        ribbon.position.set(0, -0.82, 0.38)
+        g.add(ribbon)
         break
       }
 
       default: {
-        // basic / tube / dress
-        const bodyGeo = new THREE.CylinderGeometry(0.42, 0.4, 0.65, 32)
-        const body = new THREE.Mesh(bodyGeo, outfitMat)
-        body.position.set(0, -1.12, 0)
-        avatar.add(body)
+        const bodyGeo = new THREE.CylinderGeometry(0.40, 0.38, 0.60, 32)
+        const body = new THREE.Mesh(bodyGeo, outfitM)
+        body.position.set(0, -1.04, 0)
+        g.add(body)
         break
       }
     }
+
+    // 어깨 (공통)
+    ;[-1, 1].forEach(side => {
+      const shGeo = new THREE.SphereGeometry(0.20, 16, 16)
+      const shM = cfg.outfit_top === 'off_shoulder'
+        ? sm.clone()
+        : new THREE.MeshStandardMaterial({ color: col(cfg.outfit_color), roughness: 0.55 })
+      const sh = new THREE.Mesh(shGeo, shM)
+      sh.position.set(side * 0.46, -0.88, 0)
+      sh.scale.set(0.8, 0.68, 0.72)
+      g.add(sh)
+    })
   }
 
-  // ── Three.js 초기화 (마운트 시 1회) ─────────────────────────────────────
+  // ── Three.js 씬 초기화 ────────────────────────────────────────────────────
   useEffect(() => {
     if (!mountRef.current) return
 
-    // Scene
     const scene = new THREE.Scene()
     sceneRef.current = scene
 
-    // Camera (원근 카메라, 얼굴 클로즈업)
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
-    camera.position.set(0, 0.15, 2.6)
-    camera.lookAt(0, 0.1, 0)
-    cameraRef.current = camera
+    // 카메라 — 얼굴 클로즈업 (제페토 앱 기본 뷰)
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100)
+    camera.position.set(0, 0.22, 2.4)
+    camera.lookAt(0, 0.12, 0)
+    camRef.current = camera
 
-    // Renderer
+    // 렌더러
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: true,         // 투명 배경 지원
+      alpha: true,
       powerPreference: 'high-performance',
     })
     renderer.setSize(size, size)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)) // 레티나 지원
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.toneMapping = THREE.ACESFilmicToneMapping  // 영화적 색조
-    renderer.toneMappingExposure = 1.1
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.15
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
-    rendererRef.current = renderer
-
+    rendRef.current = renderer
     mountRef.current.appendChild(renderer.domElement)
 
-    // ── 조명 설정 ──────────────────────────────────────────────────────────
+    // ── 조명 ──
+    // 키라이트 (왼쪽 위 — 따뜻한 백색)
+    const key = new THREE.DirectionalLight(0xfff4e8, 2.4)
+    key.position.set(-1.2, 2.8, 2.5)
+    key.castShadow = true
+    scene.add(key)
 
-    // 주광 (키라이트) — 약간 위, 왼쪽에서 따뜻한 백색
-    const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.2)
-    keyLight.position.set(-1.5, 3, 3)
-    keyLight.castShadow = true
-    keyLight.shadow.mapSize.width = 1024
-    keyLight.shadow.mapSize.height = 1024
-    scene.add(keyLight)
+    // 필라이트 (오른쪽 — 차가운 파랑)
+    const fill = new THREE.DirectionalLight(0xc8deff, 0.9)
+    fill.position.set(2.0, 0.8, 1.0)
+    scene.add(fill)
 
-    // 필라이트 — 오른쪽에서 차가운 파란빛 (그림자 완화)
-    const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.8)
-    fillLight.position.set(2, 1, 1)
-    scene.add(fillLight)
+    // 림라이트 (뒤 — 윤곽)
+    const rim = new THREE.DirectionalLight(0xaac8ff, 1.1)
+    rim.position.set(0, 1.5, -3)
+    scene.add(rim)
 
-    // 림라이트 — 뒤에서 윤곽선 강조
-    const rimLight = new THREE.DirectionalLight(0xb0d0ff, 1.0)
-    rimLight.position.set(0, 1, -3)
-    scene.add(rimLight)
+    // 앰비언트
+    const amb = new THREE.AmbientLight(0xffe8f5, 0.45)
+    scene.add(amb)
 
-    // 앰비언트 (전체 기본 밝기)
-    const ambient = new THREE.AmbientLight(0xfff0f5, 0.4)
-    scene.add(ambient)
-
-    // ── 배경 ───────────────────────────────────────────────────────────────
+    // ── 배경 ──
     if (showBg) {
       if (config.bg_type === 'gradient') {
-        // 배경 그라디언트 캔버스 텍스처 생성
-        const canvas = document.createElement('canvas')
-        canvas.width = 2
-        canvas.height = 256
-        const ctx = canvas.getContext('2d')!
-        const gradient = ctx.createLinearGradient(0, 0, 0, 256)
-        gradient.addColorStop(0, config.bg_value)
-        gradient.addColorStop(1, '#ffffff')
-        ctx.fillStyle = gradient
-        ctx.fillRect(0, 0, 2, 256)
-        const tex = new THREE.CanvasTexture(canvas)
-        scene.background = tex
+        const cvs = document.createElement('canvas')
+        cvs.width = 2; cvs.height = 512
+        const ctx = cvs.getContext('2d')!
+        const grad = ctx.createLinearGradient(0, 0, 0, 512)
+        grad.addColorStop(0, config.bg_value)
+        grad.addColorStop(1, '#ffffff')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, 2, 512)
+        scene.background = new THREE.CanvasTexture(cvs)
       } else {
         scene.background = new THREE.Color(config.bg_value)
       }
     }
 
-    // ── 아바타 생성 ────────────────────────────────────────────────────────
-    buildAvatar(scene, config)
+    // ── 아바타 빌드 ──
+    build(scene, config)
 
-    // ── 애니메이션 루프 ────────────────────────────────────────────────────
+    // ── 애니메이션 루프 ──
     let t = 0
     const animate = () => {
       rafRef.current = requestAnimationFrame(animate)
-      t += 0.008
-
-      if (autoRotate && avatarRef.current) {
-        // 부드러운 좌우 흔들림 (제페토 스타일)
-        avatarRef.current.rotation.y = Math.sin(t) * 0.18
-        avatarRef.current.rotation.x = Math.sin(t * 0.5) * 0.03
+      t += 0.007
+      if (autoRotate && groupRef.current) {
+        // 자연스러운 살짝 흔들림
+        groupRef.current.rotation.y = Math.sin(t) * 0.14
+        groupRef.current.rotation.x = Math.sin(t * 0.6) * 0.025
       }
-
       renderer.render(scene, camera)
     }
     animate()
 
-    // ── 클린업 ─────────────────────────────────────────────────────────────
     return () => {
       cancelAnimationFrame(rafRef.current)
       renderer.dispose()
-      if (mountRef.current) {
-        mountRef.current.removeChild(renderer.domElement)
-      }
+      mountRef.current?.removeChild(renderer.domElement)
     }
-  }, [size, showBg]) // size/showBg 변경 시 재초기화
+  }, [size, showBg])
 
-  // ── config 변경 시 아바타만 재빌드 (씬 재생성 없이) ────────────────────
+  // config 변경 시 아바타만 재빌드
   useEffect(() => {
     if (!sceneRef.current) return
-    buildAvatar(sceneRef.current, config)
-  }, [config, buildAvatar])
+    build(sceneRef.current, config)
+  }, [config, build])
 
   return (
     <div
       ref={mountRef}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size * 0.08,
-        overflow: 'hidden',
-        display: 'block',
-      }}
+      style={{ width: size, height: size, borderRadius: size * 0.08, overflow: 'hidden', display: 'block' }}
     />
   )
 }

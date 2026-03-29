@@ -249,10 +249,10 @@ export default function WikiList({
                         <>
                           <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534',
                             marginBottom: '2px' }}>
-                            🎁 가입하면 300P 무료 지급!
+                            🎁 가입하면 100P 무료 지급!
                           </div>
                           <div style={{ fontSize: '11px', color: '#16a34a' }}>
-                            가입 즉시 300P 지급 → 족보 6개 바로 열람 가능
+                            가입 즉시 100P 지급 → 족보 2개 바로 열람 가능
                           </div>
                         </>
                       )}

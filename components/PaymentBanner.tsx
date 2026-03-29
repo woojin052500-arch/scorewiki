@@ -184,7 +184,7 @@ export default function PaymentBanner() {
       </div>
 
       {/* CountdownBanner 36px + PaymentBanner 44px = 80px */}
-      <div style={{ height: "80px" }} />
+      <div style={{ height: "44px" }} />
 
       <style>{`
         @keyframes shimmer {

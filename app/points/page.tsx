@@ -14,10 +14,10 @@ const PACKAGES = [
 ]
 
 const ROULETTE_TIERS = [
-  { cost: 50, label: '기본 스핀', desc: '최대 500P', prize: '1000원', color: '#3182f6' },
-  { cost: 100, label: '일반', desc: '최대 1500P', prize: '2000원', color: '#8b5cf6' },
-  { cost: 200, label: '프리미엄', desc: '최대 5000P', prize: '5000원', color: '#d97706' },
-{ cost: 50, label: 'vip', desc: '최대 15000P', prize: '10000원', color: '#3182f6' },
+  { cost: 1000,  label: '기본',    desc: '최대 500P',    prize: '500P',   color: '#3182f6' },
+  { cost: 2000,  label: '일반',    desc: '최대 1,500P',  prize: '1500P',  color: '#8b5cf6' },
+  { cost: 5000,  label: '프리미엄', desc: '최대 5,000P',  prize: '5000P',  color: '#d97706' },
+  { cost: 10000, label: 'VIP',    desc: '최대 15,000P', prize: '15000P', color: '#dc2626' },
 ]
 
 const ACCOUNT = '3516376760453'

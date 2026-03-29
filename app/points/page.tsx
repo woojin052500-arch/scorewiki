@@ -173,7 +173,7 @@ export default function PointsPage() {
               자료 업로드 보너스
             </div>
             <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>
-              족보 등록 시 <span style={{ color: '#fff', fontWeight: 700 }}>100P 즉시 지급</span>
+              족보 등록 시 <span style={{ color: '#fff', fontWeight: 700 }}>25P 즉시 지급</span>
               — 충전 없이도 포인트를 모을 수 있어요!
             </div>
           </div>
@@ -378,7 +378,7 @@ export default function PointsPage() {
             '입금 확인 후 평균 10분 내 포인트가 지급됩니다.',
             '신규 개업 보너스(+10%)는 이벤트 기간 동안만 적용됩니다.',
             '포인트 사용 후에는 환불이 불가합니다.',
-            '족보 등록 시 100P가 자동 지급됩니다.',
+            '족보 등록 시 25P가 자동 지급됩니다.',
           ].map((text, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px',
               fontSize: '12px', color: 'rgba(255,255,255,0.35)', marginBottom: '8px' }}>

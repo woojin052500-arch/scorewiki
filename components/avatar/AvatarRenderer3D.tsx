@@ -2,8 +2,7 @@
 /**
  * AvatarRenderer3D.tsx
  * Pure Canvas 2D Procedural Renderer with FULL CUSTOMIZATION
- * Supports dynamic shapes (hair styles, outfits, eyebrows) based on config,
- * while maintaining a cute, appealing Webtoon/Vector aesthetic.
+ * Automatically maps Korean/English UI states to the correct hairstyles and outfits.
  */
 
 import { useEffect, useRef } from 'react'
@@ -58,12 +57,27 @@ function drawAvatar(ctx: CanvasRenderingContext2D, W: number, H: number, showBg:
   const lc = config.lip_color || '#ff8599'
   const oc = config.outfit_color || '#1e1e24'
   
-  // 2. Extract Styles (동적 커스텀 적용)
-  const hairStyle = (config as any).hair_style || 'wave'     // 'wave' | 'straight' | 'short'
-  const outfitStyle = (config as any).outfit_style || 'hoodie' // 'hoodie' | 'tshirt'
-  const browStyle = config.eyebrow_style || 'default'          // 'default' | 'thick' | 'thin' | 'arch'
+  // 2. Extract Styles with Smart Mapping (Supports both English and Korean DB values)
+  const rawHair = String((config as any).hair_style || (config as any).hairStyle || 'wave').toLowerCase()
+  let hairStyle = 'wave'
+  // Smart mapper for hair
+  if (rawHair.includes('단발') || rawHair.includes('short')) {
+    hairStyle = 'short'
+  } else if (rawHair.includes('생머리') || rawHair.includes('straight')) {
+    hairStyle = 'straight'
+  }
+
+  const rawOutfit = String((config as any).outfit_style || 'hoodie').toLowerCase()
+  let outfitStyle = 'hoodie'
+  // Smart mapper for outfits
+  if (rawOutfit.includes('티셔츠') || rawOutfit.includes('tshirt') || rawOutfit.includes('t-shirt')) {
+    outfitStyle = 'tshirt'
+  }
+
+  const browStyle = config.eyebrow_style || 'default'
+  const hasBeanie = !!(config as any).has_beanie
   
-  // Background
+  // 3. Draw Background
   if (showBg) {
     const bgG = ctx.createLinearGradient(0, 0, 0, H)
     bgG.addColorStop(0, '#f2f4f8')
@@ -72,7 +86,7 @@ function drawAvatar(ctx: CanvasRenderingContext2D, W: number, H: number, showBg:
     ctx.fillRect(0, 0, W, H)
   }
 
-  // Draw Sequence (Z-Index from bottom to top)
+  // 4. Draw Sequence (Z-Index from bottom to top)
   drawBackHair(ctx, cx, fcy, s, hc, H, hairStyle)
   
   drawNeck(ctx, cx, fcy, s, sk)
@@ -88,8 +102,8 @@ function drawAvatar(ctx: CanvasRenderingContext2D, W: number, H: number, showBg:
   
   drawFrontBangs(ctx, cx, fcy, s, hc, hairStyle)
   
-  // Beanie (모자 장착 여부에 따라 렌더링)
-  if ((config as any).has_beanie) {
+  // 5. Conditionally draw Beanie
+  if (hasBeanie) {
     drawBeanie(ctx, cx, fcy, s, oc)
   }
 }
@@ -102,19 +116,19 @@ function drawBackHair(ctx: CanvasRenderingContext2D, cx: number, fcy: number, s:
   ctx.beginPath()
   
   if (style === 'straight') {
-    // 긴 생머리 (Long Straight Hair)
+    // Long Straight Hair (긴 생머리)
     ctx.moveTo(cx, fcy - 100 * s)
-    ctx.lineTo(cx - 130 * s, bot)
-    ctx.lineTo(cx + 130 * s, bot)
+    ctx.lineTo(cx - 110 * s, bot)
+    ctx.lineTo(cx + 110 * s, bot)
     ctx.lineTo(cx, fcy - 100 * s)
   } else if (style === 'short') {
-    // 단발 머리 (Short Bob Hair)
+    // Short Bob Hair (단발 머리)
     ctx.moveTo(cx, fcy - 100 * s)
     ctx.bezierCurveTo(cx - 150 * s, fcy - 50 * s, cx - 140 * s, fcy + 80 * s, cx - 80 * s, fcy + 130 * s)
     ctx.lineTo(cx + 80 * s, fcy + 130 * s)
     ctx.bezierCurveTo(cx + 140 * s, fcy + 80 * s, cx + 150 * s, fcy - 50 * s, cx, fcy - 100 * s)
   } else {
-    // 기본 웨이브 (Default Wave Hair)
+    // Default Wave Hair (웨이브)
     ctx.moveTo(cx, fcy - 100 * s)
     ctx.bezierCurveTo(cx - 160 * s, fcy - 50 * s, cx - 180 * s, fcy + 120 * s, cx - 110 * s, bot)
     ctx.lineTo(cx + 110 * s, bot)
@@ -129,6 +143,7 @@ function drawNeck(ctx: CanvasRenderingContext2D, cx: number, fcy: number, s: num
   ctx.rect(cx - 18 * s, fcy + 50 * s, 36 * s, 60 * s)
   ctx.fill()
   
+  // Neck shadow
   ctx.fillStyle = rgba(darken(sk, 40), 0.3)
   ctx.beginPath()
   ctx.ellipse(cx, fcy + 60 * s, 18 * s, 10 * s, 0, 0, Math.PI * 2)
@@ -141,13 +156,13 @@ function drawOutfit(ctx: CanvasRenderingContext2D, cx: number, fcy: number, s: n
   
   ctx.beginPath()
   if (style === 'tshirt') {
-    // 기본 티셔츠 (Basic T-Shirt)
+    // Basic T-Shirt
     ctx.moveTo(cx - 120 * s, H)
     ctx.bezierCurveTo(cx - 110 * s, bt + 40 * s, cx - 60 * s, bt + 10 * s, cx - 25 * s, bt + 20 * s)
     ctx.bezierCurveTo(cx, bt + 40 * s, cx, bt + 40 * s, cx + 25 * s, bt + 20 * s) // Round neck
     ctx.bezierCurveTo(cx + 60 * s, bt + 10 * s, cx + 110 * s, bt + 40 * s, cx + 120 * s, H)
   } else {
-    // 기본 후드 (Default Hoodie)
+    // Default Hoodie
     ctx.moveTo(cx - 150 * s, H)
     ctx.bezierCurveTo(cx - 130 * s, bt + 30 * s, cx - 70 * s, bt, cx - 25 * s, bt + 20 * s)
     ctx.lineTo(cx, bt + 60 * s) // V-neck zipper line
@@ -157,7 +172,7 @@ function drawOutfit(ctx: CanvasRenderingContext2D, cx: number, fcy: number, s: n
   ctx.fill()
 
   if (style === 'hoodie') {
-    // 후드 안쪽 셔츠 (Inner shirt for hoodie)
+    // Inner shirt for hoodie
     ctx.fillStyle = '#111'
     ctx.beginPath()
     ctx.moveTo(cx - 25 * s, bt + 20 * s)
@@ -231,7 +246,7 @@ function drawEyes(ctx: CanvasRenderingContext2D, cx: number, fcy: number, s: num
     ctx.fillStyle = '#000000'
     ctx.beginPath(); ctx.arc(ex + dir * 2 * s, ey, 4 * s, 0, Math.PI * 2); ctx.fill()
 
-    // Anime Catchlights
+    // Catchlights
     ctx.fillStyle = '#ffffff'
     ctx.beginPath(); ctx.arc(ex - dir * 2 * s, ey - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill()
     ctx.beginPath(); ctx.arc(ex + dir * 4 * s, ey + 4 * s, 1.5 * s, 0, Math.PI * 2); ctx.fill()
@@ -262,7 +277,7 @@ function drawCuteNoseAndBlush(ctx: CanvasRenderingContext2D, cx: number, fcy: nu
     ctx.beginPath(); ctx.ellipse(0, 0, 20 * s, 12 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore()
   })
 
-  // Nose point
+  // Nose
   ctx.fillStyle = 'rgba(200, 100, 100, 0.3)'
   ctx.beginPath(); ctx.arc(cx, fcy + 35 * s, 2 * s, 0, Math.PI * 2); ctx.fill()
 }
@@ -291,11 +306,15 @@ function drawFrontBangs(ctx: CanvasRenderingContext2D, cx: number, fcy: number, 
     ctx.beginPath()
     ctx.moveTo(cx, ht)
     if (style === 'short') {
-      // 단발머리용 앞머리
+      // Bangs for short hair
       ctx.bezierCurveTo(cx + dir * 30 * s, ht + 10 * s, cx + dir * 50 * s, fcy - 10 * s, cx + dir * 55 * s, fcy + 20 * s)
       ctx.bezierCurveTo(cx + dir * 60 * s, ht, cx + dir * 30 * s, ht - 30 * s, cx, ht)
+    } else if (style === 'straight') {
+      // Bangs for long straight hair
+      ctx.bezierCurveTo(cx + dir * 35 * s, ht + 15 * s, cx + dir * 50 * s, fcy, cx + dir * 55 * s, fcy + 50 * s)
+      ctx.bezierCurveTo(cx + dir * 65 * s, ht, cx + dir * 30 * s, ht - 20 * s, cx, ht)
     } else { 
-      // 생머리 & 웨이브용 앞머리
+      // Bangs for wave hair
       ctx.bezierCurveTo(cx + dir * 40 * s, ht + 10 * s, cx + dir * 60 * s, fcy, cx + dir * 75 * s, fcy + 40 * s)
       ctx.bezierCurveTo(cx + dir * 80 * s, ht, cx + dir * 30 * s, ht - 30 * s, cx, ht)
     }
@@ -357,7 +376,7 @@ export default function AvatarRenderer3D({
       const loop = () => {
         time += 0.05
         ctx.save()
-        // 숨쉬는 듯한 상하 움직임 효과 (Breathing animation)
+        // Breathing animation
         ctx.translate(0, Math.sin(time) * 1.5)
         drawAvatar(ctx, W, H, showBg, config)
         ctx.restore()

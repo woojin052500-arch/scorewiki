@@ -384,10 +384,10 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                     <div style={{ fontSize: '20px', marginBottom: '8px' }}>🎁</div>
                     <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534',
                       marginBottom: '4px' }}>
-                      회원가입하고 300P 무료로 받으세요!
+                      회원가입하고 25P 무료로 받으세요!
                     </div>
                     <div style={{ fontSize: '12px', color: '#16a34a', marginBottom: '16px' }}>
-                      가입 즉시 300P 지급 → 족보 6개 바로 열람 가능
+                      가입 즉시 25P 지급 → 족보 2개 바로 열람 가능
                     </div>
                     <button onClick={() => router.push('/wiki')}
                       style={{ height: '42px', padding: '0 24px', borderRadius: '12px',

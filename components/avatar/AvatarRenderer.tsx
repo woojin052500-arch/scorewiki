@@ -16,6 +16,7 @@ export interface AvatarConfig {
   eye_style: 'default' | 'sharp' | 'soft' | 'cat'
   eye_color: string
   eyeshadow_color: string
+  eyebrow_style: 'default' | 'thick' | 'thin' | 'arch'
   mouth_style: 'natural' | 'smile' | 'pout'
   lip_color: string
   outfit_top: 'basic' | 'tube' | 'off_shoulder' | 'hoodie' | 'uniform' | 'dress'
@@ -31,6 +32,7 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   face_shape: 'oval',
   hair_style: 'long', hair_color: '#6B3A2A', hair_highlight: '#C8935A',
   eye_style: 'default', eye_color: '#3D2B1F', eyeshadow_color: '#C084A0',
+  eyebrow_style: 'default',
   mouth_style: 'natural', lip_color: '#D4617A',
   outfit_top: 'off_shoulder', outfit_color: '#1a1a1a',
   accessory: 'necklace', accessory_color: '#C0C0C0',
@@ -330,10 +332,6 @@ export default function AvatarRenderer({ config, size=320, showBg=true }: Props)
           const hTop = faceCY - faceH*0.48
           const hSide = faceW*0.52 + W*0.02
 
-          const hairBack = (extraPath: string) => (
-            <path d={extraPath} fill={`url(#${uid}hr)`}/>
-          )
-
           switch(config.hair_style) {
             case 'long': return (
               <g>
@@ -470,7 +468,6 @@ export default function AvatarRenderer({ config, size=320, showBg=true }: Props)
           const hTop = faceCY - faceH*0.5
           const hSide = faceW*0.52
 
-          // Common bang shapes per style
           const renderBangs = (style: string) => {
             switch(style) {
               case 'long': return (
@@ -702,6 +699,30 @@ export default function AvatarRenderer({ config, size=320, showBg=true }: Props)
           const bw = eyeW*0.95
           const bcol = config.hair_color === '#e8e8e8' ? '#888' : dk(config.hair_color, 5)
           switch(config.eyebrow_style) {
+            case 'thick': return (
+              <path key={side}
+                d={side===-1
+                  ? `M${ex-bw} ${browY+4} Q${ex-bw*0.1} ${browY-eyeH*1.1} ${ex+bw*0.6} ${browY+3}`
+                  : `M${ex-bw*0.6} ${browY+3} Q${ex+bw*0.1} ${browY-eyeH*1.1} ${ex+bw} ${browY+4}`}
+                fill="none" stroke={bcol}
+                strokeWidth={W*0.032} strokeLinecap="round"/>
+            )
+            case 'thin': return (
+              <path key={side}
+                d={side===-1
+                  ? `M${ex-bw} ${browY+2} Q${ex-bw*0.1} ${browY-eyeH*0.7} ${ex+bw*0.6} ${browY+1}`
+                  : `M${ex-bw*0.6} ${browY+1} Q${ex+bw*0.1} ${browY-eyeH*0.7} ${ex+bw} ${browY+2}`}
+                fill="none" stroke={bcol}
+                strokeWidth={W*0.012} strokeLinecap="round"/>
+            )
+            case 'arch': return (
+              <path key={side}
+                d={side===-1
+                  ? `M${ex-bw} ${browY+5} Q${ex-bw*0.3} ${browY-eyeH*1.4} ${ex+bw*0.6} ${browY+4}`
+                  : `M${ex-bw*0.6} ${browY+4} Q${ex+bw*0.3} ${browY-eyeH*1.4} ${ex+bw} ${browY+5}`}
+                fill="none" stroke={bcol}
+                strokeWidth={W*0.022} strokeLinecap="round"/>
+            )
             default: return (
               <path key={side}
                 d={side===-1
@@ -716,10 +737,9 @@ export default function AvatarRenderer({ config, size=320, showBg=true }: Props)
         {/* ── EYES ── */}
         {[-1,1].map(side=>{
           const ex = cx + side*eyeGap
-          const sw2 = eyeW   // half-width of eye
-          const sh  = eyeH   // height
+          const sw2 = eyeW
+          const sh  = eyeH
 
-          // Eye shadow gradient area
           const esY = browY + eyeH*0.5
           const esH = eyeY - esY + sh*0.6
 
@@ -808,7 +828,6 @@ export default function AvatarRenderer({ config, size=320, showBg=true }: Props)
         {(() => {
           const noseX = cx
           const noseW = faceW*0.12
-          // Nose bridge subtle shadow
           return (
             <g>
               <path d={`M${noseX-noseW*0.5} ${faceCY-faceH*0.05}

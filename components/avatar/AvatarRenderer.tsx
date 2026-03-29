@@ -1,6 +1,6 @@
 'use client'
-// AvatarRenderer — Zepeto-style SVG character
-// Big head, large sparkle eyes, chubby cheeks, cute proportions
+// AvatarRenderer — Semi-realistic Zepeto/anime style
+// Layered gradients, hair highlights, eye makeup, lip gloss, skin shading
 
 import React from 'react'
 
@@ -9,26 +9,32 @@ export interface AvatarConfig {
   bg_value: string
   bg_object: 'none' | 'stars' | 'hearts' | 'books' | 'confetti' | 'clouds'
   skin_color: string
-  face_shape: 'round' | 'oval' | 'square'
-  hair_style: 'default' | 'short' | 'long' | 'wavy' | 'bob' | 'spiky' | 'bun'
+  face_shape: 'oval' | 'round' | 'heart'
+  hair_style: 'long' | 'short' | 'wavy' | 'bob' | 'ponytail' | 'twintail' | 'bun'
   hair_color: string
-  eye_style: 'default' | 'round' | 'sharp' | 'sleepy' | 'wink'
-  eyebrow_style: 'default' | 'thick' | 'thin' | 'arch'
-  mouth_style: 'default' | 'smile' | 'smirk' | 'open'
-  outfit_top: 'basic' | 'hoodie' | 'shirt' | 'jacket' | 'dress' | 'uniform'
+  hair_highlight: string
+  eye_style: 'default' | 'sharp' | 'soft' | 'cat'
+  eye_color: string
+  eyeshadow_color: string
+  mouth_style: 'natural' | 'smile' | 'pout'
+  lip_color: string
+  outfit_top: 'basic' | 'tube' | 'off_shoulder' | 'hoodie' | 'uniform' | 'dress'
   outfit_color: string
-  accessory: 'none' | 'glasses' | 'sunglasses' | 'hat' | 'cap' | 'headband' | 'earring'
+  accessory: 'none' | 'glasses' | 'earring' | 'necklace' | 'headband' | 'beret'
   accessory_color: string
+  blush_color: string
 }
 
 export const DEFAULT_AVATAR: AvatarConfig = {
-  bg_type: 'solid', bg_value: '#c8f0e8', bg_object: 'none',
-  skin_color: '#FDDBB4', face_shape: 'round',
-  hair_style: 'default', hair_color: '#1a1a1a',
-  eye_style: 'default', eyebrow_style: 'default',
-  mouth_style: 'smile',
-  outfit_top: 'basic', outfit_color: '#3182f6',
-  accessory: 'none', accessory_color: '#ffd700',
+  bg_type: 'gradient', bg_value: '#d4e8f0', bg_object: 'none',
+  skin_color: '#F5D5C0',
+  face_shape: 'oval',
+  hair_style: 'long', hair_color: '#6B3A2A', hair_highlight: '#C8935A',
+  eye_style: 'default', eye_color: '#3D2B1F', eyeshadow_color: '#C084A0',
+  mouth_style: 'natural', lip_color: '#D4617A',
+  outfit_top: 'off_shoulder', outfit_color: '#1a1a1a',
+  accessory: 'necklace', accessory_color: '#C0C0C0',
+  blush_color: '#F4A0B0',
 }
 
 interface Props {
@@ -37,704 +43,889 @@ interface Props {
   showBg?: boolean
 }
 
-// ── Color helpers ──
-function hexToRgb(hex: string) {
-  const h = hex.replace('#', '')
-  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h
-  const n = parseInt(full, 16)
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 }
+function hex(h: string) {
+  const c = h.replace('#','')
+  const f = c.length===3 ? c.split('').map(x=>x+x).join('') : c
+  const n = parseInt(f,16)
+  return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 }
 }
-function darken(hex: string, amt: number) {
-  try {
-    const { r, g, b } = hexToRgb(hex)
-    const c = (v: number) => Math.max(0, Math.min(255, v - amt)).toString(16).padStart(2, '0')
-    return `#${c(r)}${c(g)}${c(b)}`
-  } catch { return hex }
+function dk(h: string, a: number) {
+  try { const {r,g,b}=hex(h); const v=(x:number)=>Math.max(0,x-a).toString(16).padStart(2,'0'); return `#${v(r)}${v(g)}${v(b)}` } catch{return h}
 }
-function lighten(hex: string, amt: number) {
-  try {
-    const { r, g, b } = hexToRgb(hex)
-    const c = (v: number) => Math.max(0, Math.min(255, v + amt)).toString(16).padStart(2, '0')
-    return `#${c(r)}${c(g)}${c(b)}`
-  } catch { return hex }
+function lt(h: string, a: number) {
+  try { const {r,g,b}=hex(h); const v=(x:number)=>Math.min(255,x+a).toString(16).padStart(2,'0'); return `#${v(r)}${v(g)}${v(b)}` } catch{return h}
 }
-function alpha(hex: string, a: number) {
-  try {
-    const { r, g, b } = hexToRgb(hex)
-    return `rgba(${r},${g},${b},${a})`
-  } catch { return hex }
+function rgba(h: string, a: number) {
+  try { const {r,g,b}=hex(h); return `rgba(${r},${g},${b},${a})` } catch{return h}
 }
 
-export default function AvatarRenderer({ config, size = 280, showBg = true }: Props) {
-  const W = size
-  const H = size
+export default function AvatarRenderer({ config, size=320, showBg=true }: Props) {
+  const W = size, H = size
+  const cx = W/2
+  const uid = Math.random().toString(36).slice(2,7)
 
-  // ── Layout constants (Zepeto proportions) ──
-  const cx = W / 2
-  // Head: large, centered high up
-  const headCY = H * 0.35
-  const headRX = W * 0.28
-  const headRY = config.face_shape === 'oval' ? W * 0.32 : config.face_shape === 'square' ? W * 0.27 : W * 0.29
+  // Layout — realistic proportions
+  const faceW  = W * 0.52
+  const faceH  = H * 0.60
+  const faceCX = cx
+  const faceCY = H * 0.40
+  const jawY   = faceCY + faceH * 0.48
 
-  // Body top starts just below head
-  const bodyTop = headCY + headRY * 0.7
-  const bodyW   = W * 0.44
-  const bodyH   = H * 0.28
-  const bodyX   = cx - bodyW / 2
+  // Eye positions
+  const eyeY    = faceCY - faceH * 0.08
+  const eyeGap  = faceW  * 0.28
+  const eyeW    = faceW  * 0.22
+  const eyeH    = faceH  * 0.10
 
-  // Leg
-  const legTop  = bodyTop + bodyH
-  const legW    = bodyW * 0.37
-  const legH    = H * 0.13
-
-  // ── Eyes (Zepeto: big, oval with sparkle) ──
-  const eyeSpacing = headRX * 0.5
-  const eyeCY      = headCY + headRY * 0.06
-  const eyeRX      = headRX * 0.22  // wide
-  const eyeRY      = headRY * 0.21  // tall
-
-  // ── Eyebrows ──
-  const browY = eyeCY - eyeRY - headRY * 0.07
-
-  // ── Nose (tiny dots) ──
-  const noseY = headCY + headRY * 0.28
-
-  // ── Mouth ──
-  const mouthY = headCY + headRY * 0.52
-
-  // ── Cheek blush ──
-  const cheekX = headRX * 0.72
-  const cheekY = headCY + headRY * 0.22
-
-  const id = `av${Math.random().toString(36).slice(2, 6)}` // unique grad id
+  // Nose
+  const noseY = faceCY + faceH * 0.18
+  // Lips
+  const lipY  = faceCY + faceH * 0.36
+  // Brow
+  const browY = eyeY - eyeH * 1.6
 
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}
-      style={{ display: 'block', borderRadius: W * 0.1 }}>
+      style={{ display:'block', borderRadius: W*0.08 }}>
       <defs>
-        {/* Background gradient */}
-        <linearGradient id={`${id}bg`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={config.bg_value} />
-          <stop offset="100%" stopColor={lighten(config.bg_value, 30)} />
+        {/* BG */}
+        <linearGradient id={`${uid}bg`} x1="0%" y1="0%" x2="60%" y2="100%">
+          <stop offset="0%" stopColor={lt(config.bg_value, 35)}/>
+          <stop offset="100%" stopColor={dk(config.bg_value, 10)}/>
         </linearGradient>
-        {/* Skin shading */}
-        <radialGradient id={`${id}skin`} cx="45%" cy="38%" r="60%">
-          <stop offset="0%" stopColor={lighten(config.skin_color, 18)} />
-          <stop offset="100%" stopColor={darken(config.skin_color, 8)} />
+        {/* Skin */}
+        <radialGradient id={`${uid}sk`} cx="42%" cy="36%" r="62%">
+          <stop offset="0%" stopColor={lt(config.skin_color,22)}/>
+          <stop offset="60%" stopColor={config.skin_color}/>
+          <stop offset="100%" stopColor={dk(config.skin_color,18)}/>
         </radialGradient>
-        {/* Eye iris */}
-        <radialGradient id={`${id}iris`} cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#3a2000" />
-          <stop offset="100%" stopColor="#1a0a00" />
+        {/* Skin shadow (sides of face) */}
+        <radialGradient id={`${uid}sks`} cx="50%" cy="50%" r="50%">
+          <stop offset="60%" stopColor="transparent"/>
+          <stop offset="100%" stopColor={rgba(dk(config.skin_color,30),0.35)}/>
         </radialGradient>
-        {/* Body shading */}
-        <linearGradient id={`${id}body`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={lighten(config.outfit_color, 20)} />
-          <stop offset="100%" stopColor={darken(config.outfit_color, 15)} />
+        {/* Hair base */}
+        <linearGradient id={`${uid}hr`} x1="30%" y1="0%" x2="70%" y2="100%">
+          <stop offset="0%" stopColor={lt(config.hair_color,18)}/>
+          <stop offset="40%" stopColor={config.hair_color}/>
+          <stop offset="100%" stopColor={dk(config.hair_color,25)}/>
         </linearGradient>
-        {/* Clip for avatar card */}
-        <clipPath id={`${id}clip`}>
-          <rect width={W} height={H} rx={W * 0.1} />
+        {/* Hair highlight */}
+        <linearGradient id={`${uid}hh`} x1="0%" y1="0%" x2="80%" y2="50%">
+          <stop offset="0%" stopColor={rgba(config.hair_highlight,0.85)}/>
+          <stop offset="50%" stopColor={rgba(lt(config.hair_highlight,20),0.4)}/>
+          <stop offset="100%" stopColor="transparent"/>
+        </linearGradient>
+        {/* Iris */}
+        <radialGradient id={`${uid}ir`} cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stopColor={lt(config.eye_color,35)}/>
+          <stop offset="45%" stopColor={config.eye_color}/>
+          <stop offset="100%" stopColor={dk(config.eye_color,20)}/>
+        </radialGradient>
+        {/* Eye shadow */}
+        <linearGradient id={`${uid}es`} x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor={rgba(config.eyeshadow_color,0.7)}/>
+          <stop offset="100%" stopColor="transparent"/>
+        </linearGradient>
+        {/* Lip */}
+        <linearGradient id={`${uid}lp`} x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor={lt(config.lip_color,15)}/>
+          <stop offset="50%" stopColor={config.lip_color}/>
+          <stop offset="100%" stopColor={dk(config.lip_color,20)}/>
+        </linearGradient>
+        {/* Lip gloss */}
+        <linearGradient id={`${uid}lg`} x1="30%" y1="0%" x2="70%" y2="100%">
+          <stop offset="0%" stopColor={rgba('#fff',0.55)}/>
+          <stop offset="100%" stopColor="transparent"/>
+        </linearGradient>
+        {/* Body */}
+        <linearGradient id={`${uid}bd`} x1="30%" y1="0%" x2="70%" y2="100%">
+          <stop offset="0%" stopColor={lt(config.outfit_color,20)}/>
+          <stop offset="100%" stopColor={dk(config.outfit_color,20)}/>
+        </linearGradient>
+        {/* Neck / chest skin */}
+        <linearGradient id={`${uid}ns`} x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor={config.skin_color}/>
+          <stop offset="100%" stopColor={dk(config.skin_color,12)}/>
+        </linearGradient>
+        {/* Clip */}
+        <clipPath id={`${uid}cl`}>
+          <rect width={W} height={H} rx={W*0.08}/>
         </clipPath>
       </defs>
 
-      <g clipPath={`url(#${id}clip)`}>
+      <g clipPath={`url(#${uid}cl)`}>
 
         {/* ── BACKGROUND ── */}
         {showBg && (
           <rect width={W} height={H}
-            fill={config.bg_type === 'gradient' ? `url(#${id}bg)` : config.bg_value} />
+            fill={config.bg_type==='gradient' ? `url(#${uid}bg)` : config.bg_value}/>
         )}
 
-        {/* Background objects */}
-        {showBg && config.bg_object === 'stars' && (
-          <g opacity={0.45}>
-            {[[0.12,0.1],[0.85,0.08],[0.88,0.78],[0.07,0.82],[0.5,0.92],[0.7,0.5]].map(([x,y],i)=>(
-              <text key={i} x={x*W} y={y*H} fontSize={W*0.06} textAnchor="middle" fill="#f59e0b">★</text>
-            ))}
-          </g>
-        )}
-        {showBg && config.bg_object === 'hearts' && (
-          <g opacity={0.4}>
-            {[[0.1,0.1],[0.88,0.12],[0.9,0.8],[0.08,0.85],[0.5,0.93]].map(([x,y],i)=>(
-              <text key={i} x={x*W} y={y*H} fontSize={W*0.065} textAnchor="middle" fill="#f43f5e">♥</text>
-            ))}
-          </g>
-        )}
-        {showBg && config.bg_object === 'clouds' && (
-          <g opacity={0.3}>
-            {[[0.18,0.1],[0.72,0.07]].map(([x,y],i)=>{
-              const bx=x*W, by=y*H, r=W*0.07
-              return <g key={i}>
-                <circle cx={bx} cy={by} r={r} fill="#fff"/>
-                <circle cx={bx+r*0.9} cy={by+r*0.2} r={r*0.8} fill="#fff"/>
-                <circle cx={bx-r*0.8} cy={by+r*0.2} r={r*0.7} fill="#fff"/>
-              </g>
-            })}
-          </g>
-        )}
-        {showBg && config.bg_object === 'confetti' && (
-          <g>
-            {['#f43f5e','#f59e0b','#3b82f6','#10b981','#8b5cf6','#ec4899'].map((col,i)=>{
-              const pts = [[0.12,0.08],[0.82,0.1],[0.9,0.7],[0.08,0.75],[0.45,0.9],[0.62,0.14]]
-              return <rect key={i} x={pts[i][0]*W-3} y={pts[i][1]*H-4} width={6} height={10}
-                fill={col} opacity={0.6} rx={1}
-                transform={`rotate(${i*40+15}, ${pts[i][0]*W}, ${pts[i][1]*H})`}/>
-            })}
-          </g>
-        )}
+        {/* BG Object */}
+        {showBg && config.bg_object==='stars' && [
+          [0.1,0.08],[0.88,0.06],[0.92,0.8],[0.05,0.85],[0.5,0.94]
+        ].map(([x,y],i)=>(
+          <text key={i} x={x*W} y={y*H} fontSize={W*0.05} textAnchor="middle"
+            fill="#f8cc5a" opacity={0.4}>★</text>
+        ))}
+        {showBg && config.bg_object==='hearts' && [
+          [0.08,0.1],[0.9,0.08],[0.92,0.82],[0.06,0.86],[0.5,0.95]
+        ].map(([x,y],i)=>(
+          <text key={i} x={x*W} y={y*H} fontSize={W*0.055} textAnchor="middle"
+            fill="#f87171" opacity={0.35}>♥</text>
+        ))}
 
-        {/* ── SHADOW (subtle ground shadow) ── */}
-        <ellipse cx={cx} cy={H*0.93} rx={W*0.22} ry={H*0.025}
-          fill="rgba(0,0,0,0.08)" />
-
-        {/* ── LEGS ── */}
-        {/* Left leg */}
-        <rect x={cx - legW*1.05} y={legTop} width={legW} height={legH}
-          rx={legW*0.35} fill={darken(config.outfit_color, 35)} />
-        {/* Right leg */}
-        <rect x={cx + legW*0.05} y={legTop} width={legW} height={legH}
-          rx={legW*0.35} fill={darken(config.outfit_color, 35)} />
-        {/* Left shoe */}
-        <ellipse cx={cx - legW*0.55} cy={legTop+legH} rx={legW*0.55} ry={legH*0.22}
-          fill="#222" />
-        {/* Right shoe */}
-        <ellipse cx={cx + legW*0.55} cy={legTop+legH} rx={legW*0.55} ry={legH*0.22}
-          fill="#222" />
-
-        {/* ── BODY ── */}
+        {/* ── SHOULDERS / BODY ── */}
         {(() => {
+          const shoulderY = jawY + H*0.04
+          const bodyBottom = H*0.98
+          const sw = W*0.7  // shoulder width
+          const neckW = W*0.14
+
+          const neck = (
+            <path d={`M${cx-neckW*0.5} ${jawY+H*0.01}
+              L${cx-neckW*0.45} ${shoulderY+H*0.06}
+              L${cx+neckW*0.45} ${shoulderY+H*0.06}
+              L${cx+neckW*0.5} ${jawY+H*0.01} Z`}
+              fill={`url(#${uid}ns)`}/>
+          )
+
           switch(config.outfit_top) {
+            case 'off_shoulder': return (
+              <g>
+                {/* Chest / décolletage skin */}
+                <path d={`
+                  M${cx-sw*0.5} ${shoulderY+H*0.04}
+                  Q${cx-sw*0.42} ${shoulderY}
+                  ${cx-neckW*0.7} ${shoulderY+H*0.06}
+                  L${cx+neckW*0.7} ${shoulderY+H*0.06}
+                  Q${cx+sw*0.42} ${shoulderY}
+                  ${cx+sw*0.5} ${shoulderY+H*0.04}
+                  L${cx+sw*0.52} ${bodyBottom}
+                  L${cx-sw*0.52} ${bodyBottom} Z`}
+                  fill={`url(#${uid}ns)`}/>
+                {/* Collarbone subtle lines */}
+                <path d={`M${cx-neckW*0.5} ${shoulderY+H*0.065}
+                  Q${cx-sw*0.25} ${shoulderY+H*0.04}
+                  ${cx-sw*0.48} ${shoulderY+H*0.055}`}
+                  fill="none" stroke={rgba(dk(config.skin_color,25),0.3)}
+                  strokeWidth={W*0.008} strokeLinecap="round"/>
+                <path d={`M${cx+neckW*0.5} ${shoulderY+H*0.065}
+                  Q${cx+sw*0.25} ${shoulderY+H*0.04}
+                  ${cx+sw*0.48} ${shoulderY+H*0.055}`}
+                  fill="none" stroke={rgba(dk(config.skin_color,25),0.3)}
+                  strokeWidth={W*0.008} strokeLinecap="round"/>
+                {/* Outfit — off-shoulder top */}
+                <path d={`
+                  M${cx-sw*0.52} ${shoulderY+H*0.18}
+                  L${cx-sw*0.52} ${bodyBottom}
+                  L${cx+sw*0.52} ${bodyBottom}
+                  L${cx+sw*0.52} ${shoulderY+H*0.18}
+                  Q${cx+sw*0.3} ${shoulderY+H*0.12}
+                  ${cx+neckW*0.8} ${shoulderY+H*0.16}
+                  Q${cx} ${shoulderY+H*0.17}
+                  ${cx-neckW*0.8} ${shoulderY+H*0.16}
+                  Q${cx-sw*0.3} ${shoulderY+H*0.12}
+                  ${cx-sw*0.52} ${shoulderY+H*0.18} Z`}
+                  fill={`url(#${uid}bd)`}/>
+                {/* Ruched neckline detail */}
+                <path d={`M${cx-neckW*0.8} ${shoulderY+H*0.16}
+                  Q${cx} ${shoulderY+H*0.21}
+                  ${cx+neckW*0.8} ${shoulderY+H*0.16}`}
+                  fill="none" stroke={rgba('#fff',0.2)} strokeWidth={W*0.008}/>
+                {/* Bow/tie detail */}
+                <path d={`M${cx-W*0.04} ${shoulderY+H*0.2}
+                  L${cx-W*0.01} ${shoulderY+H*0.23}
+                  L${cx-W*0.04} ${shoulderY+H*0.26} Z`}
+                  fill="white" opacity={0.7}/>
+                <path d={`M${cx+W*0.04} ${shoulderY+H*0.2}
+                  L${cx+W*0.01} ${shoulderY+H*0.23}
+                  L${cx+W*0.04} ${shoulderY+H*0.26} Z`}
+                  fill="white" opacity={0.7}/>
+                {neck}
+              </g>
+            )
+            case 'tube': return (
+              <g>
+                <path d={`M${cx-sw*0.46} ${shoulderY+H*0.1}
+                  L${cx-sw*0.5} ${bodyBottom}
+                  L${cx+sw*0.5} ${bodyBottom}
+                  L${cx+sw*0.46} ${shoulderY+H*0.1}
+                  Q${cx} ${shoulderY+H*0.07}
+                  ${cx-sw*0.46} ${shoulderY+H*0.1} Z`}
+                  fill={`url(#${uid}bd)`}/>
+                {/* Skin above tube */}
+                <path d={`M${cx-sw*0.5} ${shoulderY}
+                  Q${cx-sw*0.4} ${shoulderY-H*0.02}
+                  ${cx-neckW*0.6} ${shoulderY+H*0.08}
+                  L${cx+neckW*0.6} ${shoulderY+H*0.08}
+                  Q${cx+sw*0.4} ${shoulderY-H*0.02}
+                  ${cx+sw*0.5} ${shoulderY} Z`}
+                  fill={`url(#${uid}ns)`}/>
+                {neck}
+              </g>
+            )
             case 'hoodie': return (
               <g>
-                {/* Main body */}
-                <path d={`M${bodyX} ${legTop} L${bodyX} ${bodyTop+bodyH*0.15}
-                  Q${bodyX} ${bodyTop} ${cx} ${bodyTop}
-                  Q${bodyX+bodyW} ${bodyTop} ${bodyX+bodyW} ${bodyTop+bodyH*0.15}
-                  L${bodyX+bodyW} ${legTop} Z`}
-                  fill={`url(#${id}body)`} />
-                {/* Hood outline */}
-                <path d={`M${cx-headRX*0.55} ${bodyTop+headRY*0.1}
-                  Q${cx-headRX*0.9} ${bodyTop-headRY*0.12}
-                  ${cx} ${bodyTop-headRY*0.06}
-                  Q${cx+headRX*0.9} ${bodyTop-headRY*0.12}
-                  ${cx+headRX*0.55} ${bodyTop+headRY*0.1}`}
-                  fill={darken(config.outfit_color, 22)} />
-                {/* Pocket */}
-                <rect x={cx-W*0.09} y={bodyTop+bodyH*0.48}
-                  width={W*0.18} height={H*0.1} rx={W*0.025}
-                  fill={darken(config.outfit_color, 18)} />
-                {/* Arms */}
-                <rect x={bodyX-W*0.07} y={bodyTop+bodyH*0.08}
-                  width={W*0.09} height={bodyH*0.75} rx={W*0.04}
-                  fill={darken(config.outfit_color, 10)} />
-                <rect x={bodyX+bodyW-W*0.02} y={bodyTop+bodyH*0.08}
-                  width={W*0.09} height={bodyH*0.75} rx={W*0.04}
-                  fill={darken(config.outfit_color, 10)} />
-                {/* Hands */}
-                <ellipse cx={bodyX-W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-                <ellipse cx={bodyX+bodyW+W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
+                <path d={`M${cx-sw*0.55} ${shoulderY+H*0.02}
+                  L${cx-sw*0.58} ${bodyBottom}
+                  L${cx+sw*0.58} ${bodyBottom}
+                  L${cx+sw*0.55} ${shoulderY+H*0.02}
+                  Q${cx+sw*0.3} ${shoulderY-H*0.01}
+                  ${cx+neckW*0.7} ${shoulderY+H*0.08}
+                  Q${cx} ${shoulderY+H*0.1}
+                  ${cx-neckW*0.7} ${shoulderY+H*0.08}
+                  Q${cx-sw*0.3} ${shoulderY-H*0.01}
+                  ${cx-sw*0.55} ${shoulderY+H*0.02} Z`}
+                  fill={`url(#${uid}bd)`}/>
+                <rect x={cx-W*0.1} y={shoulderY+H*0.45}
+                  width={W*0.2} height={H*0.12} rx={W*0.025}
+                  fill={dk(config.outfit_color,20)}/>
+                {neck}
               </g>
             )
             case 'uniform': return (
               <g>
-                <path d={`M${bodyX} ${legTop} L${bodyX} ${bodyTop}
-                  L${bodyX+bodyW} ${bodyTop} L${bodyX+bodyW} ${legTop} Z`}
-                  fill="#1e40af" />
-                {/* White shirt visible at center */}
-                <path d={`M${cx-W*0.07} ${bodyTop} L${cx-W*0.05} ${legTop}
-                  L${cx+W*0.05} ${legTop} L${cx+W*0.07} ${bodyTop} Z`}
-                  fill="#f8fafc" />
-                {/* Tie */}
-                <path d={`M${cx-W*0.02} ${bodyTop+H*0.01}
-                  L${cx+W*0.02} ${bodyTop+H*0.01}
-                  L${cx+W*0.025} ${bodyTop+bodyH*0.55}
-                  L${cx} ${bodyTop+bodyH*0.65}
-                  L${cx-W*0.025} ${bodyTop+bodyH*0.55} Z`}
-                  fill="#dc2626" />
-                {/* Jacket lapels */}
-                <path d={`M${cx-W*0.07} ${bodyTop} L${cx} ${bodyTop+bodyH*0.2}
-                  L${cx-W*0.12} ${bodyTop+bodyH*0.4} L${bodyX} ${bodyTop} Z`}
-                  fill="#1e40af" />
-                <path d={`M${cx+W*0.07} ${bodyTop} L${cx} ${bodyTop+bodyH*0.2}
-                  L${cx+W*0.12} ${bodyTop+bodyH*0.4} L${bodyX+bodyW} ${bodyTop} Z`}
-                  fill="#1e40af" />
-                {/* Arms */}
-                <rect x={bodyX-W*0.07} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill="#1e40af" />
-                <rect x={bodyX+bodyW-W*0.02} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill="#1e40af" />
-                <ellipse cx={bodyX-W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-                <ellipse cx={bodyX+bodyW+W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
+                <path d={`M${cx-sw*0.52} ${shoulderY}
+                  L${cx-sw*0.52} ${bodyBottom}
+                  L${cx+sw*0.52} ${bodyBottom}
+                  L${cx+sw*0.52} ${shoulderY} Z`}
+                  fill="#1e3a8a"/>
+                {/* White shirt */}
+                <path d={`M${cx-W*0.07} ${shoulderY+H*0.02}
+                  L${cx-W*0.05} ${bodyBottom}
+                  L${cx+W*0.05} ${bodyBottom}
+                  L${cx+W*0.07} ${shoulderY+H*0.02} Z`}
+                  fill="#f8fafc"/>
+                {/* Ribbon */}
+                <path d={`M${cx-W*0.05} ${shoulderY+H*0.05}
+                  L${cx} ${shoulderY+H*0.1}
+                  L${cx+W*0.05} ${shoulderY+H*0.05}
+                  L${cx+W*0.02} ${shoulderY+H*0.18}
+                  L${cx} ${shoulderY+H*0.2}
+                  L${cx-W*0.02} ${shoulderY+H*0.18} Z`}
+                  fill="#dc2626"/>
+                {neck}
               </g>
             )
-            case 'dress': return (
+            default: return (
               <g>
-                <path d={`M${cx-W*0.15} ${bodyTop}
-                  L${cx-W*0.27} ${legTop}
-                  L${cx+W*0.27} ${legTop}
-                  L${cx+W*0.15} ${bodyTop} Z`}
-                  fill={`url(#${id}body)`} />
-                {/* Neckline */}
-                <path d={`M${cx-W*0.08} ${bodyTop} Q${cx} ${bodyTop+H*0.03} ${cx+W*0.08} ${bodyTop}`}
-                  fill="none" stroke={darken(config.outfit_color, 25)} strokeWidth={W*0.008} />
-                {/* Bow */}
-                <path d={`M${cx-W*0.07} ${bodyTop+H*0.02} L${cx-W*0.02} ${bodyTop+H*0.05} L${cx-W*0.07} ${bodyTop+H*0.08} Z`}
-                  fill={darken(config.outfit_color, 20)} />
-                <path d={`M${cx+W*0.07} ${bodyTop+H*0.02} L${cx+W*0.02} ${bodyTop+H*0.05} L${cx+W*0.07} ${bodyTop+H*0.08} Z`}
-                  fill={darken(config.outfit_color, 20)} />
-                <circle cx={cx} cy={bodyTop+H*0.05} r={W*0.02} fill={darken(config.outfit_color, 15)} />
-                {/* Arms */}
-                <rect x={cx-W*0.265} y={bodyTop+bodyH*0.05} width={W*0.09} height={bodyH*0.6}
-                  rx={W*0.04} fill={darken(config.outfit_color, 10)} />
-                <rect x={cx+W*0.175} y={bodyTop+bodyH*0.05} width={W*0.09} height={bodyH*0.6}
-                  rx={W*0.04} fill={darken(config.outfit_color, 10)} />
-                <ellipse cx={cx-W*0.22} cy={bodyTop+bodyH*0.7}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-                <ellipse cx={cx+W*0.22} cy={bodyTop+bodyH*0.7}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-              </g>
-            )
-            case 'jacket': return (
-              <g>
-                <path d={`M${bodyX} ${legTop} L${bodyX} ${bodyTop}
-                  L${bodyX+bodyW} ${bodyTop} L${bodyX+bodyW} ${legTop} Z`}
-                  fill={`url(#${id}body)`} />
-                {/* Inside shirt */}
-                <rect x={cx-W*0.06} y={bodyTop} width={W*0.12} height={bodyH}
-                  fill={lighten(config.outfit_color, 50)} rx={W*0.01} />
-                {/* Lapels */}
-                <path d={`M${cx-W*0.06} ${bodyTop} L${cx-W*0.14} ${bodyTop+bodyH*0.45}
-                  L${bodyX} ${bodyTop} Z`} fill={darken(config.outfit_color, 20)} />
-                <path d={`M${cx+W*0.06} ${bodyTop} L${cx+W*0.14} ${bodyTop+bodyH*0.45}
-                  L${bodyX+bodyW} ${bodyTop} Z`} fill={darken(config.outfit_color, 20)} />
-                {/* Buttons */}
-                {[0.25,0.5,0.75].map((t,i)=>(
-                  <circle key={i} cx={cx} cy={bodyTop+bodyH*t} r={W*0.018}
-                    fill={darken(config.outfit_color, 35)} />
-                ))}
-                <rect x={bodyX-W*0.07} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill={darken(config.outfit_color, 10)} />
-                <rect x={bodyX+bodyW-W*0.02} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill={darken(config.outfit_color, 10)} />
-                <ellipse cx={bodyX-W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-                <ellipse cx={bodyX+bodyW+W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-              </g>
-            )
-            case 'shirt': return (
-              <g>
-                <path d={`M${bodyX} ${legTop} L${bodyX} ${bodyTop}
-                  L${bodyX+bodyW} ${bodyTop} L${bodyX+bodyW} ${legTop} Z`}
-                  fill={`url(#${id}body)`} />
-                {/* Collar */}
-                <path d={`M${cx-W*0.09} ${bodyTop} L${cx} ${bodyTop+H*0.04} L${cx+W*0.09} ${bodyTop} Z`}
-                  fill={lighten(config.outfit_color, 30)} />
-                {/* Buttons */}
-                {[0.2,0.45,0.7].map((t,i)=>(
-                  <circle key={i} cx={cx} cy={bodyTop+bodyH*t} r={W*0.015}
-                    fill={darken(config.outfit_color, 30)} />
-                ))}
-                <rect x={bodyX-W*0.07} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill={config.outfit_color} />
-                <rect x={bodyX+bodyW-W*0.02} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill={config.outfit_color} />
-                <ellipse cx={bodyX-W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-                <ellipse cx={bodyX+bodyW+W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-              </g>
-            )
-            default: return ( // basic
-              <g>
-                <path d={`M${bodyX} ${legTop} L${bodyX} ${bodyTop}
-                  L${bodyX+bodyW} ${bodyTop} L${bodyX+bodyW} ${legTop} Z`}
-                  fill={`url(#${id}body)`} rx={W*0.02} />
-                {/* Neckline curve */}
-                <path d={`M${cx-W*0.09} ${bodyTop} Q${cx} ${bodyTop+H*0.035} ${cx+W*0.09} ${bodyTop}`}
-                  fill="none" stroke={darken(config.outfit_color, 20)} strokeWidth={W*0.01} />
-                <rect x={bodyX-W*0.07} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill={config.outfit_color} />
-                <rect x={bodyX+bodyW-W*0.02} y={bodyTop+bodyH*0.08} width={W*0.09} height={bodyH*0.75}
-                  rx={W*0.04} fill={config.outfit_color} />
-                <ellipse cx={bodyX-W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
-                <ellipse cx={bodyX+bodyW+W*0.025} cy={bodyTop+bodyH*0.86}
-                  rx={W*0.055} ry={W*0.045} fill={`url(#${id}skin)`} />
+                <path d={`M${cx-sw*0.52} ${shoulderY}
+                  L${cx-sw*0.52} ${bodyBottom}
+                  L${cx+sw*0.52} ${bodyBottom}
+                  L${cx+sw*0.52} ${shoulderY}
+                  Q${cx} ${shoulderY+H*0.04}
+                  ${cx-sw*0.52} ${shoulderY} Z`}
+                  fill={`url(#${uid}bd)`}/>
+                {neck}
               </g>
             )
           }
         })()}
 
-        {/* ── NECK ── */}
-        <rect x={cx-W*0.07} y={headCY+headRY*0.82} width={W*0.14} height={headRY*0.2}
-          fill={`url(#${id}skin)`} />
-
-        {/* ── HAIR (back layer) ── */}
+        {/* ── HAIR (back / behind face) ── */}
         {(() => {
           const hc = config.hair_color
-          const hTop = headCY - headRY
+          const hTop = faceCY - faceH*0.48
+          const hSide = faceW*0.52 + W*0.02
+
+          const hairBack = (extraPath: string) => (
+            <path d={extraPath} fill={`url(#${uid}hr)`}/>
+          )
+
           switch(config.hair_style) {
             case 'long': return (
               <g>
-                {/* Long side strands */}
-                <rect x={cx-headRX-W*0.03} y={headCY-headRY*0.3}
-                  width={W*0.07} height={H*0.38} rx={W*0.035} fill={hc} />
-                <rect x={cx+headRX-W*0.04} y={headCY-headRY*0.3}
-                  width={W*0.07} height={H*0.38} rx={W*0.035} fill={hc} />
+                {/* Main long hair left */}
+                <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.35}
+                  Q${cx-hSide*1.1} ${faceCY+faceH*0.2}
+                  ${cx-hSide*0.95} ${faceCY+faceH*0.8}
+                  Q${cx-hSide*0.85} ${H*0.92}
+                  ${cx-hSide*0.5} ${H*0.98}
+                  L${cx-hSide*0.55} ${faceCY+faceH*0.5}
+                  Q${cx-hSide*0.6} ${faceCY}
+                  ${cx-hSide*0.55} ${faceCY-faceH*0.2} Z`}
+                  fill={`url(#${uid}hr)`}/>
+                {/* Main long hair right */}
+                <path d={`M${cx+hSide*0.9} ${faceCY-faceH*0.35}
+                  Q${cx+hSide*1.1} ${faceCY+faceH*0.2}
+                  ${cx+hSide*0.95} ${faceCY+faceH*0.8}
+                  Q${cx+hSide*0.85} ${H*0.92}
+                  ${cx+hSide*0.5} ${H*0.98}
+                  L${cx+hSide*0.55} ${faceCY+faceH*0.5}
+                  Q${cx+hSide*0.6} ${faceCY}
+                  ${cx+hSide*0.55} ${faceCY-faceH*0.2} Z`}
+                  fill={`url(#${uid}hr)`}/>
               </g>
             )
             case 'wavy': return (
               <g>
-                <path d={`M${cx-headRX-W*0.02} ${headCY}
-                  Q${cx-headRX-W*0.08} ${headCY+headRY*0.4}
-                  ${cx-headRX-W*0.01} ${headCY+headRY*0.9}
-                  Q${cx-headRX-W*0.09} ${headCY+headRY*1.4}
-                  ${cx-headRX} ${headCY+headRY*1.8}`}
-                  fill="none" stroke={hc} strokeWidth={W*0.065} strokeLinecap="round" />
-                <path d={`M${cx+headRX+W*0.02} ${headCY}
-                  Q${cx+headRX+W*0.08} ${headCY+headRY*0.4}
-                  ${cx+headRX+W*0.01} ${headCY+headRY*0.9}
-                  Q${cx+headRX+W*0.09} ${headCY+headRY*1.4}
-                  ${cx+headRX} ${headCY+headRY*1.8}`}
-                  fill="none" stroke={hc} strokeWidth={W*0.065} strokeLinecap="round" />
-              </g>
-            )
-            default: return null
-          }
-        })()}
-
-        {/* ── FACE ── */}
-        <ellipse cx={cx} cy={headCY} rx={headRX} ry={headRY}
-          fill={`url(#${id}skin)`}
-          stroke={darken(config.skin_color, 10)} strokeWidth={W*0.004} />
-
-        {/* ── HAIR (front layer) ── */}
-        {(() => {
-          const hc = config.hair_color
-          const hTop = headCY - headRY
-          switch(config.hair_style) {
-            case 'short': return (
-              <g>
-                {/* Cap shape */}
-                <path d={`M${cx-headRX*0.95} ${headCY-headRY*0.1}
-                  Q${cx-headRX*1.05} ${hTop-headRY*0.15}
-                  Q${cx} ${hTop-headRY*0.5}
-                  Q${cx+headRX*1.05} ${hTop-headRY*0.15}
-                  ${cx+headRX*0.95} ${headCY-headRY*0.1} Z`}
-                  fill={hc} />
-                {/* Side tufts */}
-                <rect x={cx-headRX-W*0.015} y={headCY-headRY*0.15}
-                  width={W*0.05} height={headRY*0.55} rx={W*0.025} fill={hc} />
-                <rect x={cx+headRX-W*0.035} y={headCY-headRY*0.15}
-                  width={W*0.05} height={headRY*0.55} rx={W*0.025} fill={hc} />
-              </g>
-            )
-            case 'long': return (
-              <g>
-                <path d={`M${cx-headRX*0.95} ${headCY-headRY*0.05}
-                  Q${cx-headRX*1.05} ${hTop-headRY*0.12}
-                  ${cx} ${hTop-headRY*0.45}
-                  Q${cx+headRX*1.05} ${hTop-headRY*0.12}
-                  ${cx+headRX*0.95} ${headCY-headRY*0.05} Z`}
-                  fill={hc} />
-                <rect x={cx-headRX-W*0.015} y={headCY-headRY*0.1}
-                  width={W*0.055} height={headRY*0.6} rx={W*0.027} fill={hc} />
-                <rect x={cx+headRX-W*0.04} y={headCY-headRY*0.1}
-                  width={W*0.055} height={headRY*0.6} rx={W*0.027} fill={hc} />
-              </g>
-            )
-            case 'wavy': return (
-              <g>
-                <path d={`M${cx-headRX*0.95} ${headCY-headRY*0.05}
-                  Q${cx-headRX} ${hTop-headRY*0.1}
-                  ${cx} ${hTop-headRY*0.42}
-                  Q${cx+headRX} ${hTop-headRY*0.1}
-                  ${cx+headRX*0.95} ${headCY-headRY*0.05} Z`}
-                  fill={hc} />
+                <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.3}
+                  Q${cx-hSide*1.15} ${faceCY+faceH*0.1}
+                  ${cx-hSide*0.9} ${faceCY+faceH*0.5}
+                  Q${cx-hSide*1.1} ${faceCY+faceH*0.9}
+                  ${cx-hSide*0.6} ${H*0.96}
+                  L${cx-hSide*0.55} ${faceCY+faceH*0.4}
+                  Q${cx-hSide*0.7} ${faceCY-faceH*0.1}
+                  ${cx-hSide*0.55} ${faceCY-faceH*0.25} Z`}
+                  fill={`url(#${uid}hr)`}/>
+                <path d={`M${cx+hSide*0.9} ${faceCY-faceH*0.3}
+                  Q${cx+hSide*1.15} ${faceCY+faceH*0.1}
+                  ${cx+hSide*0.9} ${faceCY+faceH*0.5}
+                  Q${cx+hSide*1.1} ${faceCY+faceH*0.9}
+                  ${cx+hSide*0.6} ${H*0.96}
+                  L${cx+hSide*0.55} ${faceCY+faceH*0.4}
+                  Q${cx+hSide*0.7} ${faceCY-faceH*0.1}
+                  ${cx+hSide*0.55} ${faceCY-faceH*0.25} Z`}
+                  fill={`url(#${uid}hr)`}/>
               </g>
             )
             case 'bob': return (
               <g>
-                <path d={`M${cx-headRX*0.95} ${headCY+headRY*0.5}
-                  L${cx-headRX*0.98} ${headCY-headRY*0.1}
-                  Q${cx} ${hTop-headRY*0.45}
-                  ${cx+headRX*0.98} ${headCY-headRY*0.1}
-                  L${cx+headRX*0.95} ${headCY+headRY*0.5}
-                  Q${cx} ${headCY+headRY*0.65} ${cx-headRX*0.95} ${headCY+headRY*0.5} Z`}
-                  fill={hc} />
-                {/* Bob ends */}
-                <rect x={cx-headRX-W*0.02} y={headCY-headRY*0.1}
-                  width={W*0.055} height={headRY*0.65} rx={W*0.027} fill={hc} />
-                <rect x={cx+headRX-W*0.035} y={headCY-headRY*0.1}
-                  width={W*0.055} height={headRY*0.65} rx={W*0.027} fill={hc} />
-              </g>
-            )
-            case 'spiky': return (
-              <g>
-                <ellipse cx={cx} cy={hTop+headRY*0.15} rx={headRX*0.9} ry={headRY*0.5} fill={hc} />
-                {/* Spikes */}
-                {[-0.55,-0.27,0,0.27,0.55].map((offset,i)=>(
-                  <path key={i}
-                    d={`M${cx+offset*headRX*1.6-W*0.025} ${hTop+headRY*0.1}
-                    L${cx+offset*headRX*1.5} ${hTop-headRY*(0.35+i%2*0.1)}
-                    L${cx+offset*headRX*1.6+W*0.025} ${hTop+headRY*0.1} Z`}
-                    fill={hc} />
-                ))}
-              </g>
-            )
-            case 'bun': return (
-              <g>
-                <path d={`M${cx-headRX*0.95} ${headCY-headRY*0.05}
-                  Q${cx} ${hTop-headRY*0.1}
-                  ${cx+headRX*0.95} ${headCY-headRY*0.05} Z`}
-                  fill={hc} />
-                {/* Bun */}
-                <circle cx={cx} cy={hTop-headRY*0.2} r={headRX*0.38} fill={hc} />
-                <circle cx={cx} cy={hTop-headRY*0.2} r={headRX*0.15}
-                  fill={lighten(hc, 18)} opacity={0.5} />
-                {/* Hair band */}
-                <ellipse cx={cx} cy={hTop+headRY*0.04} rx={headRX*0.42} ry={headRY*0.07}
-                  fill={darken(hc, 20)} />
-                <rect x={cx-headRX-W*0.015} y={headCY-headRY*0.05}
-                  width={W*0.05} height={headRY*0.5} rx={W*0.025} fill={hc} />
-                <rect x={cx+headRX-W*0.035} y={headCY-headRY*0.05}
-                  width={W*0.05} height={headRY*0.5} rx={W*0.025} fill={hc} />
+                <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.3}
+                  Q${cx-hSide*1.05} ${faceCY+faceH*0.1}
+                  ${cx-hSide*0.95} ${faceCY+faceH*0.45}
+                  L${cx-hSide*0.5} ${faceCY+faceH*0.5}
+                  L${cx-hSide*0.52} ${faceCY-faceH*0.2} Z`}
+                  fill={`url(#${uid}hr)`}/>
+                <path d={`M${cx+hSide*0.9} ${faceCY-faceH*0.3}
+                  Q${cx+hSide*1.05} ${faceCY+faceH*0.1}
+                  ${cx+hSide*0.95} ${faceCY+faceH*0.45}
+                  L${cx+hSide*0.5} ${faceCY+faceH*0.5}
+                  L${cx+hSide*0.52} ${faceCY-faceH*0.2} Z`}
+                  fill={`url(#${uid}hr)`}/>
               </g>
             )
             default: return (
               <g>
-                <path d={`M${cx-headRX*0.97} ${headCY}
-                  Q${cx-headRX*1.04} ${hTop-headRY*0.14}
-                  Q${cx} ${hTop-headRY*0.52}
-                  Q${cx+headRX*1.04} ${hTop-headRY*0.14}
-                  ${cx+headRX*0.97} ${headCY} Z`}
-                  fill={hc} />
-                {/* Side hair */}
-                <rect x={cx-headRX-W*0.015} y={headCY-headRY*0.08}
-                  width={W*0.05} height={headRY*0.45} rx={W*0.025} fill={hc} />
-                <rect x={cx+headRX-W*0.035} y={headCY-headRY*0.08}
-                  width={W*0.05} height={headRY*0.45} rx={W*0.025} fill={hc} />
+                <path d={`M${cx-hSide*0.88} ${faceCY-faceH*0.32}
+                  Q${cx-hSide*1.08} ${faceCY+faceH*0.15}
+                  ${cx-hSide*0.92} ${faceCY+faceH*0.75}
+                  L${cx-hSide*0.55} ${faceCY+faceH*0.5}
+                  Q${cx-hSide*0.58} ${faceCY}
+                  ${cx-hSide*0.54} ${faceCY-faceH*0.22} Z`}
+                  fill={`url(#${uid}hr)`}/>
+                <path d={`M${cx+hSide*0.88} ${faceCY-faceH*0.32}
+                  Q${cx+hSide*1.08} ${faceCY+faceH*0.15}
+                  ${cx+hSide*0.92} ${faceCY+faceH*0.75}
+                  L${cx+hSide*0.55} ${faceCY+faceH*0.5}
+                  Q${cx+hSide*0.58} ${faceCY}
+                  ${cx+hSide*0.54} ${faceCY-faceH*0.22} Z`}
+                  fill={`url(#${uid}hr)`}/>
               </g>
             )
           }
         })()}
 
-        {/* ── CHEEK BLUSH ── */}
-        <ellipse cx={cx-cheekX} cy={cheekY} rx={headRX*0.22} ry={headRY*0.13}
-          fill="#ffb3ba" opacity={0.45} />
-        <ellipse cx={cx+cheekX} cy={cheekY} rx={headRX*0.22} ry={headRY*0.13}
-          fill="#ffb3ba" opacity={0.45} />
-
-        {/* ── EYEBROWS ── */}
+        {/* ── FACE ── */}
         {(() => {
-          const browColor = config.hair_color === '#e8e8e8' ? '#aaa' : config.hair_color
-          switch(config.eyebrow_style) {
-            case 'thick': return (
-              <g>
-                <path d={`M${cx-eyeSpacing-eyeRX*0.9} ${browY+2}
-                  Q${cx-eyeSpacing} ${browY-headRY*0.06}
-                  ${cx-eyeSpacing+eyeRX*0.9} ${browY+2}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.028} strokeLinecap="round" />
-                <path d={`M${cx+eyeSpacing-eyeRX*0.9} ${browY+2}
-                  Q${cx+eyeSpacing} ${browY-headRY*0.06}
-                  ${cx+eyeSpacing+eyeRX*0.9} ${browY+2}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.028} strokeLinecap="round" />
-              </g>
-            )
-            case 'thin': return (
-              <g>
-                <path d={`M${cx-eyeSpacing-eyeRX*0.9} ${browY}
-                  Q${cx-eyeSpacing} ${browY-headRY*0.05}
-                  ${cx-eyeSpacing+eyeRX*0.9} ${browY}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.009} strokeLinecap="round" />
-                <path d={`M${cx+eyeSpacing-eyeRX*0.9} ${browY}
-                  Q${cx+eyeSpacing} ${browY-headRY*0.05}
-                  ${cx+eyeSpacing+eyeRX*0.9} ${browY}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.009} strokeLinecap="round" />
-              </g>
-            )
-            case 'arch': return (
-              <g>
-                <path d={`M${cx-eyeSpacing-eyeRX*0.8} ${browY+headRY*0.04}
-                  Q${cx-eyeSpacing+eyeRX*0.15} ${browY-headRY*0.1}
-                  ${cx-eyeSpacing+eyeRX*0.9} ${browY}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.018} strokeLinecap="round" />
-                <path d={`M${cx+eyeSpacing-eyeRX*0.9} ${browY}
-                  Q${cx+eyeSpacing-eyeRX*0.15} ${browY-headRY*0.1}
-                  ${cx+eyeSpacing+eyeRX*0.8} ${browY+headRY*0.04}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.018} strokeLinecap="round" />
-              </g>
-            )
-            default: return (
-              <g>
-                <path d={`M${cx-eyeSpacing-eyeRX*0.85} ${browY+1}
-                  Q${cx-eyeSpacing} ${browY-headRY*0.05}
-                  ${cx-eyeSpacing+eyeRX*0.85} ${browY+1}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.018} strokeLinecap="round" />
-                <path d={`M${cx+eyeSpacing-eyeRX*0.85} ${browY+1}
-                  Q${cx+eyeSpacing} ${browY-headRY*0.05}
-                  ${cx+eyeSpacing+eyeRX*0.85} ${browY+1}`}
-                  fill="none" stroke={browColor} strokeWidth={W*0.018} strokeLinecap="round" />
-              </g>
-            )
+          let facePath = ''
+          if (config.face_shape === 'oval') {
+            facePath = `M${faceCX} ${faceCY-faceH*0.5}
+              C${faceCX+faceW*0.55} ${faceCY-faceH*0.5}
+               ${faceCX+faceW*0.5} ${faceCY+faceH*0.45}
+               ${faceCX} ${faceCY+faceH*0.52}
+              C${faceCX-faceW*0.5} ${faceCY+faceH*0.45}
+               ${faceCX-faceW*0.55} ${faceCY-faceH*0.5}
+               ${faceCX} ${faceCY-faceH*0.5} Z`
+          } else if (config.face_shape === 'heart') {
+            facePath = `M${faceCX} ${faceCY+faceH*0.52}
+              C${faceCX-faceW*0.55} ${faceCY+faceH*0.15}
+               ${faceCX-faceW*0.58} ${faceCY-faceH*0.25}
+               ${faceCX-faceW*0.3} ${faceCY-faceH*0.44}
+              C${faceCX-faceW*0.05} ${faceCY-faceH*0.56}
+               ${faceCX} ${faceCY-faceH*0.4}
+               ${faceCX} ${faceCY-faceH*0.36}
+              C${faceCX} ${faceCY-faceH*0.4}
+               ${faceCX+faceW*0.05} ${faceCY-faceH*0.56}
+               ${faceCX+faceW*0.3} ${faceCY-faceH*0.44}
+              C${faceCX+faceW*0.58} ${faceCY-faceH*0.25}
+               ${faceCX+faceW*0.55} ${faceCY+faceH*0.15}
+               ${faceCX} ${faceCY+faceH*0.52} Z`
+          } else {
+            facePath = `M${faceCX} ${faceCY-faceH*0.5}
+              C${faceCX+faceW*0.52} ${faceCY-faceH*0.5}
+               ${faceCX+faceW*0.5} ${faceCY+faceH*0.3}
+               ${faceCX+faceW*0.35} ${faceCY+faceH*0.5}
+              C${faceCX+faceW*0.15} ${faceCY+faceH*0.58}
+               ${faceCX-faceW*0.15} ${faceCY+faceH*0.58}
+               ${faceCX-faceW*0.35} ${faceCY+faceH*0.5}
+              C${faceCX-faceW*0.5} ${faceCY+faceH*0.3}
+               ${faceCX-faceW*0.52} ${faceCY-faceH*0.5}
+               ${faceCX} ${faceCY-faceH*0.5} Z`
           }
+          return (
+            <g>
+              <path d={facePath} fill={`url(#${uid}sk)`}/>
+              {/* Side shading */}
+              <path d={facePath} fill={`url(#${uid}sks)`}/>
+            </g>
+          )
         })()}
 
-        {/* ── EYES ── */}
+        {/* ── HAIR (front / on face) ── */}
         {(() => {
-          const renderEye = (side: -1|1) => {
-            const ex = cx + side * eyeSpacing
-            switch(config.eye_style) {
-              case 'round': return (
-                <g key={side}>
-                  {/* White */}
-                  <ellipse cx={ex} cy={eyeCY} rx={eyeRX*1.05} ry={eyeRY*1.05} fill="#fff" />
-                  {/* Iris */}
-                  <ellipse cx={ex} cy={eyeCY+eyeRY*0.08} rx={eyeRX*0.72} ry={eyeRY*0.85}
-                    fill={`url(#${id}iris)`} />
-                  {/* Pupil */}
-                  <ellipse cx={ex} cy={eyeCY+eyeRY*0.12} rx={eyeRX*0.38} ry={eyeRY*0.45}
-                    fill="#0a0612" />
-                  {/* Sparkle big */}
-                  <ellipse cx={ex+eyeRX*0.22} cy={eyeCY-eyeRY*0.25} rx={eyeRX*0.22} ry={eyeRY*0.22}
-                    fill="white" opacity={0.95} />
-                  {/* Sparkle small */}
-                  <circle cx={ex-eyeRX*0.25} cy={eyeCY+eyeRY*0.1} r={eyeRX*0.1} fill="white" opacity={0.7} />
-                  {/* Outline */}
-                  <ellipse cx={ex} cy={eyeCY} rx={eyeRX*1.05} ry={eyeRY*1.05}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.007} />
-                  {/* Lashes top */}
-                  <path d={`M${ex-eyeRX*0.9} ${eyeCY-eyeRY*0.85}
-                    Q${ex-eyeRX*0.3} ${eyeCY-eyeRY*1.15}
-                    ${ex+eyeRX*0.9} ${eyeCY-eyeRY*0.85}`}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.015} strokeLinecap="round" />
+          const hc = config.hair_color
+          const hTop = faceCY - faceH*0.5
+          const hSide = faceW*0.52
+
+          // Common bang shapes per style
+          const renderBangs = (style: string) => {
+            switch(style) {
+              case 'long': return (
+                <g>
+                  {/* Crown */}
+                  <path d={`M${cx-hSide*0.95} ${faceCY-faceH*0.32}
+                    Q${cx-hSide*0.8} ${hTop-H*0.16}
+                    ${cx} ${hTop-H*0.18}
+                    Q${cx+hSide*0.8} ${hTop-H*0.16}
+                    ${cx+hSide*0.95} ${faceCY-faceH*0.32} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Parted bangs — left sweep */}
+                  <path d={`M${cx-hSide*0.92} ${faceCY-faceH*0.28}
+                    Q${cx-hSide*0.6} ${faceCY-faceH*0.52}
+                    ${cx-W*0.04} ${faceCY-faceH*0.02}
+                    Q${cx-W*0.08} ${faceCY-faceH*0.18}
+                    ${cx-hSide*0.5} ${faceCY-faceH*0.42}
+                    Q${cx-hSide*0.75} ${faceCY-faceH*0.52}
+                    ${cx-hSide*0.92} ${faceCY-faceH*0.3} Z`}
+                    fill={dk(hc,8)}/>
+                  {/* Right fringe piece */}
+                  <path d={`M${cx-W*0.04} ${faceCY-faceH*0.02}
+                    Q${cx+W*0.1} ${faceCY-faceH*0.38}
+                    ${cx+hSide*0.7} ${faceCY-faceH*0.45}
+                    Q${cx+W*0.12} ${faceCY-faceH*0.3}
+                    ${cx+W*0.04} ${faceCY-faceH*0.08}
+                    Z`}
+                    fill={dk(hc,5)}/>
+                  {/* Highlight streak on crown */}
+                  <path d={`M${cx-W*0.12} ${hTop-H*0.12}
+                    Q${cx} ${hTop-H*0.2}
+                    ${cx+W*0.08} ${hTop-H*0.1}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.6)}
+                    strokeWidth={W*0.025} strokeLinecap="round"/>
+                  {/* Highlight streak 2 */}
+                  <path d={`M${cx-W*0.05} ${hTop-H*0.08}
+                    Q${cx+W*0.05} ${hTop-H*0.14}
+                    ${cx+W*0.14} ${hTop-H*0.06}`}
+                    fill="none" stroke={rgba(lt(config.hair_highlight,15),0.45)}
+                    strokeWidth={W*0.015} strokeLinecap="round"/>
+                  {/* Left side bang highlight */}
+                  <path d={`M${cx-hSide*0.7} ${faceCY-faceH*0.48}
+                    Q${cx-W*0.12} ${faceCY-faceH*0.3}
+                    ${cx-W*0.06} ${faceCY-faceH*0.1}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.5)}
+                    strokeWidth={W*0.018} strokeLinecap="round"/>
                 </g>
               )
-              case 'sharp': return (
-                <g key={side}>
-                  <path d={`M${ex-eyeRX} ${eyeCY+eyeRY*0.3}
-                    Q${ex-eyeRX*0.3} ${eyeCY-eyeRY*1.1}
-                    ${ex+eyeRX} ${eyeCY-eyeRY*0.1} Z`}
-                    fill="#1a1a2e" />
-                  <ellipse cx={ex-eyeRX*0.1} cy={eyeCY-eyeRY*0.1} rx={eyeRX*0.35} ry={eyeRY*0.42}
-                    fill="#3a2000" />
-                  <circle cx={ex+eyeRX*0.18} cy={eyeCY-eyeRY*0.3} r={eyeRX*0.18} fill="white" opacity={0.9} />
-                  <circle cx={ex-eyeRX*0.2} cy={eyeCY+eyeRY*0.05} r={eyeRX*0.09} fill="white" opacity={0.65} />
+              case 'short': return (
+                <g>
+                  <path d={`M${cx-hSide*0.95} ${faceCY-faceH*0.3}
+                    Q${cx-hSide*0.85} ${hTop-H*0.12}
+                    ${cx} ${hTop-H*0.14}
+                    Q${cx+hSide*0.85} ${hTop-H*0.12}
+                    ${cx+hSide*0.95} ${faceCY-faceH*0.3} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Bangs */}
+                  <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.28}
+                    Q${cx-hSide*0.6} ${faceCY-faceH*0.5}
+                    ${cx} ${faceCY-faceH*0.12}
+                    Q${cx+hSide*0.6} ${faceCY-faceH*0.5}
+                    ${cx+hSide*0.9} ${faceCY-faceH*0.28} Z`}
+                    fill={dk(hc,10)}/>
+                  <path d={`M${cx-W*0.1} ${hTop-H*0.06}
+                    Q${cx} ${hTop-H*0.16} ${cx+W*0.1} ${hTop-H*0.05}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.55)}
+                    strokeWidth={W*0.022} strokeLinecap="round"/>
                 </g>
               )
-              case 'sleepy': return (
-                <g key={side}>
-                  <ellipse cx={ex} cy={eyeCY} rx={eyeRX} ry={eyeRY*0.55} fill="#fff" />
-                  <ellipse cx={ex} cy={eyeCY+eyeRY*0.1} rx={eyeRX*0.65} ry={eyeRY*0.38} fill="#1a0a00" />
-                  <circle cx={ex+eyeRX*0.2} cy={eyeCY-eyeRY*0.05} r={eyeRX*0.16} fill="white" opacity={0.85} />
-                  <path d={`M${ex-eyeRX} ${eyeCY-eyeRY*0.1}
-                    Q${ex} ${eyeCY-eyeRY*0.65}
-                    ${ex+eyeRX} ${eyeCY-eyeRY*0.1}`}
-                    fill={darken(config.skin_color, 8)} />
-                  <path d={`M${ex-eyeRX} ${eyeCY}
-                    Q${ex} ${eyeCY-eyeRY*0.55}
-                    ${ex+eyeRX} ${eyeCY}`}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.013} strokeLinecap="round" />
+              case 'wavy': return (
+                <g>
+                  <path d={`M${cx-hSide*0.95} ${faceCY-faceH*0.3}
+                    Q${cx-hSide*0.75} ${hTop-H*0.16}
+                    ${cx} ${hTop-H*0.18}
+                    Q${cx+hSide*0.75} ${hTop-H*0.16}
+                    ${cx+hSide*0.95} ${faceCY-faceH*0.3} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.26}
+                    Q${cx-hSide*0.5} ${faceCY-faceH*0.54}
+                    ${cx-W*0.02} ${faceCY-faceH*0.08}
+                    Q${cx+W*0.06} ${faceCY-faceH*0.38}
+                    ${cx+hSide*0.9} ${faceCY-faceH*0.26} Z`}
+                    fill={dk(hc,8)}/>
+                  <path d={`M${cx-W*0.15} ${hTop-H*0.1}
+                    Q${cx-W*0.04} ${hTop-H*0.2}
+                    ${cx+W*0.1} ${hTop-H*0.08}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.58)}
+                    strokeWidth={W*0.026} strokeLinecap="round"/>
                 </g>
               )
-              case 'wink': return side === -1 ? (
-                <g key={side}>
-                  <ellipse cx={ex} cy={eyeCY} rx={eyeRX} ry={eyeRY} fill="#fff" />
-                  <ellipse cx={ex} cy={eyeCY+eyeRY*0.08} rx={eyeRX*0.68} ry={eyeRY*0.8} fill={`url(#${id}iris)`} />
-                  <ellipse cx={ex} cy={eyeCY+eyeRY*0.12} rx={eyeRX*0.36} ry={eyeRY*0.42} fill="#0a0612" />
-                  <circle cx={ex+eyeRX*0.22} cy={eyeCY-eyeRY*0.22} r={eyeRX*0.2} fill="white" opacity={0.9} />
-                  <ellipse cx={ex} cy={eyeCY} rx={eyeRX} ry={eyeRY}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.007} />
-                  <path d={`M${ex-eyeRX*0.85} ${eyeCY-eyeRY*0.8}
-                    Q${ex} ${eyeCY-eyeRY*1.1} ${ex+eyeRX*0.85} ${eyeCY-eyeRY*0.8}`}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.014} strokeLinecap="round" />
-                </g>
-              ) : (
-                <g key={side}>
-                  <path d={`M${ex-eyeRX} ${eyeCY} Q${ex} ${eyeCY+eyeRY*0.6} ${ex+eyeRX} ${eyeCY}`}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.022} strokeLinecap="round" />
-                  <path d={`M${ex-eyeRX*0.6} ${eyeCY-eyeRY*0.15} L${ex+eyeRX*0.6} ${eyeCY-eyeRY*0.15}`}
-                    stroke="#1a1a2e" strokeWidth={W*0.012} strokeLinecap="round" fill="none" />
-                </g>
-              )
-              default: return (
-                <g key={side}>
-                  {/* White sclera */}
-                  <ellipse cx={ex} cy={eyeCY} rx={eyeRX} ry={eyeRY} fill="#fff" />
-                  {/* Iris */}
-                  <ellipse cx={ex} cy={eyeCY+eyeRY*0.07} rx={eyeRX*0.7} ry={eyeRY*0.82}
-                    fill={`url(#${id}iris)`} />
-                  {/* Pupil */}
-                  <ellipse cx={ex} cy={eyeCY+eyeRY*0.1} rx={eyeRX*0.37} ry={eyeRY*0.44}
-                    fill="#080410" />
-                  {/* Big sparkle */}
-                  <ellipse cx={ex+eyeRX*0.2} cy={eyeCY-eyeRY*0.22}
-                    rx={eyeRX*0.24} ry={eyeRY*0.24} fill="white" opacity={0.95} />
-                  {/* Small sparkle */}
-                  <circle cx={ex-eyeRX*0.24} cy={eyeCY+eyeRY*0.08}
-                    r={eyeRX*0.11} fill="white" opacity={0.7} />
-                  {/* Outline */}
-                  <ellipse cx={ex} cy={eyeCY} rx={eyeRX} ry={eyeRY}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.007} />
-                  {/* Top lash curve */}
-                  <path d={`M${ex-eyeRX*0.88} ${eyeCY-eyeRY*0.82}
-                    Q${ex} ${eyeCY-eyeRY*1.18}
-                    ${ex+eyeRX*0.88} ${eyeCY-eyeRY*0.82}`}
-                    fill="none" stroke="#1a1a2e" strokeWidth={W*0.016} strokeLinecap="round" />
+              case 'bob': return (
+                <g>
+                  <path d={`M${cx-hSide*0.95} ${faceCY-faceH*0.28}
+                    Q${cx-hSide*0.8} ${hTop-H*0.1}
+                    ${cx} ${hTop-H*0.12}
+                    Q${cx+hSide*0.8} ${hTop-H*0.1}
+                    ${cx+hSide*0.95} ${faceCY-faceH*0.28} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  <path d={`M${cx-hSide*0.92} ${faceCY-faceH*0.26}
+                    Q${cx-hSide*0.55} ${faceCY-faceH*0.52}
+                    ${cx} ${faceCY-faceH*0.14}
+                    Q${cx+hSide*0.55} ${faceCY-faceH*0.52}
+                    ${cx+hSide*0.92} ${faceCY-faceH*0.26} Z`}
+                    fill={dk(hc,10)}/>
+                  <path d={`M${cx-W*0.08} ${hTop-H*0.05}
+                    Q${cx} ${hTop-H*0.14} ${cx+W*0.08} ${hTop-H*0.04}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.55)}
+                    strokeWidth={W*0.024} strokeLinecap="round"/>
                 </g>
               )
+              case 'bun': return (
+                <g>
+                  <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.3}
+                    Q${cx-hSide*0.7} ${hTop}
+                    ${cx} ${hTop+H*0.01}
+                    Q${cx+hSide*0.7} ${hTop}
+                    ${cx+hSide*0.9} ${faceCY-faceH*0.3} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Bun */}
+                  <circle cx={cx} cy={hTop-H*0.12} r={faceW*0.22} fill={`url(#${uid}hr)`}/>
+                  <circle cx={cx-W*0.04} cy={hTop-H*0.14} r={faceW*0.1}
+                    fill={rgba(config.hair_highlight,0.4)}/>
+                  {/* Hair tie */}
+                  <ellipse cx={cx} cy={hTop-H*0.01} rx={faceW*0.12} ry={H*0.025}
+                    fill={dk(hc,30)}/>
+                  <path d={`M${cx-W*0.06} ${faceCY-faceH*0.2}
+                    Q${cx-W*0.02} ${faceCY-faceH*0.48}
+                    ${cx+W*0.04} ${faceCY-faceH*0.1}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.5)}
+                    strokeWidth={W*0.02} strokeLinecap="round"/>
+                </g>
+              )
+              case 'ponytail': return (
+                <g>
+                  <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.3}
+                    Q${cx-hSide*0.8} ${hTop-H*0.12}
+                    ${cx} ${hTop-H*0.14}
+                    Q${cx+hSide*0.8} ${hTop-H*0.12}
+                    ${cx+hSide*0.9} ${faceCY-faceH*0.3} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Ponytail */}
+                  <path d={`M${cx+hSide*0.5} ${hTop}
+                    Q${cx+hSide*0.9} ${faceCY}
+                    ${cx+hSide*0.7} ${faceCY+faceH*0.8}
+                    Q${cx+hSide*0.6} ${H*0.9}
+                    ${cx+hSide*0.45} ${H*0.96}
+                    Q${cx+hSide*0.5} ${faceCY+faceH*0.5}
+                    ${cx+hSide*0.55} ${hTop+H*0.02} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Highlight on ponytail */}
+                  <path d={`M${cx+hSide*0.65} ${faceCY-faceH*0.1}
+                    Q${cx+hSide*0.8} ${faceCY+faceH*0.4}
+                    ${cx+hSide*0.6} ${faceCY+faceH*0.7}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.5)}
+                    strokeWidth={W*0.022} strokeLinecap="round"/>
+                  {/* Bangs */}
+                  <path d={`M${cx-hSide*0.88} ${faceCY-faceH*0.26}
+                    Q${cx-hSide*0.55} ${faceCY-faceH*0.52}
+                    ${cx} ${faceCY-faceH*0.12}
+                    Q${cx+hSide*0.4} ${faceCY-faceH*0.48}
+                    ${cx+hSide*0.82} ${faceCY-faceH*0.26} Z`}
+                    fill={dk(hc,8)}/>
+                  <path d={`M${cx-W*0.1} ${hTop-H*0.08}
+                    Q${cx} ${hTop-H*0.16} ${cx+W*0.08} ${hTop-H*0.07}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.55)}
+                    strokeWidth={W*0.022} strokeLinecap="round"/>
+                </g>
+              )
+              case 'twintail': return (
+                <g>
+                  <path d={`M${cx-hSide*0.9} ${faceCY-faceH*0.28}
+                    Q${cx-hSide*0.8} ${hTop-H*0.1}
+                    ${cx} ${hTop-H*0.12}
+                    Q${cx+hSide*0.8} ${hTop-H*0.1}
+                    ${cx+hSide*0.9} ${faceCY-faceH*0.28} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Left tail */}
+                  <path d={`M${cx-hSide*0.85} ${faceCY-faceH*0.1}
+                    Q${cx-hSide*1.15} ${faceCY+faceH*0.3}
+                    ${cx-hSide*0.95} ${faceCY+faceH*0.9}
+                    Q${cx-hSide*0.82} ${faceCY+faceH*1.1}
+                    ${cx-hSide*0.65} ${H*0.96}
+                    Q${cx-hSide*0.68} ${faceCY+faceH*0.7}
+                    ${cx-hSide*0.72} ${faceCY+faceH*0.1}
+                    Q${cx-hSide*0.78} ${faceCY-faceH*0.08}
+                    ${cx-hSide*0.85} ${faceCY-faceH*0.1} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Right tail */}
+                  <path d={`M${cx+hSide*0.85} ${faceCY-faceH*0.1}
+                    Q${cx+hSide*1.15} ${faceCY+faceH*0.3}
+                    ${cx+hSide*0.95} ${faceCY+faceH*0.9}
+                    Q${cx+hSide*0.82} ${faceCY+faceH*1.1}
+                    ${cx+hSide*0.65} ${H*0.96}
+                    Q${cx+hSide*0.68} ${faceCY+faceH*0.7}
+                    ${cx+hSide*0.72} ${faceCY+faceH*0.1}
+                    Q${cx+hSide*0.78} ${faceCY-faceH*0.08}
+                    ${cx+hSide*0.85} ${faceCY-faceH*0.1} Z`}
+                    fill={`url(#${uid}hr)`}/>
+                  {/* Bangs */}
+                  <path d={`M${cx-hSide*0.88} ${faceCY-faceH*0.24}
+                    Q${cx-hSide*0.55} ${faceCY-faceH*0.52}
+                    ${cx} ${faceCY-faceH*0.14}
+                    Q${cx+hSide*0.55} ${faceCY-faceH*0.52}
+                    ${cx+hSide*0.88} ${faceCY-faceH*0.24} Z`}
+                    fill={dk(hc,8)}/>
+                  <path d={`M${cx-W*0.1} ${hTop-H*0.06}
+                    Q${cx} ${hTop-H*0.14} ${cx+W*0.08} ${hTop-H*0.05}`}
+                    fill="none" stroke={rgba(config.hair_highlight,0.55)}
+                    strokeWidth={W*0.022} strokeLinecap="round"/>
+                </g>
+              )
+              default: return null
             }
           }
-          return <>{renderEye(-1)}{renderEye(1)}</>
+          return renderBangs(config.hair_style)
         })()}
 
-        {/* ── NOSE (tiny, Zepeto-style two dots) ── */}
-        <ellipse cx={cx-W*0.022} cy={noseY} rx={W*0.014} ry={W*0.01}
-          fill={darken(config.skin_color, 22)} />
-        <ellipse cx={cx+W*0.022} cy={noseY} rx={W*0.014} ry={W*0.01}
-          fill={darken(config.skin_color, 22)} />
+        {/* ── BLUSH ── */}
+        <ellipse cx={cx-faceW*0.38} cy={faceCY+faceH*0.12}
+          rx={faceW*0.16} ry={faceH*0.08}
+          fill={rgba(config.blush_color,0.38)}/>
+        <ellipse cx={cx+faceW*0.38} cy={faceCY+faceH*0.12}
+          rx={faceW*0.16} ry={faceH*0.08}
+          fill={rgba(config.blush_color,0.38)}/>
 
-        {/* ── MOUTH ── */}
+        {/* ── EYEBROWS ── */}
+        {[-1,1].map(side=>{
+          const ex = cx + side*eyeGap
+          const bw = eyeW*0.95
+          const bcol = config.hair_color === '#e8e8e8' ? '#888' : dk(config.hair_color, 5)
+          switch(config.eyebrow_style) {
+            default: return (
+              <path key={side}
+                d={side===-1
+                  ? `M${ex-bw} ${browY+3} Q${ex-bw*0.1} ${browY-eyeH*0.9} ${ex+bw*0.6} ${browY+2}`
+                  : `M${ex-bw*0.6} ${browY+2} Q${ex+bw*0.1} ${browY-eyeH*0.9} ${ex+bw} ${browY+3}`}
+                fill="none" stroke={bcol}
+                strokeWidth={W*0.022} strokeLinecap="round"/>
+            )
+          }
+        })}
+
+        {/* ── EYES ── */}
+        {[-1,1].map(side=>{
+          const ex = cx + side*eyeGap
+          const sw2 = eyeW   // half-width of eye
+          const sh  = eyeH   // height
+
+          // Eye shadow gradient area
+          const esY = browY + eyeH*0.5
+          const esH = eyeY - esY + sh*0.6
+
+          return (
+            <g key={side}>
+              {/* Eye shadow */}
+              <ellipse cx={ex} cy={esY+esH*0.5} rx={sw2*1.1} ry={esH*0.65}
+                fill={rgba(config.eyeshadow_color, 0.32)}/>
+
+              {/* White sclera */}
+              <path d={config.eye_style==='cat'
+                ? `M${ex-sw2} ${eyeY+sh*0.15} Q${ex-sw2*0.3} ${eyeY-sh*1.1} ${ex} ${eyeY-sh*0.2}
+                   Q${ex+sw2*0.3} ${eyeY-sh*1.1} ${ex+sw2} ${eyeY-sh*0.1}
+                   Q${ex} ${eyeY+sh*0.8} ${ex-sw2} ${eyeY+sh*0.15} Z`
+                : `M${ex-sw2} ${eyeY+sh*0.1}
+                   Q${ex-sw2*0.5} ${eyeY-sh*1.05}
+                   ${ex} ${eyeY-sh*0.25}
+                   Q${ex+sw2*0.5} ${eyeY-sh*1.05}
+                   ${ex+sw2} ${eyeY+sh*0.1}
+                   Q${ex} ${eyeY+sh*0.75}
+                   ${ex-sw2} ${eyeY+sh*0.1} Z`}
+                fill="#fff"/>
+
+              {/* Iris */}
+              <ellipse cx={ex} cy={eyeY+sh*0.06} rx={sw2*0.6} ry={sh*0.72}
+                fill={`url(#${uid}ir)`}/>
+              {/* Pupil */}
+              <ellipse cx={ex} cy={eyeY+sh*0.1} rx={sw2*0.3} ry={sh*0.38}
+                fill="#0a0410"/>
+              {/* Iris ring */}
+              <ellipse cx={ex} cy={eyeY+sh*0.06} rx={sw2*0.6} ry={sh*0.72}
+                fill="none" stroke={rgba(dk(config.eye_color,30),0.5)} strokeWidth={W*0.004}/>
+
+              {/* Big sparkle */}
+              <ellipse cx={ex+sw2*0.18} cy={eyeY-sh*0.28}
+                rx={sw2*0.22} ry={sh*0.24} fill="white" opacity={0.95}/>
+              {/* Small sparkle */}
+              <circle cx={ex-sw2*0.22} cy={eyeY+sh*0.05}
+                r={sw2*0.1} fill="white" opacity={0.75}/>
+              {/* Micro sparkle */}
+              <circle cx={ex+sw2*0.35} cy={eyeY+sh*0.22}
+                r={sw2*0.05} fill="white" opacity={0.6}/>
+
+              {/* Upper eyelid dark line */}
+              <path d={config.eye_style==='cat'
+                ? `M${ex-sw2} ${eyeY+sh*0.15}
+                   Q${ex-sw2*0.3} ${eyeY-sh*1.15}
+                   ${ex} ${eyeY-sh*0.2}
+                   Q${ex+sw2*0.3} ${eyeY-sh*1.15}
+                   ${ex+sw2} ${eyeY-sh*0.1}
+                   L${ex+sw2*1.15} ${eyeY-sh*0.3}`
+                : `M${ex-sw2} ${eyeY+sh*0.1}
+                   Q${ex-sw2*0.4} ${eyeY-sh*1.1}
+                   ${ex} ${eyeY-sh*0.25}
+                   Q${ex+sw2*0.4} ${eyeY-sh*1.1}
+                   ${ex+sw2} ${eyeY+sh*0.1}`}
+                fill="none" stroke="#1a0a1a" strokeWidth={W*0.018} strokeLinecap="round"/>
+
+              {/* Lash flicks */}
+              {[-0.7,-0.3,0.1,0.5,0.85].map((t,i)=>{
+                const lx = ex + t*sw2
+                const ly = eyeY - sh*(0.85+Math.abs(t-0.1)*0.3)
+                const angle = (t-0.1)*0.6
+                return (
+                  <line key={i}
+                    x1={lx} y1={ly}
+                    x2={lx+Math.sin(angle)*W*0.018}
+                    y2={ly-Math.cos(angle)*H*0.025}
+                    stroke="#1a0a1a" strokeWidth={W*0.008} strokeLinecap="round"/>
+                )
+              })}
+
+              {/* Lower lash line (subtle) */}
+              <path d={`M${ex-sw2*0.85} ${eyeY+sh*0.55}
+                Q${ex} ${eyeY+sh*0.85} ${ex+sw2*0.85} ${eyeY+sh*0.55}`}
+                fill="none" stroke={rgba('#2a1a1a',0.35)} strokeWidth={W*0.006}/>
+
+              {/* Inner corner highlight */}
+              <ellipse cx={ex-sw2*0.72} cy={eyeY+sh*0.15}
+                rx={sw2*0.08} ry={sh*0.12} fill="white" opacity={0.55}/>
+            </g>
+          )
+        })}
+
+        {/* ── NOSE ── */}
         {(() => {
-          const mc = darken(config.skin_color, 35)
+          const noseX = cx
+          const noseW = faceW*0.12
+          // Nose bridge subtle shadow
+          return (
+            <g>
+              <path d={`M${noseX-noseW*0.5} ${faceCY-faceH*0.05}
+                Q${noseX-noseW*0.6} ${noseY}
+                ${noseX-noseW*0.45} ${noseY+H*0.01}`}
+                fill="none" stroke={rgba(dk(config.skin_color,22),0.28)}
+                strokeWidth={W*0.007} strokeLinecap="round"/>
+              <path d={`M${noseX+noseW*0.5} ${faceCY-faceH*0.05}
+                Q${noseX+noseW*0.6} ${noseY}
+                ${noseX+noseW*0.45} ${noseY+H*0.01}`}
+                fill="none" stroke={rgba(dk(config.skin_color,22),0.28)}
+                strokeWidth={W*0.007} strokeLinecap="round"/>
+              {/* Nose tip highlight */}
+              <ellipse cx={noseX} cy={noseY+H*0.015}
+                rx={noseW*0.4} ry={H*0.012}
+                fill={rgba(lt(config.skin_color,25),0.55)}/>
+              {/* Nostrils */}
+              <ellipse cx={noseX-noseW*0.38} cy={noseY+H*0.008}
+                rx={noseW*0.18} ry={H*0.01}
+                fill={rgba(dk(config.skin_color,35),0.55)}/>
+              <ellipse cx={noseX+noseW*0.38} cy={noseY+H*0.008}
+                rx={noseW*0.18} ry={H*0.01}
+                fill={rgba(dk(config.skin_color,35),0.55)}/>
+            </g>
+          )
+        })()}
+
+        {/* ── LIPS ── */}
+        {(() => {
+          const lw = faceW*0.26
+          const lh = faceH*0.065
           switch(config.mouth_style) {
             case 'smile': return (
               <g>
-                <path d={`M${cx-W*0.1} ${mouthY-W*0.008}
-                  Q${cx} ${mouthY+W*0.06} ${cx+W*0.1} ${mouthY-W*0.008}`}
-                  fill="none" stroke={mc} strokeWidth={W*0.022} strokeLinecap="round" />
-                {/* Cute corner dots */}
-                <circle cx={cx-W*0.1} cy={mouthY-W*0.005} r={W*0.012} fill={mc} />
-                <circle cx={cx+W*0.1} cy={mouthY-W*0.005} r={W*0.012} fill={mc} />
+                {/* Upper lip */}
+                <path d={`M${cx-lw} ${lipY}
+                  Q${cx-lw*0.55} ${lipY-lh*0.8}
+                  ${cx-lw*0.15} ${lipY-lh*0.5}
+                  Q${cx} ${lipY-lh*0.9}
+                  ${cx+lw*0.15} ${lipY-lh*0.5}
+                  Q${cx+lw*0.55} ${lipY-lh*0.8}
+                  ${cx+lw} ${lipY}
+                  Q${cx+lw*0.5} ${lipY+lh*0.3}
+                  ${cx} ${lipY+lh*0.35}
+                  Q${cx-lw*0.5} ${lipY+lh*0.3} ${cx-lw} ${lipY} Z`}
+                  fill={`url(#${uid}lp)`}/>
+                {/* Lower lip */}
+                <path d={`M${cx-lw} ${lipY}
+                  Q${cx-lw*0.3} ${lipY+lh*1.5}
+                  ${cx} ${lipY+lh*1.6}
+                  Q${cx+lw*0.3} ${lipY+lh*1.5}
+                  ${cx+lw} ${lipY} Z`}
+                  fill={config.lip_color}/>
+                {/* Smile line */}
+                <path d={`M${cx-lw*0.95} ${lipY+lh*0.1}
+                  Q${cx} ${lipY+lh*1.0} ${cx+lw*0.95} ${lipY+lh*0.1}`}
+                  fill="none" stroke={rgba(dk(config.lip_color,30),0.6)}
+                  strokeWidth={W*0.006}/>
+                {/* Gloss */}
+                <ellipse cx={cx-lw*0.2} cy={lipY+lh*1.25}
+                  rx={lw*0.3} ry={lh*0.22} fill={rgba('#fff',0.5)}/>
               </g>
             )
-            case 'smirk': return (
-              <path d={`M${cx-W*0.06} ${mouthY}
-                Q${cx+W*0.03} ${mouthY+W*0.035} ${cx+W*0.1} ${mouthY-W*0.01}`}
-                fill="none" stroke={mc} strokeWidth={W*0.02} strokeLinecap="round" />
-            )
-            case 'open': return (
+            case 'pout': return (
               <g>
-                <ellipse cx={cx} cy={mouthY+W*0.01} rx={W*0.085} ry={W*0.042}
-                  fill={darken(config.skin_color, 48)} />
-                <path d={`M${cx-W*0.085} ${mouthY+W*0.01}
-                  Q${cx} ${mouthY-W*0.015} ${cx+W*0.085} ${mouthY+W*0.01}`}
-                  fill="none" stroke={mc} strokeWidth={W*0.018} strokeLinecap="round" />
-                {/* Teeth */}
-                <rect x={cx-W*0.065} y={mouthY-W*0.008} width={W*0.13} height={W*0.024}
-                  rx={W*0.01} fill="white" opacity={0.9} />
+                <path d={`M${cx-lw*0.95} ${lipY+lh*0.1}
+                  Q${cx-lw*0.5} ${lipY-lh*0.6}
+                  ${cx-lw*0.12} ${lipY-lh*0.35}
+                  Q${cx} ${lipY-lh*0.75}
+                  ${cx+lw*0.12} ${lipY-lh*0.35}
+                  Q${cx+lw*0.5} ${lipY-lh*0.6}
+                  ${cx+lw*0.95} ${lipY+lh*0.1}
+                  Q${cx+lw*0.4} ${lipY+lh*0.45}
+                  ${cx} ${lipY+lh*0.5}
+                  Q${cx-lw*0.4} ${lipY+lh*0.45}
+                  ${cx-lw*0.95} ${lipY+lh*0.1} Z`}
+                  fill={`url(#${uid}lp)`}/>
+                <path d={`M${cx-lw*0.95} ${lipY+lh*0.1}
+                  Q${cx-lw*0.4} ${lipY+lh*1.7}
+                  ${cx} ${lipY+lh*1.85}
+                  Q${cx+lw*0.4} ${lipY+lh*1.7}
+                  ${cx+lw*0.95} ${lipY+lh*0.1} Z`}
+                  fill={lt(config.lip_color,8)}/>
+                <ellipse cx={cx} cy={lipY+lh*1.35}
+                  rx={lw*0.35} ry={lh*0.2} fill={rgba('#fff',0.52)}/>
               </g>
             )
             default: return (
-              <path d={`M${cx-W*0.075} ${mouthY}
-                Q${cx} ${mouthY+W*0.04} ${cx+W*0.075} ${mouthY}`}
-                fill="none" stroke={mc} strokeWidth={W*0.018} strokeLinecap="round" />
+              <g>
+                {/* Upper lip */}
+                <path d={`M${cx-lw} ${lipY}
+                  Q${cx-lw*0.5} ${lipY-lh*0.7}
+                  ${cx-lw*0.12} ${lipY-lh*0.4}
+                  Q${cx} ${lipY-lh*0.8}
+                  ${cx+lw*0.12} ${lipY-lh*0.4}
+                  Q${cx+lw*0.5} ${lipY-lh*0.7}
+                  ${cx+lw} ${lipY}
+                  Q${cx} ${lipY+lh*0.4} ${cx-lw} ${lipY} Z`}
+                  fill={`url(#${uid}lp)`}/>
+                {/* Lower lip */}
+                <path d={`M${cx-lw} ${lipY}
+                  Q${cx-lw*0.35} ${lipY+lh*1.55}
+                  ${cx} ${lipY+lh*1.65}
+                  Q${cx+lw*0.35} ${lipY+lh*1.55}
+                  ${cx+lw} ${lipY} Z`}
+                  fill={lt(config.lip_color,5)}/>
+                {/* Cupid line */}
+                <path d={`M${cx-lw*0.95} ${lipY+lh*0.05}
+                  L${cx+lw*0.95} ${lipY+lh*0.05}`}
+                  fill="none" stroke={rgba(dk(config.lip_color,25),0.45)}
+                  strokeWidth={W*0.005}/>
+                {/* Gloss highlight */}
+                <ellipse cx={cx-lw*0.18} cy={lipY+lh*1.2}
+                  rx={lw*0.28} ry={lh*0.18} fill={rgba('#fff',0.52)}/>
+                <ellipse cx={cx+lw*0.25} cy={lipY+lh*1.35}
+                  rx={lw*0.12} ry={lh*0.1} fill={rgba('#fff',0.35)}/>
+              </g>
             )
           }
         })()}
@@ -742,110 +933,82 @@ export default function AvatarRenderer({ config, size = 280, showBg = true }: Pr
         {/* ── ACCESSORIES ── */}
         {(() => {
           const ac = config.accessory_color
-          const ex1 = cx - eyeSpacing  // left eye x
-          const ex2 = cx + eyeSpacing  // right eye x
-
           switch(config.accessory) {
             case 'glasses': return (
               <g>
-                {/* Frames */}
-                <rect x={ex1-eyeRX*1.1} y={eyeCY-eyeRY*1.1}
-                  width={eyeRX*2.2} height={eyeRY*2.2} rx={eyeRX*0.4}
-                  fill="none" stroke={ac} strokeWidth={W*0.012} />
-                <rect x={ex2-eyeRX*1.1} y={eyeCY-eyeRY*1.1}
-                  width={eyeRX*2.2} height={eyeRY*2.2} rx={eyeRX*0.4}
-                  fill="none" stroke={ac} strokeWidth={W*0.012} />
-                {/* Bridge */}
-                <line x1={ex1+eyeRX*1.1} y1={eyeCY} x2={ex2-eyeRX*1.1} y2={eyeCY}
-                  stroke={ac} strokeWidth={W*0.01} />
-                {/* Temples */}
-                <line x1={ex1-eyeRX*1.1} y1={eyeCY} x2={cx-headRX-W*0.01} y2={eyeCY}
-                  stroke={ac} strokeWidth={W*0.01} />
-                <line x1={ex2+eyeRX*1.1} y1={eyeCY} x2={cx+headRX+W*0.01} y2={eyeCY}
-                  stroke={ac} strokeWidth={W*0.01} />
-              </g>
-            )
-            case 'sunglasses': return (
-              <g>
-                <rect x={ex1-eyeRX*1.1} y={eyeCY-eyeRY*0.9}
-                  width={eyeRX*2.2} height={eyeRY*1.85} rx={eyeRX*0.35}
-                  fill={ac} opacity={0.88} />
-                <rect x={ex2-eyeRX*1.1} y={eyeCY-eyeRY*0.9}
-                  width={eyeRX*2.2} height={eyeRY*1.85} rx={eyeRX*0.35}
-                  fill={ac} opacity={0.88} />
-                {/* Shine */}
-                <path d={`M${ex1-eyeRX*0.85} ${eyeCY-eyeRY*0.7}
-                  Q${ex1-eyeRX*0.4} ${eyeCY-eyeRY*0.85} ${ex1} ${eyeCY-eyeRY*0.65}`}
-                  fill="none" stroke="white" strokeWidth={W*0.008} strokeLinecap="round" opacity={0.5} />
-                <path d={`M${ex2-eyeRX*0.85} ${eyeCY-eyeRY*0.7}
-                  Q${ex2-eyeRX*0.4} ${eyeCY-eyeRY*0.85} ${ex2} ${eyeCY-eyeRY*0.65}`}
-                  fill="none" stroke="white" strokeWidth={W*0.008} strokeLinecap="round" opacity={0.5} />
-                <line x1={ex1+eyeRX*1.1} y1={eyeCY} x2={ex2-eyeRX*1.1} y2={eyeCY}
-                  stroke={darken(ac, 20)} strokeWidth={W*0.01} />
-                <line x1={ex1-eyeRX*1.1} y1={eyeCY} x2={cx-headRX-W*0.01} y2={eyeCY}
-                  stroke={darken(ac, 20)} strokeWidth={W*0.01} />
-                <line x1={ex2+eyeRX*1.1} y1={eyeCY} x2={cx+headRX+W*0.01} y2={eyeCY}
-                  stroke={darken(ac, 20)} strokeWidth={W*0.01} />
-              </g>
-            )
-            case 'hat': return (
-              <g>
-                {/* Brim */}
-                <ellipse cx={cx} cy={headCY-headRY+W*0.01}
-                  rx={headRX+W*0.05} ry={headRY*0.1}
-                  fill={darken(ac, 10)} />
-                {/* Top */}
-                <rect x={cx-headRX*0.8} y={headCY-headRY-H*0.17}
-                  width={headRX*1.6} height={H*0.18} rx={W*0.03}
-                  fill={ac} />
-                {/* Band */}
-                <rect x={cx-headRX*0.8} y={headCY-headRY-H*0.01}
-                  width={headRX*1.6} height={H*0.028}
-                  fill={darken(ac, 28)} />
-              </g>
-            )
-            case 'cap': return (
-              <g>
-                {/* Cap dome */}
-                <path d={`M${cx-headRX*0.95} ${headCY-headRY*0.22}
-                  Q${cx-headRX*0.9} ${headCY-headRY-H*0.14}
-                  ${cx} ${headCY-headRY-H*0.15}
-                  Q${cx+headRX*0.9} ${headCY-headRY-H*0.14}
-                  ${cx+headRX*0.95} ${headCY-headRY*0.22} Z`}
-                  fill={ac} />
-                {/* Visor brim */}
-                <path d={`M${cx-headRX*0.95} ${headCY-headRY*0.22}
-                  Q${cx-headRX*0.5} ${headCY-headRY*0.06}
-                  ${cx+headRX*0.6} ${headCY-headRY*0.18}`}
-                  fill={darken(ac, 20)} />
-                {/* Button */}
-                <circle cx={cx} cy={headCY-headRY-H*0.14} r={W*0.02} fill={darken(ac, 25)} />
-              </g>
-            )
-            case 'headband': return (
-              <g>
-                <path d={`M${cx-headRX-W*0.01} ${headCY-headRY*0.45}
-                  Q${cx} ${headCY-headRY-H*0.04}
-                  ${cx+headRX+W*0.01} ${headCY-headRY*0.45}`}
-                  fill="none" stroke={ac} strokeWidth={W*0.055} strokeLinecap="round" />
-                {/* Bow on top */}
-                <path d={`M${cx-W*0.07} ${headCY-headRY-H*0.025}
-                  L${cx-W*0.02} ${headCY-headRY+H*0.01}
-                  L${cx-W*0.07} ${headCY-headRY+H*0.045} Z`}
-                  fill={darken(ac, 15)} />
-                <path d={`M${cx+W*0.07} ${headCY-headRY-H*0.025}
-                  L${cx+W*0.02} ${headCY-headRY+H*0.01}
-                  L${cx+W*0.07} ${headCY-headRY+H*0.045} Z`}
-                  fill={darken(ac, 15)} />
-                <circle cx={cx} cy={headCY-headRY+H*0.01} r={W*0.025} fill={ac} />
+                {[-1,1].map(side=>{
+                  const ex2 = cx + side*eyeGap
+                  return (
+                    <rect key={side}
+                      x={ex2-eyeW*1.1} y={eyeY-eyeH*1.08}
+                      width={eyeW*2.2} height={eyeH*2.18} rx={eyeW*0.35}
+                      fill="none" stroke={ac} strokeWidth={W*0.012}/>
+                  )
+                })}
+                <line x1={cx-eyeGap+eyeW*1.1} y1={eyeY}
+                  x2={cx+eyeGap-eyeW*1.1} y2={eyeY}
+                  stroke={ac} strokeWidth={W*0.01}/>
+                <line x1={cx-eyeGap-eyeW*1.1} y1={eyeY}
+                  x2={cx-faceW*0.54} y2={eyeY}
+                  stroke={ac} strokeWidth={W*0.01}/>
+                <line x1={cx+eyeGap+eyeW*1.1} y1={eyeY}
+                  x2={cx+faceW*0.54} y2={eyeY}
+                  stroke={ac} strokeWidth={W*0.01}/>
               </g>
             )
             case 'earring': return (
               <g>
-                <circle cx={cx-headRX-W*0.005} cy={headCY+headRY*0.32} r={W*0.025}
-                  fill={ac} stroke={darken(ac, 25)} strokeWidth={W*0.006} />
-                <circle cx={cx+headRX+W*0.005} cy={headCY+headRY*0.32} r={W*0.025}
-                  fill={ac} stroke={darken(ac, 25)} strokeWidth={W*0.006} />
+                {[-1,1].map(side=>(
+                  <g key={side}>
+                    <circle cx={cx+side*(faceW*0.52)} cy={faceCY+faceH*0.2}
+                      r={W*0.022} fill={ac}
+                      stroke={dk(ac,20)} strokeWidth={W*0.005}/>
+                    <line x1={cx+side*(faceW*0.52)} y1={faceCY+faceH*0.2+W*0.022}
+                      x2={cx+side*(faceW*0.52)} y2={faceCY+faceH*0.2+W*0.06}
+                      stroke={ac} strokeWidth={W*0.006}/>
+                    <circle cx={cx+side*(faceW*0.52)} cy={faceCY+faceH*0.2+W*0.07}
+                      r={W*0.016} fill={lt(ac,20)}/>
+                  </g>
+                ))}
+              </g>
+            )
+            case 'necklace': return (
+              <g>
+                {/* Chain */}
+                <path d={`M${cx-faceW*0.18} ${jawY+H*0.1}
+                  Q${cx} ${jawY+H*0.16} ${cx+faceW*0.18} ${jawY+H*0.1}`}
+                  fill="none" stroke={ac}
+                  strokeWidth={W*0.006} strokeDasharray={`${W*0.018} ${W*0.01}`}/>
+                {/* Pendant */}
+                <path d={`M${cx-W*0.018} ${jawY+H*0.16}
+                  L${cx} ${jawY+H*0.25}
+                  L${cx+W*0.018} ${jawY+H*0.16} Z`}
+                  fill={ac}/>
+                <line x1={cx} y1={jawY+H*0.15} x2={cx} y2={jawY+H*0.16}
+                  stroke={ac} strokeWidth={W*0.01}/>
+              </g>
+            )
+            case 'headband': return (
+              <g>
+                <path d={`M${cx-faceW*0.52} ${faceCY-faceH*0.32}
+                  Q${cx} ${faceCY-faceH*0.62}
+                  ${cx+faceW*0.52} ${faceCY-faceH*0.32}`}
+                  fill="none" stroke={ac}
+                  strokeWidth={W*0.05} strokeLinecap="round"/>
+              </g>
+            )
+            case 'beret': return (
+              <g>
+                <ellipse cx={cx+faceW*0.15} cy={faceCY-faceH*0.46}
+                  rx={faceW*0.42} ry={faceH*0.2}
+                  fill={ac}/>
+                <ellipse cx={cx+faceW*0.28} cy={faceCY-faceH*0.52}
+                  rx={faceW*0.1} ry={faceH*0.04}
+                  fill={rgba('#fff',0.3)}/>
+                {/* Hat rim */}
+                <ellipse cx={cx} cy={faceCY-faceH*0.42}
+                  rx={faceW*0.52} ry={faceH*0.06}
+                  fill={dk(ac,18)}/>
               </g>
             )
             default: return null

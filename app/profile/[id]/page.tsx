@@ -57,22 +57,26 @@ export default function ProfilePage() {
       setNameColor(custom.name_color ?? '#191f28')
       setBgValue(custom.bg_value ?? '#f2f4f6')
       setAvatarConfig({
-        bg_type: custom.bg_type ?? 'solid',
-        bg_value: custom.bg_value ?? '#c8f0e8',
-        bg_object: custom.bg_object ?? 'none',
-        skin_color: custom.skin_color ?? '#FDDBB4',
-        face_shape: custom.face_shape ?? 'round',
-        hair_style: custom.hair_style ?? 'default',
-        hair_color: custom.hair_color ?? '#1a1a1a',
-        eye_style: custom.eye_style ?? 'default',
-        eyebrow_style: custom.eyebrow_style ?? 'default',
-        mouth_style: custom.mouth_style ?? 'smile',
-        outfit_top: custom.outfit_top ?? 'basic',
-        outfit_color: custom.outfit_color ?? '#3182f6',
-        accessory: custom.accessory ?? 'none',
-        accessory_color: custom.accessory_color ?? '#ffd700',
-      })
-    }
+         bg_type: custom.bg_type ?? 'solid',
+         bg_value: custom.bg_value ?? '#c8f0e8',
+         bg_object: custom.bg_object ?? 'none',
+         skin_color: custom.skin_color ?? '#FDDBB4',
+         face_shape: custom.face_shape ?? 'round',
+         hair_style: custom.hair_style ?? 'long',
+         hair_color: custom.hair_color ?? '#1a1a1a',
+         hair_highlight: custom.hair_highlight ?? '#C8935A',
+         eye_style: custom.eye_style ?? 'default',
+         eye_color: custom.eye_color ?? '#3D2B1F',
+         eyeshadow_color: custom.eyeshadow_color ?? '#C084A0',
+         eyebrow_style: custom.eyebrow_style ?? 'default',
+         mouth_style: custom.mouth_style ?? 'smile',
+         lip_color: custom.lip_color ?? '#D4617A',
+         outfit_top: custom.outfit_top ?? 'basic',
+         outfit_color: custom.outfit_color ?? '#3182f6',
+         accessory: custom.accessory ?? 'none',
+         accessory_color: custom.accessory_color ?? '#ffd700',
+         blush_color: custom.blush_color ?? '#F4A0B0',
+})
 
     // Fetch equipped badges
     const { data: userBadges } = await supabase

@@ -187,6 +187,7 @@ export default function CustomizePage() {
         eye_style: custom.eye_style ?? 'default',
         eye_color: custom.eye_color ?? '#3D2B1F',
         eyeshadow_color: custom.eyeshadow_color ?? '#C084A0',
+        eyebrow_style: custom.eyebrow_style ?? 'default',
         mouth_style: custom.mouth_style ?? 'natural',
         lip_color: custom.lip_color ?? '#D4617A',
         outfit_top: custom.outfit_top ?? 'off_shoulder',
@@ -242,7 +243,6 @@ export default function CustomizePage() {
     { key:'background', label:'배경' },
   ]
 
-  // mini price badge
   const PriceBadge = ({ price, owned }: { price:number; owned:boolean }) => (
     <span style={{ fontSize:'9px', fontWeight:700, padding:'1px 5px', borderRadius:'4px',
       background: owned ? '#d1fae5' : '#fef3c7',

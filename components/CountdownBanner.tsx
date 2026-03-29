@@ -33,65 +33,33 @@ export default function CountdownBanner() {
   return (
     <>
       <div style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 9999,
-        height: '36px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '10px',
-        overflow: 'hidden',
-        background: urgent
-          ? 'linear-gradient(90deg, #7f1d1d, #991b1b, #7f1d1d)'
-          : 'linear-gradient(90deg, #1e3a5f, #1e40af, #1e3a5f)',
-        borderBottom: `1px solid ${urgent ? 'rgba(252,165,165,0.3)' : 'rgba(147,197,253,0.3)'}`,
+        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
+        height: '36px', display: 'flex', alignItems: 'center',
+        justifyContent: 'center', gap: '10px', overflow: 'hidden',
+        background: urgent ? '#fff1f2' : '#eff6ff',
+        borderBottom: `1px solid ${urgent ? '#fecaca' : '#bfdbfe'}`,
         fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif",
       }}>
-        <div style={{
-          position: 'absolute', inset: 0, pointerEvents: 'none',
-          backgroundImage: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.05) 50%, transparent 100%)',
-          backgroundSize: '200% 100%',
-          animation: 'shimmer 2.5s linear infinite',
-        }} />
-
-        {urgent && <span style={{ fontSize: '13px' }}>🔥</span>}
-
-        <span style={{ fontSize: '12px', fontWeight: 600, position: 'relative',
-          color: urgent ? 'rgba(252,165,165,0.9)' : 'rgba(147,197,253,0.9)' }}>
+        <span style={{ fontSize: '12px', fontWeight: 600,
+          color: urgent ? '#dc2626' : '#2563eb' }}>
           신규 가입 3배 보너스 혜택 마감까지
         </span>
-
         <span style={{
           fontSize: '14px', fontWeight: 900, letterSpacing: '0.05em',
-          position: 'relative',
-          color: urgent ? '#fca5a5' : '#93c5fd',
-          textShadow: urgent ? '0 0 10px rgba(252,165,165,0.6)' : '0 0 10px rgba(147,197,253,0.6)',
+          color: urgent ? '#dc2626' : '#1d4ed8',
           fontVariantNumeric: 'tabular-nums',
         }}>
           {timeLeft}
         </span>
-
         {urgent && (
-          <span style={{ fontSize: '11px', fontWeight: 700, position: 'relative',
-            background: 'rgba(239,68,68,0.3)', color: '#fca5a5',
+          <span style={{ fontSize: '11px', fontWeight: 700,
+            background: '#fee2e2', color: '#dc2626',
             padding: '1px 7px', borderRadius: '99px',
-            border: '1px solid rgba(252,165,165,0.3)' }}>
+            border: '1px solid #fecaca' }}>
             마감 임박!
           </span>
         )}
-
-        <style>{`
-          @keyframes shimmer {
-            0% { background-position: -200% 0; }
-            100% { background-position: 200% 0; }
-          }
-        `}</style>
       </div>
-
-      {/* 고정 배너 높이만큼 밀기 */}
       <div style={{ height: '36px' }} />
     </>
   )

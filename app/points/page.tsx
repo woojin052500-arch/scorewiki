@@ -2,22 +2,15 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { Zap, Copy, Check, MessageCircle, Upload, Star, Crown, Trophy, Gift, Sparkles, ArrowLeft, BadgeCheck } from 'lucide-react'
+import { Zap, Copy, Check, MessageCircle, Upload, Gift, Sparkles, ArrowLeft, BadgeCheck, Trophy, Crown, Star } from 'lucide-react'
 
 const PACKAGES = [
-  { price: 1000, points: 150, base: 100, bonus: 50, bonusRate: '+50%', label: null, highlight: false, accent: '#3182f6' },
-  { price: 3000, points: 450, base: 300, bonus: 150, bonusRate: '+50%', label: null, highlight: false, accent: '#3182f6' },
-  { price: 5000, points: 850, base: 500, bonus: 350, bonusRate: '+70%', label: '보너스 강조', highlight: false, accent: '#8b5cf6' },
-  { price: 10000, points: 2000, base: 1000, bonus: 1000, bonusRate: '+100%', label: '강력 추천', highlight: true, accent: '#3182f6' },
-  { price: 30000, points: 7500, base: 3000, bonus: 4500, bonusRate: '+150%', label: '베스트 가성비', highlight: false, accent: '#059669' },
-  { price: 50000, points: 15000, base: 5000, bonus: 10000, bonusRate: '+200%', label: 'VVIP', highlight: false, accent: '#d97706' },
-]
-
-const ROULETTE_TIERS = [
-  { cost: 1000,  label: '기본',    desc: '최대 500P',    prize: '500P',   color: '#3182f6' },
-  { cost: 2000,  label: '일반',    desc: '최대 1,500P',  prize: '1500P',  color: '#8b5cf6' },
-  { cost: 5000,  label: '프리미엄', desc: '최대 5,000P',  prize: '5000P',  color: '#d97706' },
-  { cost: 10000, label: 'VIP',    desc: '최대 15,000P', prize: '15000P', color: '#dc2626' },
+  { price: 1000,  points: 150,   base: 100,  bonus: 50,   bonusRate: '+50%',  label: null,            highlight: false, accent: '#3182f6' },
+  { price: 3000,  points: 450,   base: 300,  bonus: 150,  bonusRate: '+50%',  label: null,            highlight: false, accent: '#3182f6' },
+  { price: 5000,  points: 850,   base: 500,  bonus: 350,  bonusRate: '+70%',  label: '보너스 강조',   highlight: false, accent: '#8b5cf6' },
+  { price: 10000, points: 2000,  base: 1000, bonus: 1000, bonusRate: '+100%', label: '강력 추천',     highlight: true,  accent: '#3182f6' },
+  { price: 30000, points: 7500,  base: 3000, bonus: 4500, bonusRate: '+150%', label: '베스트 가성비', highlight: false, accent: '#059669' },
+  { price: 50000, points: 15000, base: 5000, bonus: 10000,bonusRate: '+200%', label: 'VVIP',          highlight: false, accent: '#d97706' },
 ]
 
 const ACCOUNT = '3516376760453'
@@ -79,9 +72,7 @@ export default function PointsPage() {
         <button onClick={() => router.back()}
           style={{ width: '32px', height: '32px', border: 'none', background: '#f2f4f6',
             borderRadius: '8px', cursor: 'pointer', fontSize: '16px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#191f28' }}>
-          ←
-        </button>
+            display: 'flex', alignItems: 'center', justifyContent: 'center' }}>←</button>
         <span style={{ fontSize: '16px', fontWeight: 800, flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
@@ -102,7 +93,6 @@ export default function PointsPage() {
             계좌 입금 시 전 품목 50% 기본 보너스 지급<br />
             고액 충전 시 추가 혜택이 커져요
           </div>
-          {/* 신규 보너스 뱃지 */}
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px',
             marginTop: '12px', padding: '6px 14px', borderRadius: '99px',
             background: '#fef3c7', border: '1px solid #fde68a',
@@ -113,82 +103,37 @@ export default function PointsPage() {
 
         {/* 혜택 카드 */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-          <div style={{ flex: 1, background: '#fff', borderRadius: '12px', padding: '14px',
-            border: '1px solid #e5e8eb' }}>
-            <div style={{ fontSize: '11px', color: '#8b95a1', marginBottom: '4px' }}>출석 보너스</div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#191f28' }}>매일 +10P</div>
-            <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>7일 연속 50P</div>
-          </div>
-          <div style={{ flex: 1, background: '#fff', borderRadius: '12px', padding: '14px',
-            border: '1px solid #e5e8eb' }}>
-            <div style={{ fontSize: '11px', color: '#8b95a1', marginBottom: '4px' }}>족보 등록</div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#191f28' }}>+25P</div>
-            <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>즉시 지급</div>
-          </div>
-          <div style={{ flex: 1, background: '#fff', borderRadius: '12px', padding: '14px',
-            border: '1px solid #e5e8eb' }}>
-            <div style={{ fontSize: '11px', color: '#8b95a1', marginBottom: '4px' }}>신규 가입</div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#191f28' }}>+100P</div>
-            <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>즉시 지급</div>
-          </div>
-        </div>
-
-        {/* 룰렛 섹션 */}
-        <div style={{ background: '#fff', borderRadius: '16px', padding: '20px',
-          marginBottom: '16px', border: '1px solid #e5e8eb' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            marginBottom: '14px' }}>
-            <div>
-              <div style={{ fontSize: '15px', fontWeight: 800, color: '#191f28' }}>룰렛</div>
-              <div style={{ fontSize: '12px', color: '#8b95a1', marginTop: '2px' }}>
-                포인트로 돌려서 더 많은 포인트 획득!
-              </div>
+          {[
+            { label: '출석 보너스', value: '매일 +10P', sub: '7일 연속 50P' },
+            { label: '족보 등록', value: '+25P', sub: '즉시 지급' },
+            { label: '신규 가입', value: '+100P', sub: '즉시 지급' },
+          ].map((item, i) => (
+            <div key={i} style={{ flex: 1, background: '#fff', borderRadius: '12px', padding: '14px',
+              border: '1px solid #e5e8eb', textAlign: 'center' }}>
+              <div style={{ fontSize: '11px', color: '#8b95a1', marginBottom: '4px' }}>{item.label}</div>
+              <div style={{ fontSize: '14px', fontWeight: 800, color: '#191f28' }}>{item.value}</div>
+              <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>{item.sub}</div>
             </div>
-            <button onClick={() => router.push('/roulette')}
-              style={{ height: '34px', padding: '0 16px', borderRadius: '8px', border: 'none',
-                background: '#8b5cf6', color: '#fff', fontSize: '12px', fontWeight: 700,
-                cursor: 'pointer', fontFamily: 'inherit' }}>
-              바로 가기
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {ROULETTE_TIERS.map((t, i) => (
-              <div key={i} style={{ flex: 1, borderRadius: '10px', padding: '10px',
-                background: '#f8fafc', border: `1px solid #e5e8eb`,
-                textAlign: 'center' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: t.color }}>
-                  {t.label}
-                </div>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#191f28', marginTop: '2px' }}>
-                  {t.cost}P
-                </div>
-                <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '1px' }}>
-                  최대 {t.prize}
-                </div>
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
 
         {/* 패키지 */}
-        <div style={{ fontSize: '14px', fontWeight: 800, color: '#191f28',
-          marginBottom: '10px' }}>충전 패키지</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px',
-          marginBottom: '16px' }}>
+        <div style={{ fontSize: '14px', fontWeight: 800, color: '#191f28', marginBottom: '10px' }}>
+          충전 패키지
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
           {PACKAGES.map((pkg) => {
             const isSelected = selected === pkg.price
             return (
               <button key={pkg.price}
                 onClick={() => setSelected(isSelected ? null : pkg.price)}
-                style={{
-                  position: 'relative', borderRadius: '12px', padding: '14px',
+                style={{ position: 'relative', borderRadius: '12px', padding: '14px',
                   textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
                   border: `2px solid ${isSelected ? pkg.accent : '#e5e8eb'}`,
                   background: isSelected ? `${pkg.accent}08` : '#fff',
                   gridColumn: pkg.highlight ? 'span 2' : 'span 1',
                   fontFamily: 'inherit',
-                  boxShadow: isSelected ? `0 0 0 1px ${pkg.accent}30` : 'none',
-                }}>
+                  boxShadow: isSelected ? `0 0 0 1px ${pkg.accent}30` : 'none' }}>
                 {pkg.label && (
                   <div style={{ position: 'absolute', top: '-10px', left: '12px' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px',
@@ -227,8 +172,7 @@ export default function PointsPage() {
                 {isSelected && (
                   <div style={{ position: 'absolute', top: '10px', right: '10px',
                     width: '18px', height: '18px', borderRadius: '50%',
-                    background: pkg.accent, display: 'flex', alignItems: 'center',
-                    justifyContent: 'center' }}>
+                    background: pkg.accent, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Check size={11} color="#fff" />
                   </div>
                 )}
@@ -241,8 +185,9 @@ export default function PointsPage() {
         {selected !== null && selectedPkg && (
           <div style={{ marginBottom: '14px', borderRadius: '12px', padding: '16px',
             background: '#fff', border: '1px solid #bfdbfe' }}>
-            <div style={{ fontSize: '13px', fontWeight: 800, color: '#1e40af',
-              marginBottom: '12px' }}>선택한 패키지 요약</div>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: '#1e40af', marginBottom: '12px' }}>
+              선택한 패키지 요약
+            </div>
             {[
               { label: '기본 포인트', value: `${fmt(selectedPkg.base)}P`, color: '#191f28' },
               { label: '입금 보너스', value: `+${fmt(selectedPkg.bonus)}P`, color: '#059669' },
@@ -269,14 +214,14 @@ export default function PointsPage() {
           background: '#fff', border: '1px solid #e5e8eb' }}>
           <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
             letterSpacing: '0.05em', marginBottom: '10px' }}>입금 계좌 정보</div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            marginBottom: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
             <div>
               <div style={{ fontSize: '11px', color: '#8b95a1', marginBottom: '4px' }}>
                 {ACCOUNT_BANK} · {ACCOUNT_HOLDER}
               </div>
-              <div style={{ fontSize: '20px', fontWeight: 900, color: '#191f28',
-                letterSpacing: '0.02em' }}>{ACCOUNT}</div>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: '#191f28', letterSpacing: '0.02em' }}>
+                {ACCOUNT}
+              </div>
             </div>
             <button onClick={handleCopy}
               style={{ display: 'flex', alignItems: 'center', gap: '5px',
@@ -322,7 +267,7 @@ export default function PointsPage() {
           </button>
         )}
 
-        {/* 카카오 버튼 */}
+        {/* 카카오 */}
         <a href={KAKAO_URL} target="_blank" rel="noopener noreferrer"
           style={{ width: '100%', height: '46px', borderRadius: '12px', border: 'none',
             fontSize: '13px', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
@@ -333,7 +278,6 @@ export default function PointsPage() {
           입금 확인 요청하기 (카카오톡)
         </a>
 
-        {/* 유의사항 링크 */}
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <a href="/points/notice"
             style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
@@ -342,8 +286,7 @@ export default function PointsPage() {
         </div>
 
         {/* 안내 */}
-        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff',
-          border: '1px solid #e5e8eb' }}>
+        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff', border: '1px solid #e5e8eb' }}>
           <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
             letterSpacing: '0.05em', marginBottom: '10px' }}>안내 사항</div>
           {[

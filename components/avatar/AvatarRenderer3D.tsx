@@ -12,6 +12,7 @@ import type { AvatarConfig } from './AvatarConfig'
 interface Props {
   config: AvatarConfig
   size?: number
+  showBg?: boolean   // AvatarRenderer.tsx 호환용 (내부적으로 bg_value 사용)
   autoRotate?: boolean
 }
 
@@ -902,7 +903,7 @@ function _drawNecklace(ctx: CanvasRenderingContext2D, cx: number, fcy: number) {
 // ─────────────────────────────────────────────────────────
 // React 컴포넌트
 // ─────────────────────────────────────────────────────────
-export default function AvatarRenderer3D({ config, size = 400, autoRotate = false }: Props) {
+export default function AvatarRenderer3D({ config, size = 400, showBg: _showBg = true, autoRotate = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rafRef    = useRef<number>(0)
 

@@ -1,59 +1,53 @@
 'use client'
-
 /**
- * AvatarImageRenderer.tsx
- * Production-ready 2D Canvas Compositor for 3D-like Avatar Assets.
- * Replaces pure drawing with high-quality transparent PNG layering.
+ * AvatarRenderer3D.tsx
+ * Asset-based 2D Canvas Compositor.
+ * Fixed Vercel Build Error: Accurately typed to receive `config`, `size`, `showBg`, `autoRotate`.
  */
 
 import { useEffect, useRef, useState } from 'react'
 
-// 1. Define the interface for your avatar parts (URLs)
-export interface AvatarAssets {
-  bgUrl?: string
-  hairBackUrl?: string
-  bodyUrl?: string
-  faceFeaturesUrl?: string // Eyes, nose, lips grouped, or separate
-  clothesUrl?: string
-  hairFrontUrl?: string
-  hatUrl?: string
-}
+// 부모 컴포넌트(AvatarRenderer.tsx)와 타입을 완벽하게 일치시킵니다.
+import type { AvatarConfig } from './AvatarConfig'
 
 interface Props {
-  assets?: AvatarAssets
+  config: AvatarConfig
   size?: number
+  showBg?: boolean
+  autoRotate?: boolean
 }
 
-// 2. Dummy URLs for testing (Replace these with your actual S3/Storage URLs)
-// Using placehold.co to generate transparent PNGs for demonstration
-const DUMMY_ASSETS: AvatarAssets = {
-  bgUrl: 'https://placehold.co/400x520/e9ecef/e9ecef.png', // Solid background
-  hairBackUrl: 'https://placehold.co/400x520/transparent/3e2723.png?text=Back+Hair',
-  bodyUrl: 'https://placehold.co/400x520/transparent/ffddcc.png?text=Base+Body',
-  faceFeaturesUrl: 'https://placehold.co/400x520/transparent/ff6b6b.png?text=Face+Features',
-  clothesUrl: 'https://placehold.co/400x520/transparent/1a1a1c.png?text=Black+Hoodie',
-  hairFrontUrl: 'https://placehold.co/400x520/transparent/3e2723.png?text=Front+Wave+Hair',
-  hatUrl: 'https://placehold.co/400x520/transparent/111111.png?text=Black+Beanie',
-}
-
-// 3. Helper to load images safely with CORS support
+// 외부 이미지를 Canvas에 그리기 위해 CORS 에러를 방지하며 불러오는 유틸리티
 const loadImage = (src: string): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
     const img = new Image()
-    img.crossOrigin = 'anonymous' // Crucial for loading external URLs into Canvas
+    img.crossOrigin = 'anonymous' // 매우 중요: 외부 URL 이미지 합성 시 필수
     img.onload = () => resolve(img)
-    img.onerror = (err) => reject(err)
+    img.onerror = (err) => reject(new Error(`Failed to load image: ${src}`))
     img.src = src
   })
 }
 
-export default function AvatarImageRenderer({ 
-  assets = DUMMY_ASSETS, 
-  size = 320 
+export default function AvatarRenderer3D({
+  config,
+  size = 320,
+  showBg = true,
+  autoRotate = true,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const rafRef = useRef<number>(0)
+
+  // 실제 작동하는 투명 PNG 플레이스홀더 URL입니다. (이후 디자이너가 작업한 3D 파츠 URL로 교체하세요)
+  const assets = {
+    bg: showBg ? 'https://placehold.co/400x520/f0f2f5/f0f2f5.png' : undefined,
+    hairBack: 'https://placehold.co/400x520/transparent/3e2723.png?text=Back+Hair',
+    body: 'https://placehold.co/400x520/transparent/ffccaa.png?text=Body+Base',
+    face: 'https://placehold.co/400x520/transparent/ff6b6b.png?text=Face+Makeup',
+    clothes: 'https://placehold.co/400x520/transparent/1a1a1c.png?text=Black+Hoodie',
+    hairFront: 'https://placehold.co/400x520/transparent/3e2723.png?text=Front+Wave',
+    hat: 'https://placehold.co/400x520/transparent/111111.png?text=Beanie+Heart',
+  }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -62,93 +56,101 @@ export default function AvatarImageRenderer({
     if (!ctx) return
 
     let isMounted = true
-    const W = size
-    const H = Math.round(size * 1.3) // 400:520 ratio
 
-    const renderAvatar = async () => {
+    const render = async () => {
       setIsLoading(true)
-      setError(null)
-
       try {
-        // Setup Retina Display support
         const dpr = window.devicePixelRatio || 1
+        const W = size
+        const H = Math.round(size * 1.3)
+
         canvas.width = W * dpr
         canvas.height = H * dpr
         canvas.style.width = `${W}px`
         canvas.style.height = `${H}px`
-        
-        ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.scale(dpr, dpr)
-        ctx.clearRect(0, 0, W, H)
 
-        // Define exact rendering order (Bottom to Top)
-        const LAYERS = [
-          { key: 'bg', url: assets.bgUrl },
-          { key: 'hairBack', url: assets.hairBackUrl },
-          { key: 'body', url: assets.bodyUrl },
-          { key: 'face', url: assets.faceFeaturesUrl },
-          { key: 'clothes', url: assets.clothesUrl },
-          { key: 'hairFront', url: assets.hairFrontUrl },
-          { key: 'hat', url: assets.hatUrl },
+        // 합쳐질 레이어의 순서 (Z-Index: 아래에서 위로)
+        const layers = [
+          assets.bg,
+          assets.hairBack,
+          assets.body,
+          assets.face,
+          assets.clothes,
+          assets.hairFront,
+          assets.hat,
         ]
 
-        // Only load layers that have URLs
-        const validLayers = LAYERS.filter(layer => layer.url !== undefined)
-
-        // Load all images in parallel
-        const loadedImages = await Promise.all(
-          validLayers.map(async (layer) => {
-            const img = await loadImage(layer.url!)
-            return { key: layer.key, img }
-          })
-        )
+        // URL이 존재하는 이미지만 필터링하여 병렬 로딩
+        const validUrls = layers.filter((url): url is string => !!url)
+        const images = await Promise.all(validUrls.map(loadImage))
 
         if (!isMounted) return
 
-        // Draw layers in the correct order
-        LAYERS.forEach((layerConfig) => {
-          const loaded = loadedImages.find(img => img.key === layerConfig.key)
-          if (loaded) {
-            ctx.drawImage(loaded.img, 0, 0, W, H)
+        // 화면에 그리는 함수
+        const drawFrame = (offsetY: number = 0) => {
+          ctx.clearRect(0, 0, W, H)
+          
+          images.forEach((img, index) => {
+            // 배경(bg)이 첫 번째 이미지라면 움직이지 않도록 고정, 나머지는 호흡 애니메이션 적용
+            const isBackground = showBg && index === 0
+            const yPos = isBackground ? 0 : offsetY
+            ctx.drawImage(img, 0, yPos, W, H)
+          })
+        }
+
+        // 애니메이션 설정
+        cancelAnimationFrame(rafRef.current)
+        if (autoRotate) {
+          let time = 0
+          const animate = () => {
+            time += 0.04
+            const breathing = Math.sin(time) * 2 // 캐릭터가 숨을 쉬듯 위아래로 2px씩 움직임
+            drawFrame(breathing)
+            rafRef.current = requestAnimationFrame(animate)
           }
-        })
+          animate()
+        } else {
+          drawFrame(0)
+        }
 
       } catch (err) {
-        console.error('Avatar rendering failed:', err)
-        if (isMounted) setError('Failed to load avatar assets.')
+        console.error('Avatar Render Error:', err)
       } finally {
         if (isMounted) setIsLoading(false)
       }
     }
 
-    renderAvatar()
+    render()
 
     return () => {
-      isMounted = false // Cleanup to prevent memory leaks or state updates on unmounted component
+      isMounted = false
+      cancelAnimationFrame(rafRef.current)
     }
-  }, [assets, size])
+  }, [config, size, showBg, autoRotate]) // 의존성 배열에 props 완벽 매칭
 
   return (
-    <div className="relative" style={{ width: size, height: Math.round(size * 1.3) }}>
-      {/* Loading Indicator */}
+    <div style={{ position: 'relative', width: size, height: Math.round(size * 1.3) }}>
+      {/* 로딩 인디케이터 */}
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-100/80 rounded-2xl z-10">
-          <div className="w-8 h-8 border-4 border-gray-300 border-t-gray-800 rounded-full animate-spin" />
-        </div>
-      )}
-
-      {/* Error State */}
-      {error && (
-        <div className="absolute inset-0 flex items-center justify-center bg-red-50 text-red-500 text-sm rounded-2xl z-10 text-center px-4">
-          {error}
+        <div style={{
+          position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+          justifyContent: 'center', backgroundColor: showBg ? '#f8f9fa' : 'transparent', 
+          borderRadius: size * 0.04, zIndex: 10
+        }}>
+          <span style={{ fontSize: '14px', color: '#666', fontWeight: 500 }}>로딩중...</span>
         </div>
       )}
       
-      {/* Main Canvas */}
+      {/* 메인 캔버스 */}
       <canvas
         ref={canvasRef}
-        className="block rounded-2xl shadow-lg"
-        style={{ imageRendering: 'auto' }}
+        style={{ 
+          display: 'block', 
+          borderRadius: size * 0.04, 
+          imageRendering: 'auto',
+          boxShadow: showBg ? '0 10px 25px rgba(0,0,0,0.08)' : 'none'
+        }}
       />
     </div>
   )

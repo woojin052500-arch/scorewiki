@@ -99,13 +99,17 @@ export default function WikiPage() {
     <div style={{ minHeight: '100vh', background: '#f8fafc',
       fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
-      {/* NAV */}
+      {/* ── NAV ── */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '8px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
-        <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px', flex: 1, color: '#191f28' }}>
+
+        <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.8px',
+          flex: 1, color: '#191f28' }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
+
+        {/* 출석 버튼 */}
         {user && (
           <button onClick={handleAttendance} disabled={attendanceChecked}
             style={{ height: '30px', padding: '0 10px', borderRadius: '8px', border: 'none',
@@ -117,17 +121,22 @@ export default function WikiPage() {
             {attendanceChecked ? '출석완료' : '출석 +10P'}
           </button>
         )}
+
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {/* 포인트 버튼 */}
             <button onClick={() => router.push('/points')}
               style={{ display: 'flex', alignItems: 'center', gap: '4px',
                 height: '30px', padding: '0 10px', borderRadius: '8px',
-                background: '#3182f6', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
+                background: '#3182f6', border: 'none', cursor: 'pointer',
+                fontFamily: 'inherit' }}>
               <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.8)' }}>P</span>
               <span style={{ fontSize: '12px', fontWeight: 800, color: '#fff' }}>
                 {myPoints.toLocaleString()}
               </span>
             </button>
+
+            {/* 유저 메뉴 */}
             <div style={{ position: 'relative' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
                 onClick={() => setUserMenuOpen(v => !v)}>
@@ -137,9 +146,12 @@ export default function WikiPage() {
                   {initials}
                 </div>
                 {!isMobile && (
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#191f28' }}>{displayName}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#191f28' }}>
+                    {displayName}
+                  </span>
                 )}
               </div>
+
               {userMenuOpen && (
                 <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0,
                   background: '#fff', border: '1px solid #e5e8eb', borderRadius: '12px',
@@ -150,14 +162,15 @@ export default function WikiPage() {
                   <div style={{ padding: '11px 14px', fontSize: '13px', fontWeight: 700,
                     color: '#3182f6', borderBottom: '1px solid #f2f4f6',
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span>내 포인트</span><span>{myPoints.toLocaleString()}P</span>
+                    <span>내 포인트</span>
+                    <span>{myPoints.toLocaleString()}P</span>
                   </div>
                   {[
                     { label: '챌린지 방',     href: '/challenge' },
-                    { label: '아바타 꾸미기',  href: '/profile/customize' },
-                    { label: '프로필 꾸미기',  href: '/shop/badges' },
-                    { label: '포인트 충전',    href: '/points' },
-                    { label: '내 프로필',      href: `/profile/${user.id}` },
+                    { label: '아바타 꾸미기', href: '/profile/customize' },
+                    { label: '프로필 꾸미기', href: '/shop/badges' },
+                    { label: '포인트 충전',   href: '/points' },
+                    { label: '내 프로필',     href: `/profile/${user.id}` },
                   ].map(item => (
                     <button key={item.href}
                       onClick={() => { router.push(item.href); setUserMenuOpen(false) }}
@@ -195,6 +208,7 @@ export default function WikiPage() {
         )}
       </nav>
 
+      {/* 출석 토스트 */}
       {attendanceMsg && (
         <div style={{ position: 'fixed', top: `${BANNER_HEIGHT + 64}px`, left: '50%',
           transform: 'translateX(-50%)', background: '#191f28', color: '#fff',
@@ -209,55 +223,59 @@ export default function WikiPage() {
         display: 'flex', overflowX: 'auto', padding: '0 4px' }}>
         {/* 입시 */}
         <button onClick={() => { setBoard('입시'); setActiveTab('전체') }}
-          style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: board === '입시' ? 800 : 500,
-            color: board === '입시' ? '#191f28' : '#8b95a1', border: 'none', background: 'transparent',
-            cursor: 'pointer', fontFamily: 'inherit',
+          style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px',
+            fontWeight: board === '입시' ? 800 : 500,
+            color: board === '입시' ? '#191f28' : '#8b95a1',
+            border: 'none', background: 'transparent', cursor: 'pointer',
+            fontFamily: 'inherit',
             borderBottom: `2.5px solid ${board === '입시' ? '#191f28' : 'transparent'}`,
             marginBottom: '-1px' }}>
           입시
         </button>
         {/* 자유 */}
         <button onClick={() => { setBoard('자유'); setActiveTab('전체') }}
-          style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: board === '자유' ? 800 : 500,
-            color: board === '자유' ? '#191f28' : '#8b95a1', border: 'none', background: 'transparent',
-            cursor: 'pointer', fontFamily: 'inherit',
+          style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px',
+            fontWeight: board === '자유' ? 800 : 500,
+            color: board === '자유' ? '#191f28' : '#8b95a1',
+            border: 'none', background: 'transparent', cursor: 'pointer',
+            fontFamily: 'inherit',
             borderBottom: `2.5px solid ${board === '자유' ? '#191f28' : 'transparent'}`,
-            marginBottom: '-1px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            marginBottom: '-1px',
+            display: 'flex', alignItems: 'center', gap: '4px' }}>
           자유
-          <span style={{ fontSize: '9px', fontWeight: 700, background: '#e8faf3', color: '#00875a',
-            padding: '1px 5px', borderRadius: '99px' }}>무료</span>
+          <span style={{ fontSize: '9px', fontWeight: 700, background: '#e8faf3',
+            color: '#00875a', padding: '1px 5px', borderRadius: '99px' }}>무료</span>
         </button>
         {/* 챌린지 */}
         <button onClick={() => router.push('/challenge')}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: 500,
-            color: '#8b95a1', border: 'none', background: 'transparent',
-            cursor: 'pointer', fontFamily: 'inherit', borderBottom: '2.5px solid transparent',
-            marginBottom: '-1px' }}>
+            color: '#8b95a1', border: 'none', background: 'transparent', cursor: 'pointer',
+            fontFamily: 'inherit', borderBottom: '2.5px solid transparent',
+            marginBottom: '-1px', whiteSpace: 'nowrap' }}>
           챌린지
         </button>
         {/* 아바타 꾸미기 */}
         <button onClick={() => router.push('/profile/customize')}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: 500,
-            color: '#8b95a1', border: 'none', background: 'transparent',
-            cursor: 'pointer', fontFamily: 'inherit', borderBottom: '2.5px solid transparent',
-            marginBottom: '-1px', display: 'flex', alignItems: 'center', gap: '4px',
-            whiteSpace: 'nowrap' }}>
+            color: '#8b95a1', border: 'none', background: 'transparent', cursor: 'pointer',
+            fontFamily: 'inherit', borderBottom: '2.5px solid transparent',
+            marginBottom: '-1px', whiteSpace: 'nowrap' }}>
           아바타 꾸미기
         </button>
         {/* 프로필 꾸미기 */}
         <button onClick={() => router.push('/shop/badges')}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: 500,
-            color: '#8b95a1', border: 'none', background: 'transparent',
-            cursor: 'pointer', fontFamily: 'inherit', borderBottom: '2.5px solid transparent',
-            marginBottom: '-1px', display: 'flex', alignItems: 'center', gap: '4px',
-            whiteSpace: 'nowrap' }}>
+            color: '#8b95a1', border: 'none', background: 'transparent', cursor: 'pointer',
+            fontFamily: 'inherit', borderBottom: '2.5px solid transparent',
+            marginBottom: '-1px',
+            display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
           프로필 꾸미기
-          <span style={{ fontSize: '9px', fontWeight: 700, background: '#fef3c7', color: '#92400e',
-            padding: '1px 5px', borderRadius: '99px' }}>NEW</span>
+          <span style={{ fontSize: '9px', fontWeight: 700, background: '#fef3c7',
+            color: '#92400e', padding: '1px 5px', borderRadius: '99px' }}>NEW</span>
         </button>
       </div>
 
-      {/* 카테고리 탭 */}
+      {/* ── 카테고리 탭 ── */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
         display: 'flex', padding: '0 12px', overflowX: 'auto' }}>
         {BOARD_TABS[board].map(tab => (
@@ -274,32 +292,38 @@ export default function WikiPage() {
         ))}
       </div>
 
-      {/* 상단 광고 */}
+      {/* ── 상단 광고 ── */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', padding: '10px 0' }}>
         <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
       </div>
 
-      {/* 최상위 개발 기여자 배너 */}
+      {/* ── 최상위 개발 기여자 배너 ── */}
       <div onClick={() => router.push('/profile/2dfd8ee8-ebfe-4d70-91c7-a72b757c66c5')}
         style={{ background: '#fff', padding: '12px 20px', cursor: 'pointer',
-          display: 'flex', alignItems: 'center', gap: '12px', borderBottom: '1px solid #e5e8eb' }}>
+          display: 'flex', alignItems: 'center', gap: '12px',
+          borderBottom: '1px solid #e5e8eb' }}>
         <div style={{ width: '36px', height: '36px', borderRadius: '50%', flexShrink: 0,
           background: 'linear-gradient(135deg, #ffd700, #b8860b)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: '15px', fontWeight: 800, color: '#1a0a00', border: '2px solid #fde68a' }}>백</div>
+          fontSize: '15px', fontWeight: 800, color: '#1a0a00',
+          border: '2px solid #fde68a' }}>백</div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '14px', fontWeight: 800, color: '#191f28' }}>백상하</span>
-            <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px',
-              background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>최상위 개발 기여자</span>
+            <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px',
+              borderRadius: '99px', background: '#fef3c7', color: '#92400e',
+              border: '1px solid #fde68a' }}>최상위 개발 기여자</span>
           </div>
-          <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>@dev.grade3 · ScoreWiki 후원자</div>
+          <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '2px' }}>
+            @dev.grade3 · ScoreWiki 후원자
+          </div>
         </div>
         <span style={{ fontSize: '14px', color: '#c7cdd4' }}>›</span>
       </div>
 
       <div style={{ display: 'flex' }}>
-        {/* 사이드바 - PC만 */}
+
+        {/* ── 사이드바 (PC) ── */}
         {!isMobile && (
           <aside style={{ width: '210px', minWidth: '210px', background: '#fff',
             borderRight: '1px solid #e5e8eb', minHeight: 'calc(100vh - 56px)',
@@ -315,104 +339,143 @@ export default function WikiPage() {
                 {tab}
               </button>
             ))}
+
             {user && (
-              <div style={{ marginTop: '16px', borderRadius: '12px', background: '#3182f6', padding: '14px', color: '#fff' }}>
+              <div style={{ marginTop: '16px', borderRadius: '12px',
+                background: '#3182f6', padding: '14px', color: '#fff' }}>
                 <div style={{ fontSize: '11px', opacity: 0.8, marginBottom: '4px' }}>내 포인트</div>
-                <div style={{ fontSize: '20px', fontWeight: 800 }}>{myPoints.toLocaleString()}P</div>
+                <div style={{ fontSize: '20px', fontWeight: 800 }}>
+                  {myPoints.toLocaleString()}P
+                </div>
                 <button onClick={() => router.push('/points')}
                   style={{ marginTop: '8px', width: '100%', height: '28px',
                     background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)',
                     borderRadius: '8px', fontSize: '11px', fontWeight: 600, color: '#fff',
-                    cursor: 'pointer', fontFamily: 'inherit' }}>충전하기</button>
+                    cursor: 'pointer', fontFamily: 'inherit' }}>
+                  충전하기
+                </button>
               </div>
             )}
+
             {[
-              { label: '챌린지 방',    href: '/challenge',          bg: '#f0f4ff', border: '#c7d7fe', color: '#3b4dd4' },
-              { label: '아바타 꾸미기', href: '/profile/customize',  bg: '#f0fdf4', border: '#86efac', color: '#166534' },
-              { label: '프로필 꾸미기', href: '/shop/badges',        bg: '#fef9c3', border: '#fde68a', color: '#92400e' },
+              { label: '챌린지 방',    href: '/challenge',         bg: '#f0f4ff', border: '#c7d7fe', color: '#3b4dd4' },
+              { label: '아바타 꾸미기', href: '/profile/customize', bg: '#f0fdf4', border: '#86efac', color: '#166534' },
+              { label: '프로필 꾸미기', href: '/shop/badges',       bg: '#fef9c3', border: '#fde68a', color: '#92400e' },
             ].map(item => (
               <button key={item.href} onClick={() => router.push(item.href)}
                 style={{ marginTop: '6px', width: '100%', padding: '9px 10px',
-                  background: item.bg, border: `1px solid ${item.border}`, borderRadius: '8px',
-                  color: item.color, fontSize: '12px', fontWeight: 700,
+                  background: item.bg, border: `1px solid ${item.border}`,
+                  borderRadius: '8px', color: item.color, fontSize: '12px', fontWeight: 700,
                   cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
                 {item.label}
               </button>
             ))}
+
             <div style={{ marginTop: '16px' }}>
               <KakaoAdFit adUnitId="DAN-AEpQijOKBOBjKnqw" width={160} height={600} />
             </div>
           </aside>
         )}
 
-        {/* 메인 */}
+        {/* ── 메인 콘텐츠 ── */}
         <main style={{ flex: 1, padding: isMobile ? '16px 14px' : '24px 20px', minWidth: 0 }}>
+
           {board === '입시' && <RankingBoard onPostClick={handlePostOpen} />}
           {board === '입시' && <DdayWidget user={user} />}
+
           {board === '입시' && (
             <div style={{ marginBottom: '16px', borderRadius: '12px', overflow: 'hidden',
               background: '#fff', border: '1px solid #e5e8eb' }}>
-              <div style={{ fontSize: '10px', color: '#c7cdd4', textAlign: 'center', paddingTop: '8px' }}>광고</div>
+              <div style={{ fontSize: '10px', color: '#c7cdd4',
+                textAlign: 'center', paddingTop: '8px' }}>광고</div>
               <KakaoAdFit adUnitId="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
             </div>
           )}
 
-          {/* 빠른 접근 카드 */}
+          {/* ── 빠른 접근 카드 ── */}
           <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
             <div onClick={handleAttendance}
-              style={{ flex: 1, borderRadius: '12px', padding: '10px 10px', background: '#fff',
+              style={{ flex: 1, borderRadius: '12px', padding: '10px',
+                background: '#fff',
                 border: `1px solid ${attendanceChecked ? '#e5e8eb' : '#bfdbfe'}`,
                 cursor: attendanceChecked ? 'default' : 'pointer' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: attendanceChecked ? '#8b95a1' : '#1e40af' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800,
+                color: attendanceChecked ? '#8b95a1' : '#1e40af' }}>
                 {attendanceChecked ? '출석완료' : '출석 +10P'}
               </div>
-              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>7일 연속 50P</div>
+              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>
+                7일 연속 50P
+              </div>
             </div>
             <div onClick={() => router.push('/profile/customize')}
-              style={{ flex: 1, borderRadius: '12px', padding: '10px 10px',
+              style={{ flex: 1, borderRadius: '12px', padding: '10px',
                 background: '#fff', border: '1px solid #86efac', cursor: 'pointer' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#166534' }}>아바타 꾸미기</div>
-              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>캐릭터 커스텀</div>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#166534' }}>
+                아바타 꾸미기
+              </div>
+              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>
+                캐릭터 커스텀
+              </div>
             </div>
             <div onClick={() => router.push('/shop/badges')}
-              style={{ flex: 1, borderRadius: '12px', padding: '10px 10px',
+              style={{ flex: 1, borderRadius: '12px', padding: '10px',
                 background: '#fff', border: '1px solid #fde68a', cursor: 'pointer' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#92400e' }}>프로필 꾸미기</div>
-              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>배지 · 이름 색</div>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#92400e' }}>
+                프로필 꾸미기
+              </div>
+              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>
+                배지 · 이름 색
+              </div>
             </div>
           </div>
 
+          {/* 자유 게시판 안내 */}
           {isFreeBoard && (
             <div style={{ marginBottom: '12px', borderRadius: '12px', padding: '12px 16px',
               background: '#fff', border: '1px solid #86efac' }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>자유 게시판은 무료로 열람 가능해요!</div>
-              <div style={{ fontSize: '12px', color: '#16a34a' }}>잡담, 합격후기, 학교자랑, 오늘의질문</div>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>
+                자유 게시판은 무료로 열람 가능해요!
+              </div>
+              <div style={{ fontSize: '12px', color: '#16a34a' }}>
+                잡담, 합격후기, 학교자랑, 오늘의질문
+              </div>
             </div>
           )}
 
+          {/* 회원가입 배너 */}
           {!user && !isFreeBoard && (
             <div onClick={() => setAuthOpen(true)}
               style={{ marginBottom: '12px', borderRadius: '12px', padding: '14px 16px',
                 background: '#fff', border: '1px solid #bfdbfe', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#1e40af', marginBottom: '2px' }}>지금 가입하면 100P 즉시 지급!</div>
-                <div style={{ fontSize: '12px', color: '#3b82f6' }}>가입 즉시 100P · 족보 2개 바로 열람 가능</div>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#1e40af',
+                  marginBottom: '2px' }}>지금 가입하면 100P 즉시 지급!</div>
+                <div style={{ fontSize: '12px', color: '#3b82f6' }}>
+                  가입 즉시 100P · 족보 2개 바로 열람 가능
+                </div>
               </div>
               <div style={{ height: '32px', padding: '0 14px', borderRadius: '8px',
                 background: '#3182f6', color: '#fff', fontSize: '12px', fontWeight: 700,
-                display: 'flex', alignItems: 'center', flexShrink: 0 }}>무료 가입</div>
+                display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                무료 가입
+              </div>
             </div>
           )}
 
+          {/* 포인트 부족 배너 */}
           {user && myPoints < 50 && !isFreeBoard && (
             <div onClick={() => router.push('/points')}
               style={{ marginBottom: '12px', borderRadius: '12px', cursor: 'pointer',
                 background: '#fff', border: '1px solid #bfdbfe', padding: '12px 16px',
                 display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>포인트가 부족해요!</div>
-                <div style={{ fontSize: '12px', color: '#3b82f6' }}>충전하고 모든 족보를 열람하세요</div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>
+                  포인트가 부족해요!
+                </div>
+                <div style={{ fontSize: '12px', color: '#3b82f6' }}>
+                  충전하고 모든 족보를 열람하세요
+                </div>
               </div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#3182f6',
                 background: '#eff6ff', padding: '6px 12px', borderRadius: '8px',
@@ -420,37 +483,51 @@ export default function WikiPage() {
             </div>
           )}
 
+          {/* 글쓰기 배너 */}
           <div style={{ marginBottom: '16px', borderRadius: '12px', padding: '12px 16px',
             background: '#fff', border: '1px solid #fde68a',
             display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400e' }}>족보 등록하고 포인트 받기</div>
-              <div style={{ fontSize: '12px', color: '#b45309' }}>글 작성 시 25P 즉시 지급</div>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400e' }}>
+                족보 등록하고 포인트 받기
+              </div>
+              <div style={{ fontSize: '12px', color: '#b45309' }}>
+                글 작성 시 25P 즉시 지급
+              </div>
             </div>
             <button onClick={handlePostOpen}
               style={{ height: '32px', padding: '0 14px', borderRadius: '8px',
                 background: '#d97706', color: '#fff', border: 'none',
-                fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                fontFamily: 'inherit' }}>
               글쓰기
             </button>
           </div>
 
+          {/* 검색 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fff',
-            border: '1.5px solid #e5e8eb', borderRadius: '10px', padding: '0 14px', marginBottom: '16px' }}>
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="#8b95a1" strokeWidth="1.8">
-              <circle cx="9" cy="9" r="6"/><path d="M15 15l-3-3" strokeLinecap="round"/>
+            border: '1.5px solid #e5e8eb', borderRadius: '10px', padding: '0 14px',
+            marginBottom: '16px' }}>
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none"
+              stroke="#8b95a1" strokeWidth="1.8">
+              <circle cx="9" cy="9" r="6"/>
+              <path d="M15 15l-3-3" strokeLinecap="round"/>
             </svg>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="검색"
+            <input value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="검색"
               style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent',
-                fontSize: '14px', color: '#191f28', padding: '12px 0', fontFamily: 'inherit' }} />
+                fontSize: '14px', color: '#191f28', padding: '12px 0',
+                fontFamily: 'inherit' }} />
           </div>
 
+          {/* 정렬 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
             <span style={{ fontSize: '12px', color: '#8b95a1' }}>정렬</span>
             {(['recent', 'likes', 'score'] as const).map(s => (
               <button key={s} onClick={() => setSort(s)}
                 style={{ height: '28px', padding: '0 12px', borderRadius: '99px',
-                  border: '1px solid #e5e8eb', background: sort === s ? '#191f28' : '#fff',
+                  border: '1px solid #e5e8eb',
+                  background: sort === s ? '#191f28' : '#fff',
                   fontSize: '12px', fontWeight: sort === s ? 700 : 500,
                   color: sort === s ? '#fff' : '#8b95a1',
                   cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -459,26 +536,73 @@ export default function WikiPage() {
             ))}
           </div>
 
+          {/* 게시글 목록 */}
           <WikiList
-            refreshTrigger={listKey} search={search} activeTab={activeTab} sort={sort}
-            isUnlocked={isFreeBoard} board={board} myPoints={myPoints} onPointsChange={refreshPoints}
+            refreshTrigger={listKey}
+            search={search}
+            activeTab={activeTab}
+            sort={sort}
+            isUnlocked={isFreeBoard}
+            board={board}
+            myPoints={myPoints}
+            onPointsChange={refreshPoints}
           />
 
+          {/* 하단 광고 */}
           <div style={{ marginTop: '24px' }}>
             <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
           </div>
 
-          <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #e5e8eb',
-            textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2 }}>
-            <div>© 2026 염우진 · All rights reserved</div>
-            <div>woojin052501@gmail.com · @adlink_official</div>
-            <div style={{ marginTop: '4px' }}>
-              <a href="/terms" style={{ color: '#8b95a1', textDecoration: 'underline' }}>이용약관 및 면책조항</a>
+          {/* ── 푸터 (PG 심사용 사업자 정보 + 법적 문서) ── */}
+          <div style={{ marginTop: '32px', paddingTop: '20px',
+            borderTop: '1px solid #e5e8eb',
+            textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2.2 }}>
+
+            {/* 사업자 정보 */}
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#4e5968',
+              marginBottom: '4px' }}>
+              우진에듀랩 (WJedulab)
+            </div>
+            <div>대표자: 염우진 &nbsp;|&nbsp; 사업자등록번호: 243-09-03290</div>
+            <div>
+              충청남도 천안시 서북구 시청로 39, 106동 1001호 (불당동, 대동다승아파트)
+            </div>
+            <div>
+              업태/종목: 정보통신업 / 응용 소프트웨어 개발 및 공급업, 전자상거래 소매업
+            </div>
+            <div style={{ marginTop: '2px' }}>
+              이메일: woojin052501@gmail.com &nbsp;|&nbsp; @adlink_official
+            </div>
+
+            {/* 법적 문서 링크 */}
+            <div style={{ marginTop: '10px', display: 'flex', gap: '12px',
+              justifyContent: 'center', flexWrap: 'wrap' }}>
+              {[
+                { label: '이용약관',        href: '/terms' },
+                { label: '개인정보 처리방침', href: '/privacy' },
+                { label: '환불 정책',        href: '/refund' },
+              ].map(item => (
+                <a key={item.href} href={item.href}
+                  style={{ color: '#4e5968', textDecoration: 'underline',
+                    fontWeight: 600, fontSize: '12px' }}>
+                  {item.label}
+                </a>
+              ))}
+            </div>
+
+            <div style={{ marginTop: '8px' }}>
+              © 2026 우진에듀랩 · All rights reserved.
+            </div>
+            <div style={{ marginTop: '4px', fontSize: '10px', color: '#c7cdd4' }}>
+              본 서비스의 포인트는 디지털 재화이며, 사용 후 환불이 불가합니다.
+              (미사용 시 결제일로부터 7일 이내 환불 가능)
             </div>
           </div>
+
         </main>
       </div>
 
+      {/* ── FAB ── */}
       <button onClick={handlePostOpen}
         style={{ position: 'fixed', bottom: '28px', right: '24px', height: '48px',
           padding: '0 22px', background: '#3182f6', color: '#fff', border: 'none',

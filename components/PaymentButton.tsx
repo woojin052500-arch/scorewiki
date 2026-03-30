@@ -24,7 +24,7 @@ export default function PaymentButton({
 
     try {
       const PortOne = await import('@portone/browser-sdk/v2')
-      const merchantUid = `scorewiki_${userId}_${Date.now()}`
+      const merchantUid = `sw_${userId.replace(/-/g,'').slice(-8)_${Date.now().toString(36)}`
 
       const response = await PortOne.requestPayment({
         storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID!,

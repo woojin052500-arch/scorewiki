@@ -30,6 +30,7 @@ export default function PointsPage() {
   const [nickname, setNickname] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [buyerName, setBuyerName] = useState('')
   const [myPoints, setMyPoints] = useState(0)
   const [payMethod, setPayMethod] = useState<PayMethod>('card')
 
@@ -86,7 +87,6 @@ export default function PointsPage() {
     setSelected(null)
   }
 
-  // Format phone as 010-0000-0000
   const handlePhoneChange = (v: string) => {
     const digits = v.replace(/\D/g, '').slice(0, 11)
     if (digits.length <= 3) setPhone(digits)
@@ -95,12 +95,22 @@ export default function PointsPage() {
   }
 
   const phoneValid = phone.replace(/\D/g, '').length >= 10
-  const canPay = !!user && !!selected && phoneValid
+  const nameValid = buyerName.trim().length >= 2
+  const canPay = !!user && !!selected && phoneValid && nameValid
 
   const fmt = (n: number) => n.toLocaleString('ko-KR')
   const selectedPkg = PACKAGES.find(p => p.price === selected)
   const firstBonus = selectedPkg ? Math.round(selectedPkg.points * 0.1) : 0
   const totalPoints = selectedPkg ? selectedPkg.points + firstBonus : 0
+
+  // Common input style
+  const inputStyle = (valid: boolean, touched: boolean): React.CSSProperties => ({
+    width: '100%', boxSizing: 'border-box',
+    height: '46px', borderRadius: '10px', padding: '0 14px',
+    border: `1.5px solid ${touched && !valid ? '#fecaca' : valid ? '#86efac' : '#e5e8eb'}`,
+    fontSize: '15px', color: '#191f28', fontFamily: 'inherit',
+    outline: 'none', background: '#fff',
+  })
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc',
@@ -264,11 +274,7 @@ export default function PointsPage() {
           border: '1px solid #e5e8eb', borderRadius: '12px', overflow: 'hidden' }}>
           {(['card', 'bank'] as const).map(method => (
             <button key={method}
-              onClick={() => {
-                setPayMethod(method)
-                setCardSuccess(false)
-                setCardError('')
-              }}
+              onClick={() => { setPayMethod(method); setCardSuccess(false); setCardError('') }}
               style={{ flex: 1, height: '44px', border: 'none', cursor: 'pointer',
                 fontFamily: 'inherit', fontSize: '13px', fontWeight: 700,
                 background: payMethod === method ? '#191f28' : '#fff',
@@ -279,7 +285,7 @@ export default function PointsPage() {
           ))}
         </div>
 
-        {/* 카드 결제 */}
+        {/* ── 카드 결제 ── */}
         {payMethod === 'card' && (
           <div style={{ marginBottom: '14px' }}>
 
@@ -314,30 +320,52 @@ export default function PointsPage() {
               </button>
             )}
 
-            {/* 휴대폰 번호 입력 */}
+            {/* 구매자 정보 입력 */}
             {user && !cardSuccess && (
-              <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28',
-                  marginBottom: '6px' }}>
-                  휴대폰 번호
-                  <span style={{ color: '#f04452', marginLeft: '3px' }}>*</span>
-                </div>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={e => handlePhoneChange(e.target.value)}
-                  placeholder="010-0000-0000"
-                  style={{ width: '100%', boxSizing: 'border-box',
-                    height: '46px', borderRadius: '10px', padding: '0 14px',
-                    border: `1.5px solid ${phoneValid ? '#86efac' : '#e5e8eb'}`,
-                    fontSize: '15px', color: '#191f28', fontFamily: 'inherit',
-                    outline: 'none', background: '#fff',
-                    letterSpacing: '0.04em' }} />
-                {!phoneValid && phone.length > 0 && (
-                  <div style={{ fontSize: '11px', color: '#f04452', marginTop: '4px' }}>
-                    올바른 휴대폰 번호를 입력해주세요
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px',
+                marginBottom: '14px' }}>
+
+                {/* 이름 */}
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28',
+                    marginBottom: '6px' }}>
+                    구매자 이름
+                    <span style={{ color: '#f04452', marginLeft: '3px' }}>*</span>
                   </div>
-                )}
+                  <input
+                    type="text"
+                    value={buyerName}
+                    onChange={e => setBuyerName(e.target.value)}
+                    placeholder="홍길동"
+                    style={inputStyle(nameValid, buyerName.length > 0)}
+                  />
+                  {buyerName.length > 0 && !nameValid && (
+                    <div style={{ fontSize: '11px', color: '#f04452', marginTop: '4px' }}>
+                      이름을 2자 이상 입력해주세요
+                    </div>
+                  )}
+                </div>
+
+                {/* 휴대폰 */}
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28',
+                    marginBottom: '6px' }}>
+                    휴대폰 번호
+                    <span style={{ color: '#f04452', marginLeft: '3px' }}>*</span>
+                  </div>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={e => handlePhoneChange(e.target.value)}
+                    placeholder="010-0000-0000"
+                    style={{ ...inputStyle(phoneValid, phone.length > 0), letterSpacing: '0.04em' }}
+                  />
+                  {phone.length > 0 && !phoneValid && (
+                    <div style={{ fontSize: '11px', color: '#f04452', marginTop: '4px' }}>
+                      올바른 휴대폰 번호를 입력해주세요
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -348,7 +376,7 @@ export default function PointsPage() {
                   amount={selected!}
                   points={selectedPkg!.points}
                   userId={user.id}
-                  nickname={nickname}
+                  nickname={buyerName.trim()}
                   email={email}
                   phone={phone}
                   onSuccess={handleCardSuccess}
@@ -361,7 +389,9 @@ export default function PointsPage() {
                     cursor: 'not-allowed', fontFamily: 'inherit',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                   <Zap size={18} />
-                  {!selected ? '패키지를 선택해주세요' : '휴대폰 번호를 입력해주세요'}
+                  {!selected ? '패키지를 선택해주세요'
+                    : !nameValid ? '이름을 입력해주세요'
+                    : '휴대폰 번호를 입력해주세요'}
                 </button>
               )
             )}
@@ -376,7 +406,7 @@ export default function PointsPage() {
           </div>
         )}
 
-        {/* 계좌 이체 */}
+        {/* ── 계좌 이체 ── */}
         {payMethod === 'bank' && (
           <div>
             <div style={{ borderRadius: '12px', padding: '18px', marginBottom: '10px',
@@ -451,20 +481,17 @@ export default function PointsPage() {
 
         {/* 링크 */}
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <a href="/refund"
-            style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
+          <a href="/refund" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
             환불 정책
           </a>
           <span style={{ color: '#e5e8eb', margin: '0 8px' }}>|</span>
-          <a href="/terms"
-            style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
+          <a href="/terms" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
             이용약관
           </a>
         </div>
 
         {/* 안내 */}
-        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff',
-          border: '1px solid #e5e8eb' }}>
+        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff', border: '1px solid #e5e8eb' }}>
           <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
             letterSpacing: '0.05em', marginBottom: '10px' }}>안내 사항</div>
           {[

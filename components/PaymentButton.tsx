@@ -1,21 +1,19 @@
 'use client'
-// PaymentButton.tsx
-// Calls PortOne V2 payment modal, then posts result to /api/payments/verify
-
 import { useState } from 'react'
 import { Zap } from 'lucide-react'
 
 interface Props {
-  amount: number          // KRW amount (e.g. 10000)
-  points: number          // points to grant after payment
-  userId: string          // Supabase user UUID
-  nickname: string        // shown in payment modal
+  amount: number
+  points: number
+  userId: string
+  nickname: string
+  email: string
   onSuccess: (points: number) => void
   onFail?: (msg: string) => void
 }
 
 export default function PaymentButton({
-  amount, points, userId, nickname, onSuccess, onFail,
+  amount, points, userId, nickname, email, onSuccess, onFail,
 }: Props) {
   const [loading, setLoading] = useState(false)
 
@@ -24,16 +22,12 @@ export default function PaymentButton({
     setLoading(true)
 
     try {
-      // Dynamically import PortOne browser SDK (avoids SSR issues)
       const PortOne = await import('@portone/browser-sdk/v2')
-
-      // Generate unique merchant_uid: scorewiki_{userId}_{timestamp}
       const merchantUid = `scorewiki_${userId}_${Date.now()}`
 
-      // ─── 1. Open PortOne payment modal ───────────────────────────────
       const response = await PortOne.requestPayment({
         storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID!,
-        channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY!, // KG이니시스 channel key
+        channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY!,
         paymentId: merchantUid,
         orderName: `ScoreWiki 포인트 ${points.toLocaleString()}P`,
         totalAmount: amount,
@@ -42,12 +36,11 @@ export default function PaymentButton({
         customer: {
           customerId: userId,
           fullName: nickname,
+          email: email,
         },
-        // Redirect after mobile payment (optional)
         redirectUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/points/complete`,
       })
 
-      // User cancelled or modal error
       if (!response || response.code) {
         const msg = response?.message ?? '결제가 취소됐어요.'
         onFail?.(msg)
@@ -55,12 +48,11 @@ export default function PaymentButton({
         return
       }
 
-      // ─── 2. Send payment result to backend for verification ──────────
       const verifyRes = await fetch('/api/payments/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          paymentId: response.paymentId,  // PortOne V2 uses paymentId (= merchantUid)
+          paymentId: response.paymentId,
           amount,
           points,
           userId,
@@ -75,7 +67,6 @@ export default function PaymentButton({
         return
       }
 
-      // ─── 3. All good — notify parent ─────────────────────────────────
       onSuccess(verifyData.grantedPoints ?? points)
     } catch (err: any) {
       console.error('[PaymentButton] error:', err)

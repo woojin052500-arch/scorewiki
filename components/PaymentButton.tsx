@@ -8,12 +8,13 @@ interface Props {
   userId: string
   nickname: string
   email: string
+  phone: string
   onSuccess: (points: number) => void
   onFail?: (msg: string) => void
 }
 
 export default function PaymentButton({
-  amount, points, userId, nickname, email, onSuccess, onFail,
+  amount, points, userId, nickname, email, phone, onSuccess, onFail,
 }: Props) {
   const [loading, setLoading] = useState(false)
 
@@ -37,13 +38,13 @@ export default function PaymentButton({
           customerId: userId,
           fullName: nickname,
           email: email,
+          phoneNumber: phone,
         },
         redirectUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/points/complete`,
       })
 
       if (!response || response.code) {
-        const msg = response?.message ?? '결제가 취소됐어요.'
-        onFail?.(msg)
+        onFail?.(response?.message ?? '결제가 취소됐어요.')
         setLoading(false)
         return
       }
@@ -53,9 +54,7 @@ export default function PaymentButton({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           paymentId: response.paymentId,
-          amount,
-          points,
-          userId,
+          amount, points, userId,
         }),
       })
 

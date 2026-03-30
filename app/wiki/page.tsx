@@ -571,7 +571,7 @@ export default function WikiPage() {
               업태/종목: 정보통신업 / 응용 소프트웨어 개발 및 공급업, 전자상거래 소매업
             </div>
             <div style={{ marginTop: '2px' }}>
-              이메일: woojin052501@gmail.com &nbsp;|&nbsp; @adlink_official
+              연락: woojin052501@gmail.com/010-7746-7604 &nbsp;|&nbsp; @adlink_official
             </div>
 
             {/* 법적 문서 링크 */}

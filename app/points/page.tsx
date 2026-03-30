@@ -2,7 +2,8 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { Zap, Copy, Check, MessageCircle, Upload, Gift, Sparkles, ArrowLeft, BadgeCheck, Trophy, Crown, Star } from 'lucide-react'
+import { Zap, Copy, Check, MessageCircle } from 'lucide-react'
+import PaymentButton from '@/components/PaymentButton'
 
 const PACKAGES = [
   { price: 1000,  points: 150,   base: 100,  bonus: 50,   bonusRate: '+50%',  label: null,            highlight: false, accent: '#3182f6' },
@@ -19,16 +20,38 @@ const ACCOUNT_HOLDER = '염우진'
 const KAKAO_URL = 'https://open.kakao.com/o/gJkgcDni'
 const BANNER_HEIGHT = 80
 
+// Payment method toggle
+type PayMethod = 'card' | 'bank'
+
 export default function PointsPage() {
   const router = useRouter()
   const [copied, setCopied] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [user, setUser] = useState<any>(null)
+  const [nickname, setNickname] = useState('')
+  const [myPoints, setMyPoints] = useState(0)
+  const [payMethod, setPayMethod] = useState<PayMethod>('card')
+
+  // Bank transfer states
   const [requesting, setRequesting] = useState(false)
   const [requested, setRequested] = useState(false)
 
+  // Card payment states
+  const [cardSuccess, setCardSuccess] = useState(false)
+  const [cardMsg, setCardMsg] = useState('')
+  const [cardError, setCardError] = useState('')
+
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user))
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return
+      setUser(data.user)
+      const { data: profile } = await supabase
+        .from('profiles').select('nickname, points').eq('id', data.user.id).single()
+      if (profile) {
+        setNickname(profile.nickname ?? '')
+        setMyPoints(profile.points ?? 0)
+      }
+    })
   }, [])
 
   const handleCopy = async () => {
@@ -37,23 +60,31 @@ export default function PointsPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const handleRequest = async () => {
+  // Bank transfer request
+  const handleBankRequest = async () => {
     if (!selected) { alert('패키지를 선택해주세요.'); return }
     if (!user) { alert('로그인이 필요해요.'); router.push('/wiki'); return }
     const pkg = PACKAGES.find(p => p.price === selected)!
-    const { data: profile } = await supabase.from('profiles').select('nickname').eq('id', user.id).single()
     setRequesting(true)
     const { error } = await supabase.from('point_requests').insert({
       user_id: user.id,
-      user_nickname: profile?.nickname ?? '익명',
+      user_nickname: nickname || '익명',
       amount: pkg.price,
       points: pkg.points,
-      status: 'pending'
+      status: 'pending',
     })
     setRequesting(false)
     if (error) { alert('오류: ' + error.message); return }
     setRequested(true)
     setTimeout(() => window.open(KAKAO_URL, '_blank'), 500)
+  }
+
+  // Card payment success callback
+  const handleCardSuccess = (grantedPoints: number) => {
+    setMyPoints(prev => prev + grantedPoints)
+    setCardSuccess(true)
+    setCardMsg(`${grantedPoints.toLocaleString()}P가 즉시 지급됐어요!`)
+    setSelected(null)
   }
 
   const fmt = (n: number) => n.toLocaleString('ko-KR')
@@ -77,6 +108,13 @@ export default function PointsPage() {
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
         <span style={{ fontSize: '12px', color: '#8b95a1' }}>포인트 충전</span>
+        {user && (
+          <div style={{ fontSize: '13px', fontWeight: 700, color: '#3182f6',
+            background: '#eff6ff', padding: '4px 10px', borderRadius: '8px',
+            border: '1px solid #bfdbfe' }}>
+            {fmt(myPoints)}P
+          </div>
+        )}
       </nav>
 
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '24px 16px 60px' }}>
@@ -90,7 +128,7 @@ export default function PointsPage() {
             <span style={{ color: '#3182f6' }}>최대 3배 포인트</span>
           </div>
           <div style={{ fontSize: '13px', color: '#8b95a1', lineHeight: 1.7 }}>
-            계좌 입금 시 전 품목 50% 기본 보너스 지급<br />
+            계좌 입금 또는 카드 결제로 간편하게 충전<br />
             고액 충전 시 추가 혜택이 커져요
           </div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px',
@@ -101,12 +139,12 @@ export default function PointsPage() {
           </div>
         </div>
 
-        {/* 혜택 카드 */}
+        {/* 무료 포인트 적립 카드 */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
           {[
             { label: '출석 보너스', value: '매일 +10P', sub: '7일 연속 50P' },
-            { label: '족보 등록', value: '+25P', sub: '즉시 지급' },
-            { label: '신규 가입', value: '+100P', sub: '즉시 지급' },
+            { label: '족보 등록',   value: '+25P',      sub: '즉시 지급' },
+            { label: '신규 가입',   value: '+100P',     sub: '즉시 지급' },
           ].map((item, i) => (
             <div key={i} style={{ flex: 1, background: '#fff', borderRadius: '12px', padding: '14px',
               border: '1px solid #e5e8eb', textAlign: 'center' }}>
@@ -117,16 +155,16 @@ export default function PointsPage() {
           ))}
         </div>
 
-        {/* 패키지 */}
+        {/* ── 패키지 선택 ── */}
         <div style={{ fontSize: '14px', fontWeight: 800, color: '#191f28', marginBottom: '10px' }}>
           충전 패키지
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
-          {PACKAGES.map((pkg) => {
+          {PACKAGES.map(pkg => {
             const isSelected = selected === pkg.price
             return (
               <button key={pkg.price}
-                onClick={() => setSelected(isSelected ? null : pkg.price)}
+                onClick={() => { setSelected(isSelected ? null : pkg.price); setCardSuccess(false); setCardError('') }}
                 style={{ position: 'relative', borderRadius: '12px', padding: '14px',
                   textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
                   border: `2px solid ${isSelected ? pkg.accent : '#e5e8eb'}`,
@@ -136,8 +174,7 @@ export default function PointsPage() {
                   boxShadow: isSelected ? `0 0 0 1px ${pkg.accent}30` : 'none' }}>
                 {pkg.label && (
                   <div style={{ position: 'absolute', top: '-10px', left: '12px' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px',
-                      padding: '2px 8px', borderRadius: '99px', fontSize: '10px',
+                    <span style={{ padding: '2px 8px', borderRadius: '99px', fontSize: '10px',
                       fontWeight: 800, background: pkg.accent, color: '#fff' }}>
                       {pkg.label}
                     </span>
@@ -161,9 +198,8 @@ export default function PointsPage() {
                     <div style={{ fontSize: '11px', color: '#c7cdd4', textDecoration: 'line-through' }}>
                       기본 {fmt(pkg.base)}P
                     </div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px',
-                      padding: '2px 6px', borderRadius: '99px', marginTop: '3px',
-                      background: '#f0f4ff', border: '1px solid #bfdbfe',
+                    <div style={{ display: 'inline-flex', padding: '2px 6px', borderRadius: '99px',
+                      marginTop: '3px', background: '#f0f4ff', border: '1px solid #bfdbfe',
                       fontSize: '11px', fontWeight: 700, color: '#3182f6' }}>
                       {pkg.bonusRate}
                     </div>
@@ -181,7 +217,7 @@ export default function PointsPage() {
           })}
         </div>
 
-        {/* 선택 요약 */}
+        {/* ── 선택 요약 ── */}
         {selected !== null && selectedPkg && (
           <div style={{ marginBottom: '14px', borderRadius: '12px', padding: '16px',
             background: '#fff', border: '1px solid #bfdbfe' }}>
@@ -189,9 +225,9 @@ export default function PointsPage() {
               선택한 패키지 요약
             </div>
             {[
-              { label: '기본 포인트', value: `${fmt(selectedPkg.base)}P`, color: '#191f28' },
-              { label: '입금 보너스', value: `+${fmt(selectedPkg.bonus)}P`, color: '#059669' },
-              { label: '신규 개업 보너스 (+10%)', value: `+${fmt(firstBonus)}P`, color: '#d97706' },
+              { label: '기본 포인트',            value: `${fmt(selectedPkg.base)}P`,   color: '#191f28' },
+              { label: '충전 보너스',            value: `+${fmt(selectedPkg.bonus)}P`, color: '#059669' },
+              { label: '신규 개업 보너스 (+10%)', value: `+${fmt(firstBonus)}P`,        color: '#d97706' },
             ].map((row, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between',
                 fontSize: '13px', marginBottom: '8px' }}>
@@ -209,92 +245,182 @@ export default function PointsPage() {
           </div>
         )}
 
-        {/* 계좌 */}
-        <div style={{ borderRadius: '12px', padding: '18px', marginBottom: '10px',
-          background: '#fff', border: '1px solid #e5e8eb' }}>
-          <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
-            letterSpacing: '0.05em', marginBottom: '10px' }}>입금 계좌 정보</div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <div>
-              <div style={{ fontSize: '11px', color: '#8b95a1', marginBottom: '4px' }}>
-                {ACCOUNT_BANK} · {ACCOUNT_HOLDER}
-              </div>
-              <div style={{ fontSize: '20px', fontWeight: 900, color: '#191f28', letterSpacing: '0.02em' }}>
-                {ACCOUNT}
-              </div>
-            </div>
-            <button onClick={handleCopy}
-              style={{ display: 'flex', alignItems: 'center', gap: '5px',
-                padding: '8px 14px', borderRadius: '8px',
-                border: `1px solid ${copied ? '#86efac' : '#e5e8eb'}`,
-                cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 700,
-                background: copied ? '#f0fdf4' : '#f8fafc',
-                color: copied ? '#166534' : '#4e5968' }}>
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? '복사됨' : '복사'}
+        {/* ── 결제 수단 탭 ── */}
+        <div style={{ display: 'flex', gap: '0', marginBottom: '14px',
+          border: '1px solid #e5e8eb', borderRadius: '12px', overflow: 'hidden' }}>
+          {(['card', 'bank'] as const).map(method => (
+            <button key={method}
+              onClick={() => { setPayMethod(method); setCardSuccess(false); setCardError('') }}
+              style={{ flex: 1, height: '44px', border: 'none', cursor: 'pointer',
+                fontFamily: 'inherit', fontSize: '13px', fontWeight: 700,
+                background: payMethod === method ? '#191f28' : '#fff',
+                color: payMethod === method ? '#fff' : '#8b95a1',
+                transition: 'all 0.15s' }}>
+              {method === 'card' ? '카드 결제 (즉시)' : '계좌 이체'}
             </button>
-          </div>
-          <div style={{ fontSize: '12px', color: '#8b95a1', padding: '10px 12px',
-            borderRadius: '8px', background: '#f8fafc', border: '1px solid #f2f4f6' }}>
-            입금 시 닉네임을 메모에 남겨주시면 빠르게 처리돼요
-          </div>
+          ))}
         </div>
 
-        {/* 요청 버튼 */}
-        {requested ? (
-          <div style={{ padding: '16px', borderRadius: '12px', background: '#f0fdf4',
-            border: '1px solid #86efac', textAlign: 'center', marginBottom: '10px' }}>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '4px' }}>
-              입금 요청이 등록됐어요!
-            </div>
-            <div style={{ fontSize: '12px', color: '#8b95a1' }}>
-              입금 후 카카오톡으로 알려주시면 바로 처리해드릴게요
+        {/* ── 카드 결제 섹션 ── */}
+        {payMethod === 'card' && (
+          <div style={{ marginBottom: '14px' }}>
+            {/* 카드 결제 성공 */}
+            {cardSuccess && (
+              <div style={{ marginBottom: '12px', padding: '16px', borderRadius: '12px',
+                background: '#f0fdf4', border: '1px solid #86efac', textAlign: 'center' }}>
+                <div style={{ fontSize: '20px', marginBottom: '4px' }}>✅</div>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534' }}>{cardMsg}</div>
+                <div style={{ fontSize: '12px', color: '#8b95a1', marginTop: '4px' }}>
+                  현재 포인트: {fmt(myPoints)}P
+                </div>
+              </div>
+            )}
+
+            {/* 카드 결제 오류 */}
+            {cardError && (
+              <div style={{ marginBottom: '12px', padding: '12px 16px', borderRadius: '12px',
+                background: '#fff1f2', border: '1px solid #fecaca',
+                fontSize: '13px', color: '#dc2626', fontWeight: 600 }}>
+                {cardError}
+              </div>
+            )}
+
+            {!cardSuccess && user && selected && (
+              <PaymentButton
+                amount={selected}
+                points={selectedPkg!.points}
+                userId={user.id}
+                nickname={nickname}
+                onSuccess={handleCardSuccess}
+                onFail={(msg) => setCardError(msg)}
+              />
+            )}
+
+            {!user && (
+              <button onClick={() => router.push('/wiki')}
+                style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
+                  background: '#f2f4f6', color: '#8b95a1', fontSize: '15px', fontWeight: 800,
+                  cursor: 'pointer', fontFamily: 'inherit' }}>
+                로그인 후 이용하기
+              </button>
+            )}
+
+            {user && !selected && (
+              <div style={{ textAlign: 'center', padding: '16px',
+                color: '#8b95a1', fontSize: '13px' }}>
+                위에서 패키지를 먼저 선택해주세요
+              </div>
+            )}
+
+            {/* 카드 결제 안내 */}
+            <div style={{ marginTop: '12px', padding: '12px 16px', borderRadius: '10px',
+              background: '#f8fafc', border: '1px solid #f2f4f6', fontSize: '12px',
+              color: '#8b95a1', lineHeight: 1.7 }}>
+              · 카드 결제는 포인트가 즉시 지급돼요.<br/>
+              · 포인트 사용 전 7일 이내 미사용분은 환불 가능해요.<br/>
+              · 사용 후에는 디지털 콘텐츠 특성상 환불이 불가해요.
             </div>
           </div>
-        ) : (
-          <button onClick={handleRequest} disabled={requesting || !selected}
-            style={{ width: '100%', height: '50px', borderRadius: '12px', border: 'none',
-              fontSize: '15px', fontWeight: 800, cursor: selected ? 'pointer' : 'not-allowed',
-              fontFamily: 'inherit', marginBottom: '10px',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-              background: selected ? '#3182f6' : '#f2f4f6',
-              color: selected ? '#fff' : '#8b95a1',
-              boxShadow: selected ? '0 4px 16px rgba(49,130,246,0.3)' : 'none',
-              transition: 'all 0.15s' }}>
-            <Zap size={16} />
-            {requesting ? '처리 중...' :
-              selected ? `${fmt(selected)}원 입금 요청하기` : '패키지를 먼저 선택해주세요'}
-          </button>
         )}
 
-        {/* 카카오 */}
-        <a href={KAKAO_URL} target="_blank" rel="noopener noreferrer"
-          style={{ width: '100%', height: '46px', borderRadius: '12px', border: 'none',
-            fontSize: '13px', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
-            marginBottom: '10px', background: '#FEE500', color: '#3C1E1E',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-            textDecoration: 'none', boxSizing: 'border-box' }}>
-          <MessageCircle size={16} />
-          입금 확인 요청하기 (카카오톡)
-        </a>
+        {/* ── 계좌 이체 섹션 ── */}
+        {payMethod === 'bank' && (
+          <div>
+            {/* 계좌 정보 */}
+            <div style={{ borderRadius: '12px', padding: '18px', marginBottom: '10px',
+              background: '#fff', border: '1px solid #e5e8eb' }}>
+              <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
+                letterSpacing: '0.05em', marginBottom: '10px' }}>입금 계좌 정보</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '11px', color: '#8b95a1', marginBottom: '4px' }}>
+                    {ACCOUNT_BANK} · {ACCOUNT_HOLDER}
+                  </div>
+                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#191f28', letterSpacing: '0.02em' }}>
+                    {ACCOUNT}
+                  </div>
+                </div>
+                <button onClick={handleCopy}
+                  style={{ display: 'flex', alignItems: 'center', gap: '5px',
+                    padding: '8px 14px', borderRadius: '8px',
+                    border: `1px solid ${copied ? '#86efac' : '#e5e8eb'}`,
+                    cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 700,
+                    background: copied ? '#f0fdf4' : '#f8fafc',
+                    color: copied ? '#166634' : '#4e5968' }}>
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                  {copied ? '복사됨' : '복사'}
+                </button>
+              </div>
+              <div style={{ fontSize: '12px', color: '#8b95a1', padding: '10px 12px',
+                borderRadius: '8px', background: '#f8fafc', border: '1px solid #f2f4f6' }}>
+                입금 시 닉네임을 메모에 남겨주시면 빠르게 처리돼요
+              </div>
+            </div>
 
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <a href="/points/notice"
+            {/* 입금 요청 버튼 */}
+            {requested ? (
+              <div style={{ padding: '16px', borderRadius: '12px', background: '#f0fdf4',
+                border: '1px solid #86efac', textAlign: 'center', marginBottom: '10px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '4px' }}>
+                  입금 요청이 등록됐어요!
+                </div>
+                <div style={{ fontSize: '12px', color: '#8b95a1' }}>
+                  입금 후 카카오톡으로 알려주시면 바로 처리해드릴게요
+                </div>
+              </div>
+            ) : (
+              <button onClick={handleBankRequest} disabled={requesting || !selected}
+                style={{ width: '100%', height: '50px', borderRadius: '12px', border: 'none',
+                  fontSize: '15px', fontWeight: 800, cursor: selected ? 'pointer' : 'not-allowed',
+                  fontFamily: 'inherit', marginBottom: '10px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                  background: selected ? '#3182f6' : '#f2f4f6',
+                  color: selected ? '#fff' : '#8b95a1',
+                  boxShadow: selected ? '0 4px 16px rgba(49,130,246,0.3)' : 'none' }}>
+                <Zap size={16} />
+                {requesting ? '처리 중...' :
+                  selected ? `${fmt(selected)}원 입금 요청하기` : '패키지를 먼저 선택해주세요'}
+              </button>
+            )}
+
+            {/* 카카오 */}
+            <a href={KAKAO_URL} target="_blank" rel="noopener noreferrer"
+              style={{ width: '100%', height: '46px', borderRadius: '12px', border: 'none',
+                fontSize: '13px', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
+                marginBottom: '10px', background: '#FEE500', color: '#3C1E1E',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
+                textDecoration: 'none', boxSizing: 'border-box' }}>
+              <MessageCircle size={16} />
+              입금 확인 요청하기 (카카오톡)
+            </a>
+          </div>
+        )}
+
+        {/* 유의사항 링크 */}
+        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+          <a href="/refund"
             style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
-            결제 전 유의사항 확인하기
+            환불 정책 확인하기
+          </a>
+          <span style={{ color: '#e5e8eb', margin: '0 8px' }}>|</span>
+          <a href="/terms"
+            style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
+            이용약관
           </a>
         </div>
 
         {/* 안내 */}
-        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff', border: '1px solid #e5e8eb' }}>
+        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff',
+          border: '1px solid #e5e8eb' }}>
           <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
             letterSpacing: '0.05em', marginBottom: '10px' }}>안내 사항</div>
           {[
-            '입금 요청 후 24시간 내 미입금 시 포인트 지급이 어렵습니다.',
-            '입금 확인 후 평균 10분 내 포인트가 지급됩니다.',
+            '카드 결제 시 포인트가 즉시 지급됩니다.',
+            '계좌 이체 시 입금 확인 후 평균 10분 내 포인트가 지급됩니다.',
             '신규 개업 보너스(+10%)는 이벤트 기간 동안만 적용됩니다.',
-            '포인트 사용 후에는 환불이 불가합니다.',
+            '포인트 사용 후에는 환불이 불가합니다. (미사용 시 7일 이내 환불 가능)',
             '족보 등록 시 25P, 매일 출석 시 10P가 자동 지급됩니다.',
+            '만 14세 미만은 법정대리인 동의 후 이용 가능합니다.',
           ].map((text, i) => (
             <div key={i} style={{ display: 'flex', gap: '6px', fontSize: '12px',
               color: '#8b95a1', marginBottom: '6px', alignItems: 'flex-start' }}>
@@ -304,8 +430,11 @@ export default function PointsPage() {
           ))}
         </div>
 
-        <div style={{ textAlign: 'center', color: '#c7cdd4', fontSize: '11px', marginTop: '20px' }}>
-          © 2026 WJedulab · ScoreWiki
+        {/* 푸터 */}
+        <div style={{ textAlign: 'center', color: '#c7cdd4', fontSize: '11px', marginTop: '20px', lineHeight: 1.8 }}>
+          <div>우진에듀랩 (WJedulab) · 사업자등록번호: 243-09-03290</div>
+          <div>대표자: 염우진 · woojin052501@gmail.com</div>
+          <div>© 2026 WJedulab · ScoreWiki</div>
         </div>
       </div>
     </div>

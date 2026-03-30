@@ -29,6 +29,7 @@ export default function PointsPage() {
   const [user, setUser] = useState<any>(null)
   const [nickname, setNickname] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [myPoints, setMyPoints] = useState(0)
   const [payMethod, setPayMethod] = useState<PayMethod>('card')
 
@@ -45,10 +46,11 @@ export default function PointsPage() {
       setUser(data.user)
       setEmail(data.user.email ?? '')
       const { data: profile } = await supabase
-        .from('profiles').select('nickname, points').eq('id', data.user.id).single()
+        .from('profiles').select('nickname, points, phone').eq('id', data.user.id).single()
       if (profile) {
         setNickname(profile.nickname ?? '')
         setMyPoints(profile.points ?? 0)
+        setPhone(profile.phone ?? '')
       }
     })
   }, [])
@@ -83,6 +85,17 @@ export default function PointsPage() {
     setCardMsg(`${grantedPoints.toLocaleString()}P가 즉시 지급됐어요!`)
     setSelected(null)
   }
+
+  // Format phone as 010-0000-0000
+  const handlePhoneChange = (v: string) => {
+    const digits = v.replace(/\D/g, '').slice(0, 11)
+    if (digits.length <= 3) setPhone(digits)
+    else if (digits.length <= 7) setPhone(`${digits.slice(0,3)}-${digits.slice(3)}`)
+    else setPhone(`${digits.slice(0,3)}-${digits.slice(3,7)}-${digits.slice(7)}`)
+  }
+
+  const phoneValid = phone.replace(/\D/g, '').length >= 10
+  const canPay = !!user && !!selected && phoneValid
 
   const fmt = (n: number) => n.toLocaleString('ko-KR')
   const selectedPkg = PACKAGES.find(p => p.price === selected)
@@ -269,6 +282,8 @@ export default function PointsPage() {
         {/* 카드 결제 */}
         {payMethod === 'card' && (
           <div style={{ marginBottom: '14px' }}>
+
+            {/* 성공 */}
             {cardSuccess && (
               <div style={{ marginBottom: '12px', padding: '16px', borderRadius: '12px',
                 background: '#f0fdf4', border: '1px solid #86efac', textAlign: 'center' }}>
@@ -279,6 +294,8 @@ export default function PointsPage() {
                 </div>
               </div>
             )}
+
+            {/* 에러 */}
             {cardError && (
               <div style={{ marginBottom: '12px', padding: '12px 16px', borderRadius: '12px',
                 background: '#fff1f2', border: '1px solid #fecaca',
@@ -286,31 +303,69 @@ export default function PointsPage() {
                 {cardError}
               </div>
             )}
-            {!cardSuccess && user && selected && (
-              <PaymentButton
-                amount={selected}
-                points={selectedPkg!.points}
-                userId={user.id}
-                nickname={nickname}
-                email={email}
-                onSuccess={handleCardSuccess}
-                onFail={(msg) => setCardError(msg)}
-              />
-            )}
+
+            {/* 비로그인 */}
             {!user && (
               <button onClick={() => router.push('/wiki')}
                 style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
                   background: '#f2f4f6', color: '#8b95a1', fontSize: '15px', fontWeight: 800,
-                  cursor: 'pointer', fontFamily: 'inherit' }}>
+                  cursor: 'pointer', fontFamily: 'inherit', marginBottom: '12px' }}>
                 로그인 후 이용하기
               </button>
             )}
-            {user && !selected && !cardSuccess && (
-              <div style={{ textAlign: 'center', padding: '16px',
-                color: '#8b95a1', fontSize: '13px' }}>
-                위에서 패키지를 먼저 선택해주세요
+
+            {/* 휴대폰 번호 입력 */}
+            {user && !cardSuccess && (
+              <div style={{ marginBottom: '12px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28',
+                  marginBottom: '6px' }}>
+                  휴대폰 번호
+                  <span style={{ color: '#f04452', marginLeft: '3px' }}>*</span>
+                </div>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={e => handlePhoneChange(e.target.value)}
+                  placeholder="010-0000-0000"
+                  style={{ width: '100%', boxSizing: 'border-box',
+                    height: '46px', borderRadius: '10px', padding: '0 14px',
+                    border: `1.5px solid ${phoneValid ? '#86efac' : '#e5e8eb'}`,
+                    fontSize: '15px', color: '#191f28', fontFamily: 'inherit',
+                    outline: 'none', background: '#fff',
+                    letterSpacing: '0.04em' }} />
+                {!phoneValid && phone.length > 0 && (
+                  <div style={{ fontSize: '11px', color: '#f04452', marginTop: '4px' }}>
+                    올바른 휴대폰 번호를 입력해주세요
+                  </div>
+                )}
               </div>
             )}
+
+            {/* 결제 버튼 */}
+            {user && !cardSuccess && (
+              canPay ? (
+                <PaymentButton
+                  amount={selected!}
+                  points={selectedPkg!.points}
+                  userId={user.id}
+                  nickname={nickname}
+                  email={email}
+                  phone={phone}
+                  onSuccess={handleCardSuccess}
+                  onFail={(msg) => setCardError(msg)}
+                />
+              ) : (
+                <button disabled
+                  style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
+                    background: '#f2f4f6', color: '#8b95a1', fontSize: '15px', fontWeight: 800,
+                    cursor: 'not-allowed', fontFamily: 'inherit',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                  <Zap size={18} />
+                  {!selected ? '패키지를 선택해주세요' : '휴대폰 번호를 입력해주세요'}
+                </button>
+              )
+            )}
+
             <div style={{ marginTop: '12px', padding: '12px 16px', borderRadius: '10px',
               background: '#f8fafc', border: '1px solid #f2f4f6',
               fontSize: '12px', color: '#8b95a1', lineHeight: 1.7 }}>
@@ -394,7 +449,7 @@ export default function PointsPage() {
           </div>
         )}
 
-        {/* 유의사항 링크 */}
+        {/* 링크 */}
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
           <a href="/refund"
             style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
@@ -428,7 +483,8 @@ export default function PointsPage() {
           ))}
         </div>
 
-        <div style={{ textAlign: 'center', color: '#c7cdd4', fontSize: '11px', marginTop: '20px', lineHeight: 1.8 }}>
+        <div style={{ textAlign: 'center', color: '#c7cdd4', fontSize: '11px',
+          marginTop: '20px', lineHeight: 1.8 }}>
           <div>우진에듀랩 (WJedulab) · 사업자등록번호: 243-09-03290</div>
           <div>대표자: 염우진 · woojin052501@gmail.com</div>
           <div>© 2026 WJedulab · ScoreWiki</div>

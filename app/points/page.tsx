@@ -14,32 +14,32 @@ const PACKAGES = [
   { price: 50000, points: 15000, base: 5000, bonus: 10000,bonusRate: '+200%', label: 'VVIP',          highlight: false, accent: '#d97706' },
 ]
 
-const ACCOUNT = '3516376760453'
-const ACCOUNT_BANK = 'NH농협(지역조합)'
+const ACCOUNT        = '3516376760453'
+const ACCOUNT_BANK   = 'NH농협(지역조합)'
 const ACCOUNT_HOLDER = '염우진'
-const KAKAO_URL = 'https://open.kakao.com/o/gJkgcDni'
-const BANNER_HEIGHT = 80
+const KAKAO_URL      = 'https://open.kakao.com/o/gJkgcDni'
+const BANNER_HEIGHT  = 80
 
 type PayMethod = 'card' | 'bank'
 
 export default function PointsPage() {
   const router = useRouter()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied]     = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser]         = useState<any>(null)
   const [nickname, setNickname] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
+  const [email, setEmail]       = useState('')
+  const [phone, setPhone]       = useState('')
   const [buyerName, setBuyerName] = useState('')
   const [myPoints, setMyPoints] = useState(0)
   const [payMethod, setPayMethod] = useState<PayMethod>('card')
 
   const [requesting, setRequesting] = useState(false)
-  const [requested, setRequested] = useState(false)
+  const [requested, setRequested]   = useState(false)
 
   const [cardSuccess, setCardSuccess] = useState(false)
-  const [cardMsg, setCardMsg] = useState('')
-  const [cardError, setCardError] = useState('')
+  const [cardMsg, setCardMsg]         = useState('')
+  const [cardError, setCardError]     = useState('')
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -88,22 +88,21 @@ export default function PointsPage() {
   }
 
   const handlePhoneChange = (v: string) => {
-    const digits = v.replace(/\D/g, '').slice(0, 11)
-    if (digits.length <= 3) setPhone(digits)
-    else if (digits.length <= 7) setPhone(`${digits.slice(0,3)}-${digits.slice(3)}`)
-    else setPhone(`${digits.slice(0,3)}-${digits.slice(3,7)}-${digits.slice(7)}`)
+    const d = v.replace(/\D/g, '').slice(0, 11)
+    if (d.length <= 3) setPhone(d)
+    else if (d.length <= 7) setPhone(`${d.slice(0,3)}-${d.slice(3)}`)
+    else setPhone(`${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7)}`)
   }
 
   const phoneValid = phone.replace(/\D/g, '').length >= 10
-  const nameValid = buyerName.trim().length >= 2
-  const canPay = !!user && !!selected && phoneValid && nameValid
+  const nameValid  = buyerName.trim().length >= 2
+  const canPay     = !!user && !!selected && phoneValid && nameValid
 
-  const fmt = (n: number) => n.toLocaleString('ko-KR')
-  const selectedPkg = PACKAGES.find(p => p.price === selected)
-  const firstBonus = selectedPkg ? Math.round(selectedPkg.points * 0.1) : 0
-  const totalPoints = selectedPkg ? selectedPkg.points + firstBonus : 0
+  const fmt        = (n: number) => n.toLocaleString('ko-KR')
+  const selectedPkg  = PACKAGES.find(p => p.price === selected)
+  const firstBonus   = selectedPkg ? Math.round(selectedPkg.points * 0.1) : 0
+  const totalPoints  = selectedPkg ? selectedPkg.points + firstBonus : 0
 
-  // Common input style
   const inputStyle = (valid: boolean, touched: boolean): React.CSSProperties => ({
     width: '100%', boxSizing: 'border-box',
     height: '46px', borderRadius: '10px', padding: '0 14px',
@@ -129,10 +128,18 @@ export default function PointsPage() {
         </span>
         <span style={{ fontSize: '12px', color: '#8b95a1' }}>포인트 충전</span>
         {user && (
-          <div style={{ fontSize: '13px', fontWeight: 700, color: '#3182f6',
-            background: '#eff6ff', padding: '4px 10px', borderRadius: '8px',
-            border: '1px solid #bfdbfe' }}>
-            {fmt(myPoints)}P
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, color: '#3182f6',
+              background: '#eff6ff', padding: '4px 10px', borderRadius: '8px',
+              border: '1px solid #bfdbfe' }}>
+              {fmt(myPoints)}P
+            </div>
+            <button onClick={() => router.push('/points/history')}
+              style={{ fontSize: '11px', fontWeight: 600, color: '#8b95a1',
+                background: '#f2f4f6', border: 'none', borderRadius: '6px',
+                padding: '4px 8px', cursor: 'pointer', fontFamily: 'inherit' }}>
+              내역
+            </button>
           </div>
         )}
       </nav>
@@ -157,6 +164,28 @@ export default function PointsPage() {
             fontSize: '12px', fontWeight: 700, color: '#92400e' }}>
             신규 개업 기념 +10% 추가 보너스
           </div>
+        </div>
+
+        {/* 이니시스 필수 고지 박스 */}
+        <div style={{ background: '#fff', border: '1px solid #e5e8eb', borderRadius: '12px',
+          padding: '14px 16px', marginBottom: '16px',
+          fontSize: '11px', color: '#8b95a1', lineHeight: 1.9 }}>
+          <div style={{ fontWeight: 800, color: '#4e5968', marginBottom: '4px' }}>
+            결제 전 필수 확인사항
+          </div>
+          <div>
+            · 포인트 소진 기한은 <b style={{ color: '#191f28' }}>결제 시점부터 1년 이내</b>이며,
+            미사용 포인트는 소멸됩니다.
+          </div>
+          <div>
+            · 환불은 <b style={{ color: '#191f28' }}>결제 수단(카드)으로만 가능</b>하며,
+            현금 환불은 불가합니다.
+          </div>
+          <div>
+            · 모든 거래에 대한 책임과 환불, 민원 등은
+            <b style={{ color: '#191f28' }}> 우진에듀랩(WJedulab)</b>에서 진행합니다.
+          </div>
+          <div>· 민원 담당자: 염우진 · woojin052501@gmail.com</div>
         </div>
 
         {/* 혜택 카드 */}
@@ -186,8 +215,7 @@ export default function PointsPage() {
               <button key={pkg.price}
                 onClick={() => {
                   setSelected(isSelected ? null : pkg.price)
-                  setCardSuccess(false)
-                  setCardError('')
+                  setCardSuccess(false); setCardError('')
                 }}
                 style={{ position: 'relative', borderRadius: '12px', padding: '14px',
                   textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
@@ -266,6 +294,10 @@ export default function PointsPage() {
                 {fmt(totalPoints)}P
               </span>
             </div>
+            <div style={{ marginTop: '8px', fontSize: '11px', color: '#8b95a1',
+              padding: '8px', borderRadius: '8px', background: '#f8fafc' }}>
+              소진 기한: 결제일로부터 1년 이내 · 환불: 카드 결제 취소만 가능
+            </div>
           </div>
         )}
 
@@ -285,11 +317,9 @@ export default function PointsPage() {
           ))}
         </div>
 
-        {/* ── 카드 결제 ── */}
+        {/* 카드 결제 */}
         {payMethod === 'card' && (
           <div style={{ marginBottom: '14px' }}>
-
-            {/* 성공 */}
             {cardSuccess && (
               <div style={{ marginBottom: '12px', padding: '16px', borderRadius: '12px',
                 background: '#f0fdf4', border: '1px solid #86efac', textAlign: 'center' }}>
@@ -298,10 +328,15 @@ export default function PointsPage() {
                 <div style={{ fontSize: '12px', color: '#8b95a1', marginTop: '4px' }}>
                   현재 포인트: {fmt(myPoints)}P
                 </div>
+                <button onClick={() => router.push('/points/history')}
+                  style={{ marginTop: '10px', height: '34px', padding: '0 16px',
+                    borderRadius: '8px', border: '1px solid #86efac', background: '#fff',
+                    color: '#166534', fontSize: '12px', fontWeight: 700,
+                    cursor: 'pointer', fontFamily: 'inherit' }}>
+                  내역 확인하기
+                </button>
               </div>
             )}
-
-            {/* 에러 */}
             {cardError && (
               <div style={{ marginBottom: '12px', padding: '12px 16px', borderRadius: '12px',
                 background: '#fff1f2', border: '1px solid #fecaca',
@@ -309,8 +344,6 @@ export default function PointsPage() {
                 {cardError}
               </div>
             )}
-
-            {/* 비로그인 */}
             {!user && (
               <button onClick={() => router.push('/wiki')}
                 style={{ width: '100%', height: '52px', borderRadius: '14px', border: 'none',
@@ -320,46 +353,31 @@ export default function PointsPage() {
               </button>
             )}
 
-            {/* 구매자 정보 입력 */}
+            {/* 구매자 정보 */}
             {user && !cardSuccess && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px',
-                marginBottom: '14px' }}>
-
-                {/* 이름 */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
                 <div>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28',
-                    marginBottom: '6px' }}>
-                    구매자 이름
-                    <span style={{ color: '#f04452', marginLeft: '3px' }}>*</span>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28', marginBottom: '6px' }}>
+                    구매자 이름 <span style={{ color: '#f04452' }}>*</span>
                   </div>
-                  <input
-                    type="text"
-                    value={buyerName}
+                  <input type="text" value={buyerName}
                     onChange={e => setBuyerName(e.target.value)}
                     placeholder="홍길동"
-                    style={inputStyle(nameValid, buyerName.length > 0)}
-                  />
+                    style={inputStyle(nameValid, buyerName.length > 0)} />
                   {buyerName.length > 0 && !nameValid && (
                     <div style={{ fontSize: '11px', color: '#f04452', marginTop: '4px' }}>
                       이름을 2자 이상 입력해주세요
                     </div>
                   )}
                 </div>
-
-                {/* 휴대폰 */}
                 <div>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28',
-                    marginBottom: '6px' }}>
-                    휴대폰 번호
-                    <span style={{ color: '#f04452', marginLeft: '3px' }}>*</span>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#191f28', marginBottom: '6px' }}>
+                    휴대폰 번호 <span style={{ color: '#f04452' }}>*</span>
                   </div>
-                  <input
-                    type="tel"
-                    value={phone}
+                  <input type="tel" value={phone}
                     onChange={e => handlePhoneChange(e.target.value)}
                     placeholder="010-0000-0000"
-                    style={{ ...inputStyle(phoneValid, phone.length > 0), letterSpacing: '0.04em' }}
-                  />
+                    style={{ ...inputStyle(phoneValid, phone.length > 0), letterSpacing: '0.04em' }} />
                   {phone.length > 0 && !phoneValid && (
                     <div style={{ fontSize: '11px', color: '#f04452', marginTop: '4px' }}>
                       올바른 휴대폰 번호를 입력해주세요
@@ -369,7 +387,6 @@ export default function PointsPage() {
               </div>
             )}
 
-            {/* 결제 버튼 */}
             {user && !cardSuccess && (
               canPay ? (
                 <PaymentButton
@@ -400,13 +417,14 @@ export default function PointsPage() {
               background: '#f8fafc', border: '1px solid #f2f4f6',
               fontSize: '12px', color: '#8b95a1', lineHeight: 1.7 }}>
               · 카드 결제는 포인트가 즉시 지급돼요.<br/>
-              · 포인트 사용 전 7일 이내 미사용분은 환불 가능해요.<br/>
-              · 사용 후에는 디지털 콘텐츠 특성상 환불이 불가해요.
+              · 미사용 포인트는 결제일로부터 7일 이내 환불 가능 (카드 취소).<br/>
+              · 콘텐츠 열람 후에는 환불이 불가해요.<br/>
+              · 포인트 소진 기한은 결제 시점부터 1년입니다.
             </div>
           </div>
         )}
 
-        {/* ── 계좌 이체 ── */}
+        {/* 계좌 이체 */}
         {payMethod === 'bank' && (
           <div>
             <div style={{ borderRadius: '12px', padding: '18px', marginBottom: '10px',
@@ -480,26 +498,32 @@ export default function PointsPage() {
         )}
 
         {/* 링크 */}
-        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '16px', display: 'flex',
+          gap: '12px', justifyContent: 'center' }}>
+          <a href="/points/history" style={{ fontSize: '12px', color: '#3182f6', textDecoration: 'underline', fontWeight: 700 }}>
+            포인트 내역
+          </a>
+          <span style={{ color: '#e5e8eb' }}>|</span>
           <a href="/refund" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
             환불 정책
           </a>
-          <span style={{ color: '#e5e8eb', margin: '0 8px' }}>|</span>
+          <span style={{ color: '#e5e8eb' }}>|</span>
           <a href="/terms" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
             이용약관
           </a>
         </div>
 
         {/* 안내 */}
-        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff', border: '1px solid #e5e8eb' }}>
+        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff',
+          border: '1px solid #e5e8eb' }}>
           <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
             letterSpacing: '0.05em', marginBottom: '10px' }}>안내 사항</div>
           {[
             '카드 결제 시 포인트가 즉시 지급됩니다.',
             '계좌 이체 시 입금 확인 후 평균 10분 내 포인트가 지급됩니다.',
-            '신규 개업 보너스(+10%)는 이벤트 기간 동안만 적용됩니다.',
-            '포인트 사용 후에는 환불이 불가합니다. (미사용 시 7일 이내 환불 가능)',
-            '족보 등록 시 25P, 매일 출석 시 10P가 자동 지급됩니다.',
+            '포인트 소진 기한은 결제 시점부터 1년 이내이며, 미사용 포인트는 소멸됩니다.',
+            '환불 처리는 결제 수단(카드)으로만 가능하며, 현금 환불은 불가합니다.',
+            '포인트 사용 후에는 환불이 불가합니다. (미사용 시 결제일 7일 이내 환불 가능)',
             '만 14세 미만은 법정대리인 동의 후 이용 가능합니다.',
           ].map((text, i) => (
             <div key={i} style={{ display: 'flex', gap: '6px', fontSize: '12px',
@@ -510,11 +534,22 @@ export default function PointsPage() {
           ))}
         </div>
 
-        <div style={{ textAlign: 'center', color: '#c7cdd4', fontSize: '11px',
-          marginTop: '20px', lineHeight: 1.8 }}>
-          <div>우진에듀랩 (WJedulab) · 사업자등록번호: 243-09-03290</div>
-          <div>대표자: 염우진 · woojin052501@gmail.com</div>
-          <div>© 2026 WJedulab · ScoreWiki</div>
+        {/* 이니시스 필수 고지 푸터 */}
+        <div style={{ marginTop: '20px', padding: '16px', borderRadius: '12px',
+          background: '#f8fafc', border: '1px solid #e5e8eb',
+          fontSize: '11px', color: '#8b95a1', lineHeight: 1.9 }}>
+          <div style={{ fontWeight: 800, color: '#4e5968', marginBottom: '4px' }}>
+            거래 책임 고지
+          </div>
+          <div>
+            모든 거래에 대한 책임과 환불, 민원 등은
+            <b style={{ color: '#191f28' }}> 우진에듀랩(WJedulab)</b>에서 진행합니다.
+          </div>
+          <div>민원 담당자: 염우진 · woojin052501@gmail.com</div>
+          <div style={{ marginTop: '4px', color: '#c7cdd4' }}>
+            우진에듀랩 · 사업자등록번호: 243-09-03290 · 대표자: 염우진<br/>
+            © 2026 WJedulab · ScoreWiki
+          </div>
         </div>
       </div>
     </div>

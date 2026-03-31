@@ -109,7 +109,6 @@ export default function WikiPage() {
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
 
-        {/* 출석 버튼 */}
         {user && (
           <button onClick={handleAttendance} disabled={attendanceChecked}
             style={{ height: '30px', padding: '0 10px', borderRadius: '8px', border: 'none',
@@ -124,7 +123,6 @@ export default function WikiPage() {
 
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {/* 포인트 버튼 */}
             <button onClick={() => router.push('/points')}
               style={{ display: 'flex', alignItems: 'center', gap: '4px',
                 height: '30px', padding: '0 10px', borderRadius: '8px',
@@ -136,7 +134,6 @@ export default function WikiPage() {
               </span>
             </button>
 
-            {/* 유저 메뉴 */}
             <div style={{ position: 'relative' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
                 onClick={() => setUserMenuOpen(v => !v)}>
@@ -170,6 +167,7 @@ export default function WikiPage() {
                     { label: '아바타 꾸미기', href: '/profile/customize' },
                     { label: '프로필 꾸미기', href: '/shop/badges' },
                     { label: '포인트 충전',   href: '/points' },
+                    { label: '포인트 내역',   href: '/points/history' },
                     { label: '내 프로필',     href: `/profile/${user.id}` },
                   ].map(item => (
                     <button key={item.href}
@@ -221,24 +219,20 @@ export default function WikiPage() {
       {/* ── 메인 탭 바 ── */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
         display: 'flex', overflowX: 'auto', padding: '0 4px' }}>
-        {/* 입시 */}
         <button onClick={() => { setBoard('입시'); setActiveTab('전체') }}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px',
             fontWeight: board === '입시' ? 800 : 500,
             color: board === '입시' ? '#191f28' : '#8b95a1',
-            border: 'none', background: 'transparent', cursor: 'pointer',
-            fontFamily: 'inherit',
+            border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
             borderBottom: `2.5px solid ${board === '입시' ? '#191f28' : 'transparent'}`,
             marginBottom: '-1px' }}>
           입시
         </button>
-        {/* 자유 */}
         <button onClick={() => { setBoard('자유'); setActiveTab('전체') }}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px',
             fontWeight: board === '자유' ? 800 : 500,
             color: board === '자유' ? '#191f28' : '#8b95a1',
-            border: 'none', background: 'transparent', cursor: 'pointer',
-            fontFamily: 'inherit',
+            border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
             borderBottom: `2.5px solid ${board === '자유' ? '#191f28' : 'transparent'}`,
             marginBottom: '-1px',
             display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -246,7 +240,6 @@ export default function WikiPage() {
           <span style={{ fontSize: '9px', fontWeight: 700, background: '#e8faf3',
             color: '#00875a', padding: '1px 5px', borderRadius: '99px' }}>무료</span>
         </button>
-        {/* 챌린지 */}
         <button onClick={() => router.push('/challenge')}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: 500,
             color: '#8b95a1', border: 'none', background: 'transparent', cursor: 'pointer',
@@ -254,7 +247,6 @@ export default function WikiPage() {
             marginBottom: '-1px', whiteSpace: 'nowrap' }}>
           챌린지
         </button>
-        {/* 아바타 꾸미기 */}
         <button onClick={() => router.push('/profile/customize')}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: 500,
             color: '#8b95a1', border: 'none', background: 'transparent', cursor: 'pointer',
@@ -262,7 +254,6 @@ export default function WikiPage() {
             marginBottom: '-1px', whiteSpace: 'nowrap' }}>
           아바타 꾸미기
         </button>
-        {/* 프로필 꾸미기 */}
         <button onClick={() => router.push('/shop/badges')}
           style={{ flexShrink: 0, padding: '13px 14px', fontSize: '13px', fontWeight: 500,
             color: '#8b95a1', border: 'none', background: 'transparent', cursor: 'pointer',
@@ -283,8 +274,7 @@ export default function WikiPage() {
             style={{ flexShrink: 0, padding: '10px 14px', fontSize: '13px',
               fontWeight: activeTab === tab ? 700 : 500,
               color: activeTab === tab ? '#3182f6' : '#8b95a1',
-              border: 'none', background: 'transparent', cursor: 'pointer',
-              fontFamily: 'inherit',
+              border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
               borderBottom: `2px solid ${activeTab === tab ? '#3182f6' : 'transparent'}`,
               marginBottom: '-1px' }}>
             {tab}
@@ -347,19 +337,28 @@ export default function WikiPage() {
                 <div style={{ fontSize: '20px', fontWeight: 800 }}>
                   {myPoints.toLocaleString()}P
                 </div>
-                <button onClick={() => router.push('/points')}
-                  style={{ marginTop: '8px', width: '100%', height: '28px',
-                    background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)',
-                    borderRadius: '8px', fontSize: '11px', fontWeight: 600, color: '#fff',
-                    cursor: 'pointer', fontFamily: 'inherit' }}>
-                  충전하기
-                </button>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+                  <button onClick={() => router.push('/points')}
+                    style={{ flex: 1, height: '28px',
+                      background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)',
+                      borderRadius: '8px', fontSize: '11px', fontWeight: 600, color: '#fff',
+                      cursor: 'pointer', fontFamily: 'inherit' }}>
+                    충전
+                  </button>
+                  <button onClick={() => router.push('/points/history')}
+                    style={{ flex: 1, height: '28px',
+                      background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)',
+                      borderRadius: '8px', fontSize: '11px', fontWeight: 600, color: '#fff',
+                      cursor: 'pointer', fontFamily: 'inherit' }}>
+                    내역
+                  </button>
+                </div>
               </div>
             )}
 
             {[
               { label: '챌린지 방',    href: '/challenge',         bg: '#f0f4ff', border: '#c7d7fe', color: '#3b4dd4' },
-              { label: '아바타 꾸미기', href: '/profile/customize', bg: '#f0fdf4', border: '#86efac', color: '#166534' },
+              { label: '아바타 꾸미기', href: '/profile/customize', bg: '#f0fdf4', border: '#86efac', color: '#166634' },
               { label: '프로필 꾸미기', href: '/shop/badges',       bg: '#fef9c3', border: '#fde68a', color: '#92400e' },
             ].map(item => (
               <button key={item.href} onClick={() => router.push(item.href)}
@@ -392,40 +391,29 @@ export default function WikiPage() {
             </div>
           )}
 
-          {/* ── 빠른 접근 카드 ── */}
+          {/* 빠른 접근 카드 */}
           <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
             <div onClick={handleAttendance}
-              style={{ flex: 1, borderRadius: '12px', padding: '10px',
-                background: '#fff',
+              style={{ flex: 1, borderRadius: '12px', padding: '10px', background: '#fff',
                 border: `1px solid ${attendanceChecked ? '#e5e8eb' : '#bfdbfe'}`,
                 cursor: attendanceChecked ? 'default' : 'pointer' }}>
               <div style={{ fontSize: '11px', fontWeight: 800,
                 color: attendanceChecked ? '#8b95a1' : '#1e40af' }}>
                 {attendanceChecked ? '출석완료' : '출석 +10P'}
               </div>
-              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>
-                7일 연속 50P
-              </div>
+              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>7일 연속 50P</div>
             </div>
             <div onClick={() => router.push('/profile/customize')}
               style={{ flex: 1, borderRadius: '12px', padding: '10px',
                 background: '#fff', border: '1px solid #86efac', cursor: 'pointer' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#166534' }}>
-                아바타 꾸미기
-              </div>
-              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>
-                캐릭터 커스텀
-              </div>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#166634' }}>아바타 꾸미기</div>
+              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>캐릭터 커스텀</div>
             </div>
             <div onClick={() => router.push('/shop/badges')}
               style={{ flex: 1, borderRadius: '12px', padding: '10px',
                 background: '#fff', border: '1px solid #fde68a', cursor: 'pointer' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#92400e' }}>
-                프로필 꾸미기
-              </div>
-              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>
-                배지 · 이름 색
-              </div>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#92400e' }}>프로필 꾸미기</div>
+              <div style={{ fontSize: '10px', color: '#8b95a1', marginTop: '2px' }}>배지 · 이름 색</div>
             </div>
           </div>
 
@@ -433,7 +421,7 @@ export default function WikiPage() {
           {isFreeBoard && (
             <div style={{ marginBottom: '12px', borderRadius: '12px', padding: '12px 16px',
               background: '#fff', border: '1px solid #86efac' }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#166634' }}>
                 자유 게시판은 무료로 열람 가능해요!
               </div>
               <div style={{ fontSize: '12px', color: '#16a34a' }}>
@@ -449,8 +437,9 @@ export default function WikiPage() {
                 background: '#fff', border: '1px solid #bfdbfe', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#1e40af',
-                  marginBottom: '2px' }}>지금 가입하면 100P 즉시 지급!</div>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#1e40af', marginBottom: '2px' }}>
+                  지금 가입하면 100P 즉시 지급!
+                </div>
                 <div style={{ fontSize: '12px', color: '#3b82f6' }}>
                   가입 즉시 100P · 족보 2개 바로 열람 가능
                 </div>
@@ -491,15 +480,12 @@ export default function WikiPage() {
               <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400e' }}>
                 족보 등록하고 포인트 받기
               </div>
-              <div style={{ fontSize: '12px', color: '#b45309' }}>
-                글 작성 시 25P 즉시 지급
-              </div>
+              <div style={{ fontSize: '12px', color: '#b45309' }}>글 작성 시 25P 즉시 지급</div>
             </div>
             <button onClick={handlePostOpen}
               style={{ height: '32px', padding: '0 14px', borderRadius: '8px',
                 background: '#d97706', color: '#fff', border: 'none',
-                fontSize: '12px', fontWeight: 700, cursor: 'pointer',
-                fontFamily: 'inherit' }}>
+                fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
               글쓰기
             </button>
           </div>
@@ -516,8 +502,7 @@ export default function WikiPage() {
             <input value={search} onChange={e => setSearch(e.target.value)}
               placeholder="검색"
               style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent',
-                fontSize: '14px', color: '#191f28', padding: '12px 0',
-                fontFamily: 'inherit' }} />
+                fontSize: '14px', color: '#191f28', padding: '12px 0', fontFamily: 'inherit' }} />
           </div>
 
           {/* 정렬 */}
@@ -553,14 +538,13 @@ export default function WikiPage() {
             <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
           </div>
 
-          {/* ── 푸터 (PG 심사용 사업자 정보 + 법적 문서) ── */}
+          {/* ── 푸터 ── */}
           <div style={{ marginTop: '32px', paddingTop: '20px',
             borderTop: '1px solid #e5e8eb',
             textAlign: 'center', fontSize: '11px', color: '#8b95a1', lineHeight: 2.2 }}>
 
             {/* 사업자 정보 */}
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#4e5968',
-              marginBottom: '4px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#4e5968', marginBottom: '4px' }}>
               우진에듀랩 (WJedulab)
             </div>
             <div>대표자: 염우진 &nbsp;|&nbsp; 사업자등록번호: 243-09-03290</div>
@@ -570,8 +554,33 @@ export default function WikiPage() {
             <div>
               업태/종목: 정보통신업 / 응용 소프트웨어 개발 및 공급업, 전자상거래 소매업
             </div>
-            <div style={{ marginTop: '2px' }}>
-              연락: woojin052501@gmail.com/010-7746-7604 &nbsp;|&nbsp; @adlink_official
+            <div>이메일: woojin052501@gmail.com &nbsp;|&nbsp; @adlink_official</div>
+
+            {/* 이니시스 필수 고지 */}
+            <div style={{ marginTop: '12px', padding: '14px 16px', borderRadius: '12px',
+              background: '#f8fafc', border: '1px solid #e5e8eb', textAlign: 'left',
+              lineHeight: 1.9 }}>
+              <div style={{ fontWeight: 800, color: '#4e5968', marginBottom: '6px',
+                fontSize: '11px' }}>
+                거래 책임 고지
+              </div>
+              <div style={{ fontSize: '11px', color: '#8b95a1' }}>
+                모든 거래에 대한 책임과 환불, 민원 등은
+                <b style={{ color: '#4e5968' }}> 우진에듀랩(WJedulab)</b>에서 진행합니다.
+              </div>
+              <div style={{ fontSize: '11px', color: '#8b95a1' }}>
+                민원 담당자: 염우진 &nbsp;|&nbsp; woojin052501@gmail.com
+              </div>
+              <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '4px' }}>
+                포인트 소진 기한은
+                <b style={{ color: '#4e5968' }}> 결제 시점부터 1년 이내</b>이며,
+                미사용 포인트는 소멸됩니다.
+              </div>
+              <div style={{ fontSize: '11px', color: '#8b95a1' }}>
+                환불 처리는
+                <b style={{ color: '#4e5968' }}> 결제 수단(카드)으로만 가능</b>하며,
+                현금 환불은 불가합니다.
+              </div>
             </div>
 
             {/* 법적 문서 링크 */}
@@ -581,6 +590,7 @@ export default function WikiPage() {
                 { label: '이용약관',        href: '/terms' },
                 { label: '개인정보 처리방침', href: '/privacy' },
                 { label: '환불 정책',        href: '/refund' },
+                { label: '포인트 내역',      href: '/points/history' },
               ].map(item => (
                 <a key={item.href} href={item.href}
                   style={{ color: '#4e5968', textDecoration: 'underline',
@@ -593,16 +603,15 @@ export default function WikiPage() {
             <div style={{ marginTop: '8px' }}>
               © 2026 우진에듀랩 · All rights reserved.
             </div>
-            <div style={{ marginTop: '4px', fontSize: '10px', color: '#c7cdd4' }}>
-              본 서비스의 포인트는 디지털 재화이며, 사용 후 환불이 불가합니다.
-              (미사용 시 결제일로부터 7일 이내 환불 가능)
+            <div style={{ fontSize: '10px', color: '#c7cdd4', marginTop: '2px' }}>
+              본 서비스의 포인트는 디지털 재화이며, 소진 기한은 결제일로부터 1년입니다.
             </div>
           </div>
 
         </main>
       </div>
 
-      {/* ── FAB ── */}
+      {/* FAB */}
       <button onClick={handlePostOpen}
         style={{ position: 'fixed', bottom: '28px', right: '24px', height: '48px',
           padding: '0 22px', background: '#3182f6', color: '#fff', border: 'none',

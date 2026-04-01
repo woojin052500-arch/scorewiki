@@ -142,7 +142,7 @@ export default function ChallengePage() {
 
         {/* 히어로 */}
         <div style={{ background: 'linear-gradient(135deg, #1e1b4b, #312e81, #1e1b4b)',
-          borderRadius: '20px', padding: '28px 24px', marginBottom: '24px',
+          borderRadius: '20px', padding: '28px 24px', marginBottom: '16px',
           position: 'relative', overflow: 'hidden',
           border: '1px solid rgba(99,102,241,0.3)' }}>
           <div style={{ position: 'absolute', top: '-40px', right: '-40px',
@@ -174,6 +174,25 @@ export default function ChallengePage() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+
+        {/* ── 상금 지급 방식 안내 (이니시스 필수) ── */}
+        <div style={{ borderRadius: '14px', padding: '14px 16px', marginBottom: '20px',
+          background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px',
+            marginBottom: '6px' }}>
+            <span style={{ fontSize: '14px' }}>🏆</span>
+            <span style={{ fontSize: '12px', fontWeight: 800, color: '#fbbf24' }}>
+              상금 지급 방식 안내
+            </span>
+          </div>
+          <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', lineHeight: 1.8 }}>
+            챌린지 우승 시 지급되는 상금은
+            <b style={{ color: 'rgba(255,255,255,0.7)' }}> ScoreWiki 내에서 사용 가능한 포인트</b>로
+            지급됩니다.<br />
+            지급된 포인트는 유료 콘텐츠 열람 및 아이템 구매 등에 사용하실 수 있으며,
+            현금으로 전환되지 않습니다.
           </div>
         </div>
 
@@ -225,17 +244,20 @@ export default function ChallengePage() {
                           {badge.label}
                         </span>
                       </div>
-                      <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.38)',
-                        lineHeight: 1.6 }}>
+                      <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.38)', lineHeight: 1.6 }}>
                         {room.description}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)',
-                        marginBottom: '2px' }}>상금 풀</div>
+                      <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)', marginBottom: '2px' }}>
+                        상금 풀
+                      </div>
                       <div style={{ fontSize: '20px', fontWeight: 900, color: '#fbbf24',
                         textShadow: '0 0 12px rgba(251,191,36,0.4)' }}>
                         {room.prize_pool.toLocaleString()}P
+                      </div>
+                      <div style={{ fontSize: '9px', color: 'rgba(255,255,255,0.2)', marginTop: '2px' }}>
+                        포인트 지급
                       </div>
                     </div>
                   </div>
@@ -246,9 +268,7 @@ export default function ChallengePage() {
                       alignItems: 'center', marginBottom: '6px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                         <Users size={12} color="rgba(255,255,255,0.35)" />
-                        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)' }}>
-                          참가 인원
-                        </span>
+                        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)' }}>참가 인원</span>
                       </div>
                       <span style={{ fontSize: '13px', fontWeight: 800, color: progressColor(pct) }}>
                         {room.current_participants} / {room.max_participants}명
@@ -270,8 +290,7 @@ export default function ChallengePage() {
                       {Array.from({ length: room.max_participants }, (_, i) => (
                         <div key={i} style={{ flex: 1, height: '3px', borderRadius: '2px',
                           background: i < room.current_participants
-                            ? progressColor(pct)
-                            : 'rgba(255,255,255,0.07)',
+                            ? progressColor(pct) : 'rgba(255,255,255,0.07)',
                           transition: 'background 0.3s' }} />
                       ))}
                     </div>
@@ -289,8 +308,7 @@ export default function ChallengePage() {
                   )}
 
                   {/* 하단 버튼 */}
-                  <div style={{ display: 'flex', alignItems: 'center',
-                    justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)' }}>
                       참가비 <span style={{ color: '#818cf8', fontWeight: 700 }}>
                         {room.entry_fee.toLocaleString()}P
@@ -300,8 +318,8 @@ export default function ChallengePage() {
                     {room.status === 'COMPLETED' ? (
                       <div style={{ height: '34px', padding: '0 14px', borderRadius: '10px',
                         background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.25)',
-                        fontSize: '12px', fontWeight: 700, display: 'flex',
-                        alignItems: 'center', gap: '5px' }}>
+                        fontSize: '12px', fontWeight: 700,
+                        display: 'flex', alignItems: 'center', gap: '5px' }}>
                         <Lock size={12} /> 종료됨
                       </div>
                     ) : room.status === 'ACTIVE' ? (
@@ -350,13 +368,15 @@ export default function ChallengePage() {
         <div style={{ marginTop: '24px', borderRadius: '16px', padding: '18px',
           background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ fontSize: '12px', fontWeight: 700,
-            color: 'rgba(255,255,255,0.3)', marginBottom: '10px',
-            letterSpacing: '0.05em' }}>📌 챌린지 규칙</div>
+            color: 'rgba(255,255,255,0.3)', marginBottom: '10px', letterSpacing: '0.05em' }}>
+            📌 챌린지 규칙
+          </div>
           {[
             '참가비 500P는 환불되지 않아요.',
             '10명이 모이면 자동으로 챌린지가 시작돼요.',
             '인증 사진은 자유 게시판에 올려주세요.',
             '상금 풀은 운영 수수료 20% 차감 후 지급돼요.',
+            '상금은 ScoreWiki 내에서 사용 가능한 포인트로 지급되며, 현금 전환은 불가합니다.',
             '결과는 관리자가 직접 검토 후 발표해요.',
           ].map((text, i) => (
             <div key={i} style={{ display: 'flex', gap: '8px', fontSize: '12px',

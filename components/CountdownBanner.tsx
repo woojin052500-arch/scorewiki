@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 
-const DEADLINE = new Date(2026, 3, 2, 23, 59, 59)
+// ← 마감일 변경: 2026년 5월 31일
+const DEADLINE = new Date(2026, 4, 31, 23, 59, 59)
 
 export default function CountdownBanner() {
   const [timeLeft, setTimeLeft] = useState('')
@@ -12,11 +13,11 @@ export default function CountdownBanner() {
       const now = new Date()
       const diff = DEADLINE.getTime() - now.getTime()
       if (diff <= 0) { setTimeLeft('마감됨'); return }
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24))
+      const days  = Math.floor(diff / (1000 * 60 * 60 * 24))
       const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
-      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
-      const secs = Math.floor((diff % (1000 * 60)) / 1000)
-      setUrgent(diff < 1000 * 60 * 60 * 24)
+      const mins  = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
+      const secs  = Math.floor((diff % (1000 * 60)) / 1000)
+      setUrgent(diff < 1000 * 60 * 60 * 24 * 3) // 3일 미만이면 urgent
       if (days > 0) {
         setTimeLeft(`${days}일 ${String(hours).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`)
       } else {

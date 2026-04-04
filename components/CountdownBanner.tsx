@@ -1,6 +1,5 @@
 'use client'
 import { useEffect, useState } from 'react'
-
 // ← 마감일 변경: 2026년 5월 31일
 const DEADLINE = new Date(2026, 4, 31, 23, 59, 59)
 

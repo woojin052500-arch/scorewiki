@@ -9,6 +9,11 @@ export interface Badge {
   description: string
   price: number        // in points (0 = free/granted only)
   grantOnly: boolean   // true = cannot purchase, admin-granted only
+  icon?: string
+  chipBackground?: string
+  chipColor?: string
+  cardGradient?: string
+  accentColor?: string
 }
 
 export interface UserBadge {

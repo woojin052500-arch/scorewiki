@@ -1,43 +1,43 @@
-// UserNickname — renders nickname with up to 2 equipped badges
-// Usage: <UserNickname nickname="염우진" badges={['FOUNDER', 'VERIFIED']} />
-
 import React from 'react'
+import { getBadgeMeta } from '@/constants/badgeList'
 
 interface Props {
   nickname: string
-  badges?: (string | null)[]   // array of badge_ids, max 2
+  badges?: (string | null)[]
   size?: 'sm' | 'md' | 'lg'
 }
 
-// Minimalist badge chip — black bg, white text, 1px border, no emoji
-function BadgeChip({ label, size }: { label: string; size: 'sm' | 'md' | 'lg' }) {
+function BadgeChip({ badgeId, size }: { badgeId: string; size: 'sm' | 'md' | 'lg' }) {
+  const badge = getBadgeMeta(badgeId)
   const fontSize = size === 'lg' ? '10px' : size === 'md' ? '9px' : '8px'
-  const padding  = size === 'lg' ? '2px 6px' : '1px 5px'
+  const padding = size === 'lg' ? '3px 8px' : size === 'md' ? '2px 7px' : '1px 6px'
 
   return (
     <span style={{
       display: 'inline-flex',
       alignItems: 'center',
-      background: '#0f172a',
-      color: '#ffffff',
+      gap: '4px',
+      background: badge?.chipBackground ?? 'linear-gradient(135deg, #1f2937, #111827)',
+      color: badge?.chipColor ?? '#ffffff',
       fontSize,
       fontWeight: 800,
-      letterSpacing: '0.06em',
+      letterSpacing: '0.03em',
       padding,
-      borderRadius: '3px',
-      lineHeight: 1.4,
+      borderRadius: '999px',
+      lineHeight: 1.35,
       flexShrink: 0,
+      boxShadow: '0 6px 16px rgba(15,23,42,0.12)',
       fontFamily: "-apple-system, 'Apple SD Gothic Neo', sans-serif",
     }}>
-      {label}
+      <span>{badge?.icon ?? '🏷️'}</span>
+      <span>{badge?.label ?? badgeId}</span>
     </span>
   )
 }
 
 export default function UserNickname({ nickname, badges = [], size = 'md' }: Props) {
   const fontSize = size === 'lg' ? '16px' : size === 'md' ? '13px' : '12px'
-  const gap      = size === 'lg' ? '6px'  : '4px'
-
+  const gap = size === 'lg' ? '6px' : '4px'
   const validBadges = badges.filter(Boolean) as string[]
 
   return (
@@ -45,11 +45,11 @@ export default function UserNickname({ nickname, badges = [], size = 'md' }: Pro
       display: 'inline-flex',
       alignItems: 'center',
       gap,
-      flexWrap: 'nowrap',
+      flexWrap: 'wrap',
     }}>
       <span style={{
         fontSize,
-        fontWeight: 700,
+        fontWeight: 800,
         color: '#191f28',
         whiteSpace: 'nowrap',
         fontFamily: "-apple-system, 'Apple SD Gothic Neo', sans-serif",
@@ -57,7 +57,7 @@ export default function UserNickname({ nickname, badges = [], size = 'md' }: Pro
         {nickname}
       </span>
       {validBadges.map(badgeId => (
-        <BadgeChip key={badgeId} label={badgeId} size={size} />
+        <BadgeChip key={badgeId} badgeId={badgeId} size={size} />
       ))}
     </span>
   )

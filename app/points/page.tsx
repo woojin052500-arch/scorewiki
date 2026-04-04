@@ -333,6 +333,11 @@ export default function PointsPage() {
         {/* 링크 */}
         <div style={{ textAlign: 'center', marginBottom: '16px', display: 'flex',
           gap: '12px', justifyContent: 'center' }}>
+          <a href="/shop"
+            style={{ fontSize: '12px', color: '#3182f6', textDecoration: 'underline', fontWeight: 700 }}>
+            포인트 상점
+          </a>
+          <span style={{ color: '#e5e8eb' }}>|</span>
           <a href="/points/history"
             style={{ fontSize: '12px', color: '#3182f6', textDecoration: 'underline', fontWeight: 700 }}>
             포인트 내역

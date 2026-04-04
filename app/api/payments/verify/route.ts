@@ -4,12 +4,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-
-// ─── Supabase admin client (service role — bypasses RLS) ─────────────────────
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,  // ⚠️ service role — server only, never expose
-)
+import { getServiceRoleEnv } from '@/lib/server-env'
 
 // ─── PortOne V2 API base URL ──────────────────────────────────────────────────
 const PORTONE_API = 'https://api.portone.io'
@@ -51,6 +46,12 @@ async function getPortOnePayment(paymentId: string, token: string) {
 // ─── Main POST handler ────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
   try {
+    const { url, serviceRoleKey } = getServiceRoleEnv()
+    const supabaseAdmin = createClient(
+      url,
+      serviceRoleKey,
+    )
+
     const body = await req.json()
     const { paymentId, amount, points, userId } = body as {
       paymentId: string
@@ -141,7 +142,7 @@ export async function POST(req: NextRequest) {
     const { error: pointsError } = await supabaseAdmin.rpc('grant_points', {
       p_user_id: userId,
       p_amount: totalPoints,
-      p_desc: `포인트 충전 (카드결제 ${amount.toLocaleString()}원 → ${totalPoints.toLocaleString()}P)`,
+      p_description: `포인트 충전 (카드결제 ${amount.toLocaleString()}원 → ${totalPoints.toLocaleString()}P)`,
     })
 
     if (pointsError) {

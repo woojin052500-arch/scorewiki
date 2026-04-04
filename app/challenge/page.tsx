@@ -127,13 +127,21 @@ export default function ChallengePage() {
             display: 'flex', alignItems: 'center', justifyContent: 'center' }}>←</button>
         <span style={{ fontSize: '16px', fontWeight: 800, flex: 1 }}>⚔️ 챌린지 방</span>
         {user && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px',
-            background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)',
-            padding: '5px 12px', borderRadius: '99px' }}>
-            <Zap size={13} color="#818cf8" />
-            <span style={{ fontSize: '13px', fontWeight: 800, color: '#818cf8' }}>
-              {myPoints.toLocaleString()}P
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button onClick={() => router.push('/shop')}
+              style={{ height: '32px', padding: '0 12px', borderRadius: '99px', border: 'none',
+                background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '12px',
+                fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+              방 개설
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px',
+              background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)',
+              padding: '5px 12px', borderRadius: '99px' }}>
+              <Zap size={13} color="#818cf8" />
+              <span style={{ fontSize: '13px', fontWeight: 800, color: '#818cf8' }}>
+                {myPoints.toLocaleString()}P
+              </span>
+            </div>
           </div>
         )}
       </nav>

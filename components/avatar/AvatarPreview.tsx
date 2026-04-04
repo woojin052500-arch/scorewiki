@@ -12,18 +12,26 @@ interface Props {
 
 const avatarCache: Record<string, AvatarConfig> = {}
 
+export function invalidateAvatarCache(userId?: string) {
+  if (userId) {
+    delete avatarCache[userId]
+    return
+  }
+  Object.keys(avatarCache).forEach(key => delete avatarCache[key])
+}
+
 export default function AvatarPreview({ userId, size = 40 }: Props) {
   const [config, setConfig] = useState<AvatarConfig | null>(avatarCache[userId] ?? null)
 
   useEffect(() => {
     if (!userId || avatarCache[userId]) return
-    supabase
+    const loadAvatar = () => supabase
       .from('profile_customization').select('*').eq('user_id', userId).maybeSingle()
       .then(({ data }) => {
         const cfg: AvatarConfig = data ? {
           bg_type:         data.bg_type          ?? 'solid',
           bg_value:        data.bg_value          ?? '#c8f0e8',
-          bg_object:       'none',
+          bg_object:       data.bg_object        ?? 'none',
           skin_color:      data.skin_color        ?? '#FDDBB4',
           face_shape:      data.face_shape        ?? 'round',
           hair_style:      data.hair_style        ?? 'long',
@@ -44,6 +52,18 @@ export default function AvatarPreview({ userId, size = 40 }: Props) {
         avatarCache[userId] = cfg
         setConfig(cfg)
       })
+    void loadAvatar()
+
+    const handleRefresh = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string }>).detail
+      if (!detail?.userId || detail.userId === userId) {
+        invalidateAvatarCache(userId)
+        void loadAvatar()
+      }
+    }
+
+    window.addEventListener('avatar-updated', handleRefresh as EventListener)
+    return () => window.removeEventListener('avatar-updated', handleRefresh as EventListener)
   }, [userId])
 
   return (

@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import AvatarRenderer, { AvatarConfig, DEFAULT_AVATAR } from '@/components/avatar/AvatarRenderer'
+import { getBadgeMeta } from '@/constants/badgeList'
 
 const BANNER_HEIGHT = 80
 
@@ -27,6 +29,8 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [avatarConfig, setAvatarConfig] = useState<AvatarConfig>(DEFAULT_AVATAR)
   const [nameColor, setNameColor] = useState('#191f28')
+  const [frameStyle, setFrameStyle] = useState<'classic' | 'gold' | 'neon'>('classic')
+  const [frameColor, setFrameColor] = useState('#ffffff')
   const [bgValue, setBgValue] = useState('#f2f4f6')
   const [badges, setBadges] = useState<UserBadge[]>([])
   const [posts, setPosts] = useState<any[]>([])
@@ -55,6 +59,8 @@ export default function ProfilePage() {
       .from('profile_customization').select('*').eq('user_id', userId).maybeSingle()
     if (custom) {
       setNameColor(custom.name_color ?? '#191f28')
+      setFrameStyle(custom.frame_style ?? 'classic')
+      setFrameColor(custom.frame_color ?? '#ffffff')
       setBgValue(custom.bg_value ?? '#f2f4f6')
       setAvatarConfig({
         bg_type: custom.bg_type ?? 'solid',
@@ -89,7 +95,7 @@ export default function ProfilePage() {
 
     // Fetch recent posts
     const { data: userPosts } = await supabase
-      .from('wiki_posts').select('id, school_name, category, content, likes, created_at')
+      .from('wiki_posts').select('id, school_name, category, content, likes_count, created_at')
       .eq('author_id', userId)
       .order('created_at', { ascending: false })
       .limit(6)
@@ -101,6 +107,21 @@ export default function ProfilePage() {
   const equippedBadges = badges
     .sort((a, b) => (a.equipped_slot ?? 0) - (b.equipped_slot ?? 0))
     .map(b => b.badge_id)
+
+  const avatarFrameStyle: CSSProperties = frameStyle === 'gold'
+    ? {
+        border: '4px solid #fff',
+        boxShadow: `0 10px 30px rgba(245,158,11,0.28), 0 0 0 4px ${frameColor}`,
+      }
+    : frameStyle === 'neon'
+      ? {
+          border: '3px solid #eff6ff',
+          boxShadow: `0 0 0 3px ${frameColor}, 0 0 24px ${frameColor}88`,
+        }
+      : {
+          border: '3px solid #fff',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+        }
 
   if (loading) {
     return (
@@ -156,8 +177,7 @@ export default function ProfilePage() {
           {/* 아바타 */}
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
             <div style={{ borderRadius: '20px', overflow: 'hidden',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-              border: '3px solid #fff',
+              ...avatarFrameStyle,
               outline: '1px solid #e5e8eb' }}>
               <AvatarRenderer config={avatarConfig} size={180} showBg />
             </div>
@@ -179,11 +199,20 @@ export default function ProfilePage() {
             </span>
             {equippedBadges.map(badgeId => (
               <span key={badgeId} style={{
-                background: '#0f172a', color: '#fff',
-                fontSize: '10px', fontWeight: 800, letterSpacing: '0.06em',
-                padding: '3px 8px', borderRadius: '4px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: getBadgeMeta(badgeId)?.chipBackground ?? '#0f172a',
+                color: getBadgeMeta(badgeId)?.chipColor ?? '#fff',
+                fontSize: '10px',
+                fontWeight: 800,
+                letterSpacing: '0.03em',
+                padding: '4px 9px',
+                borderRadius: '999px',
+                boxShadow: '0 6px 14px rgba(15,23,42,0.12)',
               }}>
-                {badgeId}
+                <span>{getBadgeMeta(badgeId)?.icon ?? '🏷️'}</span>
+                <span>{getBadgeMeta(badgeId)?.label ?? badgeId}</span>
               </span>
             ))}
           </div>
@@ -235,6 +264,12 @@ export default function ProfilePage() {
                   fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                 프로필 꾸미기
               </button>
+              <button onClick={() => router.push('/shop')}
+                style={{ height: '38px', padding: '0 20px', borderRadius: '10px',
+                  border: '1px solid #3182f6', background: '#eff6ff', color: '#1d4ed8',
+                  fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                포인트 상점
+              </button>
             </div>
           )}
         </div>
@@ -247,12 +282,14 @@ export default function ProfilePage() {
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {equippedBadges.map(badgeId => (
                 <span key={badgeId} style={{
-                  display: 'inline-flex', alignItems: 'center',
-                  background: '#0f172a', color: '#fff',
-                  fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em',
-                  padding: '6px 14px', borderRadius: '6px',
+                  display: 'inline-flex', alignItems: 'center', gap: '6px',
+                  background: getBadgeMeta(badgeId)?.chipBackground ?? '#0f172a',
+                  color: getBadgeMeta(badgeId)?.chipColor ?? '#fff',
+                  fontSize: '12px', fontWeight: 800, letterSpacing: '0.03em',
+                  padding: '7px 14px', borderRadius: '999px',
                 }}>
-                  {badgeId}
+                  <span>{getBadgeMeta(badgeId)?.icon ?? '🏷️'}</span>
+                  <span>{getBadgeMeta(badgeId)?.label ?? badgeId}</span>
                 </span>
               ))}
             </div>
@@ -294,7 +331,7 @@ export default function ProfilePage() {
                     {post.content}
                   </div>
                   <div style={{ fontSize: '11px', color: '#8b95a1', marginTop: '6px' }}>
-                    좋아요 {post.likes ?? 0}
+                    좋아요 {post.likes_count ?? 0}
                   </div>
                 </div>
               ))}

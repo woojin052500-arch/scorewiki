@@ -1,9 +1,12 @@
 import { createBrowserClient } from '@supabase/ssr'
 import type { UserRole } from '@/types/auth'
+import { getPublicSupabaseEnv } from '@/lib/supabase-env'
+
+const { url, anonKey } = getPublicSupabaseEnv()
 
 export const supabase = createBrowserClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  url,
+  anonKey
 )
 
 export async function getUserRole(): Promise<UserRole> {

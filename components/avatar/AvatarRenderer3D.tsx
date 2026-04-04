@@ -31,6 +31,14 @@ function darken(hex: string, amt: number): string {
   return '#' + c.getHexString()
 }
 
+function lighten(hex: string, amt: number): string {
+  const c = new THREE.Color(hex)
+  c.r = Math.min(1, c.r + amt / 255)
+  c.g = Math.min(1, c.g + amt / 255)
+  c.b = Math.min(1, c.b + amt / 255)
+  return '#' + c.getHexString()
+}
+
 // ── 피부 셰이더 (SSS) ─────────────────────────────────────────────────────
 const SKIN_VERT = `
   varying vec3 vNormal;
@@ -216,6 +224,8 @@ export default function AvatarRenderer3D({
     const g = new THREE.Group()
     const sm = skinMat(cfg)
     const hm = hairMat(cfg)
+
+    buildBackgroundEffects(scene, cfg)
 
     // ══ 얼굴 ══════════════════════════════════════════════════════════════
     // 제페토처럼 갸름한 타원형 얼굴
@@ -450,6 +460,69 @@ export default function AvatarRenderer3D({
     scene.add(g)
     groupRef.current = g
   }, [])
+
+  function buildBackgroundEffects(scene: THREE.Scene, cfg: AvatarConfig) {
+    scene.children
+      .filter(obj => obj.userData?.avatarBgEffect)
+      .forEach(obj => scene.remove(obj))
+
+    if (cfg.bg_object === 'none') return
+
+    const group = new THREE.Group()
+    group.userData.avatarBgEffect = true
+
+    const addSpriteDot = (x: number, y: number, color: string, scale = 0.06, opacity = 0.9) => {
+      const material = new THREE.SpriteMaterial({ color, transparent: true, opacity })
+      const sprite = new THREE.Sprite(material)
+      sprite.position.set(x, y, -0.9)
+      sprite.scale.set(scale, scale, scale)
+      group.add(sprite)
+    }
+
+    if (cfg.bg_object === 'stars' || cfg.bg_object === 'confetti') {
+      for (let i = 0; i < 18; i++) {
+        const x = -1 + (i % 6) * 0.4
+        const y = 1.2 - Math.floor(i / 6) * 0.5
+        const colors = cfg.bg_object === 'stars'
+          ? ['#f8fafc', '#fde68a', '#bfdbfe']
+          : ['#fda4af', '#fcd34d', '#93c5fd', '#86efac']
+        addSpriteDot(x, y, colors[i % colors.length], cfg.bg_object === 'stars' ? 0.05 : 0.07, 0.85)
+      }
+    }
+
+    if (cfg.bg_object === 'books') {
+      for (let i = 0; i < 10; i++) {
+        const geometry = new THREE.BoxGeometry(0.08, 0.11, 0.02)
+        const material = new THREE.MeshStandardMaterial({
+          color: [0x2563eb, 0xef4444, 0x16a34a, 0xf59e0b][i % 4],
+          roughness: 0.5,
+        })
+        const mesh = new THREE.Mesh(geometry, material)
+        mesh.position.set(-0.95 + (i % 5) * 0.45, 1.15 - Math.floor(i / 5) * 0.7, -0.9)
+        mesh.rotation.z = i % 2 === 0 ? 0.35 : -0.35
+        group.add(mesh)
+      }
+    }
+
+    if (cfg.bg_object === 'hearts') {
+      for (let i = 0; i < 8; i++) {
+        addSpriteDot(-0.9 + (i % 4) * 0.55, 1.1 - Math.floor(i / 4) * 0.7, i % 2 === 0 ? '#fb7185' : '#f9a8d4', 0.08, 0.8)
+      }
+    }
+
+    if (cfg.bg_object === 'clouds') {
+      for (let i = 0; i < 5; i++) {
+        const geometry = new THREE.SphereGeometry(0.09, 16, 16)
+        const material = new THREE.MeshStandardMaterial({ color: lighten(cfg.bg_value, 35), transparent: true, opacity: 0.95 })
+        const cloud = new THREE.Mesh(geometry, material)
+        cloud.position.set(-0.85 + i * 0.4, i % 2 === 0 ? 0.95 : 0.65, -0.95)
+        cloud.scale.set(1.6, 0.9, 0.8)
+        group.add(cloud)
+      }
+    }
+
+    scene.add(group)
+  }
 
   // ── 머리카락 빌더 ─────────────────────────────────────────────────────────
   function buildHair(g: THREE.Group, cfg: AvatarConfig, hm: THREE.ShaderMaterial) {
@@ -727,7 +800,7 @@ export default function AvatarRenderer3D({
       }
 
       case 'uniform': {
-        const jacketM = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.58 })
+        const jacketM = new THREE.MeshStandardMaterial({ color: col(cfg.outfit_color), roughness: 0.58 })
         const bodyGeo = new THREE.CylinderGeometry(0.40, 0.38, 0.65, 32)
         const body = new THREE.Mesh(bodyGeo, jacketM)
         body.position.set(0, -1.05, 0)
@@ -746,6 +819,27 @@ export default function AvatarRenderer3D({
         const ribbon = new THREE.Mesh(ribbonGeo, ribbonM)
         ribbon.position.set(0, -0.82, 0.38)
         g.add(ribbon)
+        break
+      }
+
+      case 'tube': {
+        const bodyGeo = new THREE.CylinderGeometry(0.34, 0.36, 0.48, 32)
+        const body = new THREE.Mesh(bodyGeo, outfitM)
+        body.position.set(0, -1.02, 0)
+        g.add(body)
+        break
+      }
+
+      case 'dress': {
+        const topGeo = new THREE.CylinderGeometry(0.33, 0.35, 0.36, 32)
+        const top = new THREE.Mesh(topGeo, outfitM)
+        top.position.set(0, -0.93, 0)
+        g.add(top)
+
+        const skirtGeo = new THREE.CylinderGeometry(0.30, 0.56, 0.44, 32)
+        const skirt = new THREE.Mesh(skirtGeo, outfitM.clone())
+        skirt.position.set(0, -1.28, 0)
+        g.add(skirt)
         break
       }
 
@@ -821,23 +915,6 @@ export default function AvatarRenderer3D({
     const amb = new THREE.AmbientLight(0xffe8f5, 0.45)
     scene.add(amb)
 
-    // ── 배경 ──
-    if (showBg) {
-      if (config.bg_type === 'gradient') {
-        const cvs = document.createElement('canvas')
-        cvs.width = 2; cvs.height = 512
-        const ctx = cvs.getContext('2d')!
-        const grad = ctx.createLinearGradient(0, 0, 0, 512)
-        grad.addColorStop(0, config.bg_value)
-        grad.addColorStop(1, '#ffffff')
-        ctx.fillStyle = grad
-        ctx.fillRect(0, 0, 2, 512)
-        scene.background = new THREE.CanvasTexture(cvs)
-      } else {
-        scene.background = new THREE.Color(config.bg_value)
-      }
-    }
-
     // ── 아바타 빌드 ──
     build(scene, config)
 
@@ -867,6 +944,30 @@ export default function AvatarRenderer3D({
     if (!sceneRef.current) return
     build(sceneRef.current, config)
   }, [config, build])
+
+  useEffect(() => {
+    if (!sceneRef.current) return
+
+    if (!showBg) {
+      sceneRef.current.background = null
+      return
+    }
+
+    if (config.bg_type === 'gradient') {
+      const cvs = document.createElement('canvas')
+      cvs.width = 2
+      cvs.height = 512
+      const ctx = cvs.getContext('2d')!
+      const grad = ctx.createLinearGradient(0, 0, 0, 512)
+      grad.addColorStop(0, config.bg_value)
+      grad.addColorStop(1, '#ffffff')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 2, 512)
+      sceneRef.current.background = new THREE.CanvasTexture(cvs)
+    } else {
+      sceneRef.current.background = new THREE.Color(config.bg_value)
+    }
+  }, [config.bg_type, config.bg_value, showBg])
 
   return (
     <div

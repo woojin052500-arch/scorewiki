@@ -3,8 +3,8 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getIsAdmin } from '@/lib/supabase'
 import VoteButtons from '@/components/VoteButtons'
-import { TierBadge, PioneerBadge } from '@/lib/tier'
 import KakaoAdFit from '@/components/KakaoAdFit'
+import UserNickname from '@/components/common/UserNickname'
 
 interface Props {
   refreshTrigger: number
@@ -45,6 +45,7 @@ export default function WikiList({
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [unlocking, setUnlocking] = useState<number | null>(null)
+  const [equippedBadgesByUser, setEquippedBadgesByUser] = useState<Record<string, string[]>>({})
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentUser(data.user))
@@ -72,6 +73,26 @@ export default function WikiList({
       if (error) console.error('fetch error:', error)
       if (data) setPosts(data)
       else setPosts([])
+      if (data) {
+        const authorIds = Array.from(new Set(data.map((post: any) => post.author_id).filter(Boolean)))
+        if (authorIds.length > 0) {
+          const { data: badgeRows } = await supabase
+            .from('user_badges')
+            .select('user_id, badge_id, equipped_slot')
+            .in('user_id', authorIds)
+            .not('equipped_slot', 'is', null)
+            .order('equipped_slot')
+
+          const badgeMap: Record<string, string[]> = {}
+          ;(badgeRows ?? []).forEach((row: any) => {
+            badgeMap[row.user_id] ??= []
+            badgeMap[row.user_id].push(row.badge_id)
+          })
+          setEquippedBadgesByUser(badgeMap)
+        } else {
+          setEquippedBadgesByUser({})
+        }
+      }
       if (count !== null) setTotal(count)
       setLoading(false)
     }
@@ -180,8 +201,7 @@ export default function WikiList({
           const date = new Date(post.created_at)
           const dateStr = `${date.getMonth() + 1}/${date.getDate()}`
           const cs = CAT_STYLE[post.category] ?? { background: '#f3f4f6', color: '#374151' }
-          const authorTotalLikes = post.author_profile?.total_likes ?? 0
-          const isPioneer = post.author_profile?.is_pioneer === true
+          const authorBadges = post.author_id ? (equippedBadgesByUser[post.author_id] ?? []) : []
           const isPostUnlocked = isUnlocked || unlockedIds.has(post.id) ||
             currentUser?.id === post.author_id || isAdmin
 
@@ -293,11 +313,7 @@ export default function WikiList({
                       display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       {initial}
                     </div>
-                    <span>{nickname}</span>
-                    {isPioneer
-                      ? <PioneerBadge size="sm" />
-                      : <TierBadge totalLikes={authorTotalLikes} size="sm" />
-                    }
+                    <UserNickname nickname={nickname} badges={authorBadges} size="sm" />
                     <span>·</span>
                     <span>{dateStr}</span>
                   </div>

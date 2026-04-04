@@ -102,6 +102,61 @@ export default function AvatarRendererSVG({ config, size=320, showBg=true }: Pro
             fill={config.bg_type==='gradient' ? `url(#${uid}bg)` : config.bg_value}/>
         )}
 
+        {showBg && config.bg_object === 'stars' && (
+          <>
+            {[0.14,0.3,0.46,0.72,0.86].map((x, i) => (
+              <circle key={`star-${i}`} cx={W*x} cy={H*(i % 2 === 0 ? 0.16 : 0.28)} r={W*0.015} fill="#fff8c2" opacity="0.9" />
+            ))}
+          </>
+        )}
+
+        {showBg && config.bg_object === 'confetti' && (
+          <>
+            {[
+              ['#fb7185',0.16,0.18],['#60a5fa',0.34,0.12],['#fbbf24',0.78,0.18],
+              ['#34d399',0.2,0.34],['#c084fc',0.82,0.32],['#f97316',0.62,0.1],
+            ].map(([color, x, y], i) => (
+              <rect key={`confetti-${i}`} x={W*Number(x)} y={H*Number(y)} width={W*0.03} height={H*0.015}
+                rx={W*0.005} fill={String(color)} opacity="0.9" transform={`rotate(${i % 2 === 0 ? 26 : -24} ${W*Number(x)} ${H*Number(y)})`} />
+            ))}
+          </>
+        )}
+
+        {showBg && config.bg_object === 'books' && (
+          <>
+            {[
+              ['#2563eb',0.12,0.18],['#16a34a',0.78,0.16],['#ef4444',0.2,0.34],['#f59e0b',0.72,0.32],
+            ].map(([color, x, y], i) => (
+              <g key={`book-${i}`} transform={`translate(${W*Number(x)} ${H*Number(y)}) rotate(${i % 2 === 0 ? -18 : 18})`}>
+                <rect width={W*0.06} height={H*0.08} rx={W*0.01} fill={String(color)} opacity="0.92" />
+                <rect x={W*0.01} y={H*0.01} width={W*0.01} height={H*0.06} fill="rgba(255,255,255,0.55)" />
+              </g>
+            ))}
+          </>
+        )}
+
+        {showBg && config.bg_object === 'clouds' && (
+          <>
+            {[0.18,0.5,0.8].map((x, i) => (
+              <g key={`cloud-${i}`} opacity="0.82">
+                <ellipse cx={W*x} cy={H*(i % 2 === 0 ? 0.16 : 0.28)} rx={W*0.08} ry={H*0.04} fill={rgba('#ffffff',0.92)} />
+                <ellipse cx={W*x-W*0.045} cy={H*(i % 2 === 0 ? 0.17 : 0.29)} rx={W*0.05} ry={H*0.03} fill={rgba('#ffffff',0.92)} />
+                <ellipse cx={W*x+W*0.045} cy={H*(i % 2 === 0 ? 0.17 : 0.29)} rx={W*0.05} ry={H*0.03} fill={rgba('#ffffff',0.92)} />
+              </g>
+            ))}
+          </>
+        )}
+
+        {showBg && config.bg_object === 'hearts' && (
+          <>
+            {[0.18,0.32,0.74,0.86].map((x, i) => (
+              <text key={`heart-${i}`} x={W*x} y={H*(i % 2 === 0 ? 0.18 : 0.32)} fontSize={W*0.08} textAnchor="middle" fill={i % 2 === 0 ? '#fb7185' : '#f9a8d4'} opacity="0.85">
+                ♥
+              </text>
+            ))}
+          </>
+        )}
+
         {/* Body */}
         {(() => {
           const shoulderY = jawY + H*0.04
@@ -125,6 +180,48 @@ export default function AvatarRendererSVG({ config, size=320, showBg=true }: Pro
             </g>
           )
         })()}
+
+        {config.outfit_top === 'uniform' && (
+          <>
+            <rect x={cx-W*0.05} y={H*0.69} width={W*0.1} height={H*0.17} rx={W*0.015} fill="#f8fafc" />
+            <path d={`M${cx-W*0.045} ${H*0.67} L${cx} ${H*0.74} L${cx+W*0.045} ${H*0.67}`} fill="#dc2626" opacity="0.95" />
+          </>
+        )}
+
+        {config.accessory === 'glasses' && (
+          <>
+            <ellipse cx={cx-eyeGap} cy={eyeY+eyeH*0.06} rx={eyeW*0.92} ry={eyeH*0.86} fill="none" stroke={config.accessory_color} strokeWidth={W*0.012} />
+            <ellipse cx={cx+eyeGap} cy={eyeY+eyeH*0.06} rx={eyeW*0.92} ry={eyeH*0.86} fill="none" stroke={config.accessory_color} strokeWidth={W*0.012} />
+            <path d={`M${cx-eyeW*0.14} ${eyeY-eyeH*0.02} L${cx+eyeW*0.14} ${eyeY-eyeH*0.02}`} stroke={config.accessory_color} strokeWidth={W*0.01} strokeLinecap="round" />
+          </>
+        )}
+
+        {config.accessory === 'headband' && (
+          <path d={`M${cx-faceW*0.56} ${faceCY-faceH*0.43} Q${cx} ${faceCY-faceH*0.7} ${cx+faceW*0.56} ${faceCY-faceH*0.43}`}
+            fill="none" stroke={config.accessory_color} strokeWidth={W*0.028} strokeLinecap="round" />
+        )}
+
+        {config.accessory === 'beret' && (
+          <>
+            <ellipse cx={cx+W*0.06} cy={faceCY-faceH*0.48} rx={faceW*0.38} ry={faceH*0.12} fill={config.accessory_color} />
+            <rect x={cx+W*0.03} y={faceCY-faceH*0.61} width={W*0.03} height={H*0.04} rx={W*0.01} fill={dk(config.accessory_color,30)} />
+          </>
+        )}
+
+        {config.accessory === 'earring' && (
+          <>
+            <circle cx={cx-faceW*0.55} cy={faceCY+faceH*0.12} r={W*0.018} fill={config.accessory_color} />
+            <circle cx={cx+faceW*0.55} cy={faceCY+faceH*0.12} r={W*0.018} fill={config.accessory_color} />
+          </>
+        )}
+
+        {config.accessory === 'necklace' && (
+          <>
+            <path d={`M${cx-faceW*0.22} ${jawY+H*0.11} Q${cx} ${jawY+H*0.22} ${cx+faceW*0.22} ${jawY+H*0.11}`}
+              fill="none" stroke={config.accessory_color} strokeWidth={W*0.012} />
+            <circle cx={cx} cy={jawY+H*0.2} r={W*0.018} fill={config.accessory_color} />
+          </>
+        )}
 
         {/* Hair back */}
         {(() => {

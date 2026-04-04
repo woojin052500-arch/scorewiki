@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { hasValidPublicSupabaseEnv, getPublicSupabaseEnv } from "@/lib/supabase-env";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+const supabaseEnv = hasValidPublicSupabaseEnv() ? getPublicSupabaseEnv() : null;
+const supabase = supabaseEnv
+  ? createClient(supabaseEnv.url, supabaseEnv.anonKey)
+  : null;
 
 const TABLE_NAME = "point_requests";
 const AMOUNT_COL = "amount";
@@ -52,6 +53,8 @@ export default function PaymentBanner() {
   const animatedTotal = useCountUp(total, 1800);
 
   useEffect(() => {
+    if (!supabase) return;
+
     async function fetchTotal() {
       const { data, error } = await supabase
         .from(TABLE_NAME)

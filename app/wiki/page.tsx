@@ -163,6 +163,7 @@ export default function WikiPage() {
                     <span>{myPoints.toLocaleString()}P</span>
                   </div>
                   {[
+                    { label: '포인트 상점',   href: '/shop' },
                     { label: '챌린지 방',     href: '/challenge' },
                     { label: '아바타 꾸미기', href: '/profile/customize' },
                     { label: '프로필 꾸미기', href: '/shop/badges' },
@@ -266,21 +267,23 @@ export default function WikiPage() {
         </button>
       </div>
 
-      {/* ── 카테고리 탭 ── */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
-        display: 'flex', padding: '0 12px', overflowX: 'auto' }}>
-        {BOARD_TABS[board].map(tab => (
-          <button key={tab} onClick={() => setActiveTab(tab)}
-            style={{ flexShrink: 0, padding: '10px 14px', fontSize: '13px',
-              fontWeight: activeTab === tab ? 700 : 500,
-              color: activeTab === tab ? '#3182f6' : '#8b95a1',
-              border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
-              borderBottom: `2px solid ${activeTab === tab ? '#3182f6' : 'transparent'}`,
-              marginBottom: '-1px' }}>
-            {tab}
-          </button>
-        ))}
-      </div>
+      {/* ── 카테고리 탭 (모바일 전용) ── */}
+      {isMobile && (
+        <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb',
+          display: 'flex', padding: '0 12px', overflowX: 'auto' }}>
+          {BOARD_TABS[board].map(tab => (
+            <button key={tab} onClick={() => setActiveTab(tab)}
+              style={{ flexShrink: 0, padding: '10px 14px', fontSize: '13px',
+                fontWeight: activeTab === tab ? 700 : 500,
+                color: activeTab === tab ? '#3182f6' : '#8b95a1',
+                border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
+                borderBottom: `2px solid ${activeTab === tab ? '#3182f6' : 'transparent'}`,
+                marginBottom: '-1px' }}>
+              {tab}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* ── 상단 광고 ── */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', padding: '10px 0' }}>
@@ -357,6 +360,7 @@ export default function WikiPage() {
             )}
 
             {[
+              { label: '포인트 상점',   href: '/shop',              bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8' },
               { label: '챌린지 방',    href: '/challenge',         bg: '#f0f4ff', border: '#c7d7fe', color: '#3b4dd4' },
               { label: '아바타 꾸미기', href: '/profile/customize', bg: '#f0fdf4', border: '#86efac', color: '#166634' },
               { label: '프로필 꾸미기', href: '/shop/badges',       bg: '#fef9c3', border: '#fde68a', color: '#92400e' },
@@ -587,6 +591,7 @@ export default function WikiPage() {
             <div style={{ marginTop: '10px', display: 'flex', gap: '12px',
               justifyContent: 'center', flexWrap: 'wrap' }}>
               {[
+                { label: '포인트 상점',      href: '/shop' },
                 { label: '이용약관',        href: '/terms' },
                 { label: '개인정보 처리방침', href: '/privacy' },
                 { label: '환불 정책',        href: '/refund' },

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { supabase, getIsAdmin } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import { TierBadge, PioneerBadge } from '@/lib/tier'
+import UserNickname from '@/components/common/UserNickname'
 
 const UNLOCK_COST = 50
 
@@ -37,6 +37,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const [isPostUnlocked, setIsPostUnlocked] = useState(false)
   const [myPoints, setMyPoints] = useState(0)
   const [unlocking, setUnlocking] = useState(false)
+  const [equippedBadgesByUser, setEquippedBadgesByUser] = useState<Record<string, string[]>>({})
 
   useEffect(() => {
     const init = async () => {
@@ -103,6 +104,29 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
         return { ...c, replies: replies || [] }
       }))
       setComments(withReplies)
+
+      const userIds = Array.from(new Set(
+        withReplies.flatMap(comment => [
+          comment.author_id,
+          ...(comment.replies ?? []).map(reply => reply.author_id),
+        ]).filter(Boolean)
+      )) as string[]
+
+      if (userIds.length > 0) {
+        const { data: badgeRows } = await supabase
+          .from('user_badges')
+          .select('user_id, badge_id, equipped_slot')
+          .in('user_id', userIds)
+          .not('equipped_slot', 'is', null)
+          .order('equipped_slot')
+
+        const badgeMap: Record<string, string[]> = {}
+        ;(badgeRows ?? []).forEach((row: any) => {
+          badgeMap[row.user_id] ??= []
+          badgeMap[row.user_id].push(row.badge_id)
+        })
+        setEquippedBadgesByUser(prev => ({ ...prev, ...badgeMap }))
+      }
     }
   }
 
@@ -212,7 +236,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     const date = new Date(c.created_at)
     const dateStr = `${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`
     const isOwn = currentUser?.id === c.author_id
-    const isPioneer = c.profiles?.is_pioneer === true
+    const commentBadges = c.author_id ? (equippedBadgesByUser[c.author_id] ?? []) : []
     return (
       <div style={{ marginLeft: depth > 0 ? '24px' : '0', marginBottom: '8px' }}>
         <div style={{ background: depth > 0 ? '#f8f9fa' : '#f2f4f6', borderRadius: '10px',
@@ -226,12 +250,8 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
               flexShrink: 0 }}>
               {nick[0].toUpperCase()}
             </div>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#191f28' }}>{nick}</span>
+            <UserNickname nickname={nick} badges={commentBadges} size="sm" />
             <RoleBadge role={c.profiles?.role} />
-            {isPioneer
-              ? <PioneerBadge size="sm" />
-              : <TierBadge totalLikes={c.profiles?.total_likes ?? 0} size="sm" />
-            }
             <span style={{ fontSize: '11px', color: '#8b95a1', marginLeft: 'auto' }}>{dateStr}</span>
             {(isOwn || isAdmin) && (
               <button onClick={() => handleDeleteComment(c.id)}
@@ -275,8 +295,23 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
 
   const isOwner = currentUser?.id === post.author_id
   const isLiked = likedIds.has(post.id)
-  const authorTotalLikes = post.author_profile?.total_likes ?? 0
-  const isPioneer = post.author_profile?.is_pioneer === true
+  const authorBadges = post.author_id ? (equippedBadgesByUser[post.author_id] ?? []) : []
+
+  useEffect(() => {
+    const loadPostAuthorBadges = async () => {
+      if (!post?.author_id) return
+      const { data: badgeRows } = await supabase
+        .from('user_badges')
+        .select('user_id, badge_id, equipped_slot')
+        .eq('user_id', post.author_id)
+        .not('equipped_slot', 'is', null)
+        .order('equipped_slot')
+
+      const badges = (badgeRows ?? []).map((row: any) => row.badge_id)
+      setEquippedBadgesByUser(prev => ({ ...prev, [post.author_id]: badges }))
+    }
+    void loadPostAuthorBadges()
+  }, [post?.author_id])
 
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6',
@@ -446,13 +481,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#191f28' }}>
-                    {post.author_nickname ?? '익명'}
-                  </span>
-                  {isPioneer
-                    ? <PioneerBadge size="sm" />
-                    : <TierBadge totalLikes={authorTotalLikes} size="sm" />
-                  }
+                  <UserNickname nickname={post.author_nickname ?? '익명'} badges={authorBadges} size="md" />
                 </div>
                 <div style={{ fontSize: '11px', color: '#8b95a1' }}>
                   {new Date(post.created_at).toLocaleDateString('ko-KR')}

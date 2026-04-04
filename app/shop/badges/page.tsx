@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { Badge, UserBadge, BadgeState } from '@/types/badge'
-import { BADGE_LIST, BADGE_CATEGORIES, CATEGORY_LABEL } from '@/constants/badgeList'
+import { BADGE_LIST, BADGE_CATEGORIES, CATEGORY_LABEL, getBadgeMeta } from '@/constants/badgeList'
 import BadgeCard from '@/components/badge/BadgeCard'
 import StoreTabs from '@/components/badge/StoreTabs'
 import UserNickname from '@/components/common/UserNickname'
@@ -194,10 +194,11 @@ export default function BadgeShopPage() {
                       SLOT {slot}
                     </div>
                     {equipped ? (
-                      <span style={{ display: 'inline-block', background: '#0f172a',
+                      <span style={{ display: 'inline-block',
                         color: '#fff', fontSize: '11px', fontWeight: 800,
-                        letterSpacing: '0.06em', padding: '3px 8px', borderRadius: '4px' }}>
-                        {equipped}
+                        letterSpacing: '0.03em', padding: '3px 8px', borderRadius: '999px',
+                        background: getBadgeMeta(equipped)?.chipBackground ?? '#0f172a' }}>
+                        {getBadgeMeta(equipped)?.icon ?? '🏷️'} {getBadgeMeta(equipped)?.label ?? equipped}
                       </span>
                     ) : (
                       <span style={{ fontSize: '11px', color: '#c7cdd4', fontWeight: 600 }}>
@@ -220,19 +221,19 @@ export default function BadgeShopPage() {
 
         {/* Category filter — shop only */}
         {activeTab === 'shop' && (
-          <div style={{ display: 'flex', gap: '6px', marginBottom: '20px',
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '20px',
             overflowX: 'auto', paddingBottom: '4px' }}>
             {['ALL', ...BADGE_CATEGORIES].map(cat => (
               <button key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                style={{ flexShrink: 0, height: '30px', padding: '0 12px',
-                  border: `1px solid ${selectedCategory === cat ? '#0f172a' : '#e5e8eb'}`,
-                  borderRadius: '6px',
-                  background: selectedCategory === cat ? '#0f172a' : '#fff',
-                  color: selectedCategory === cat ? '#fff' : '#8b95a1',
-                  fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em',
+                style={{ flexShrink: 0, height: '34px', padding: '0 14px',
+                  border: `1px solid ${selectedCategory === cat ? '#111827' : '#e5e8eb'}`,
+                  borderRadius: '999px',
+                  background: selectedCategory === cat ? 'linear-gradient(135deg, #111827, #374151)' : '#fff',
+                  color: selectedCategory === cat ? '#fff' : '#6b7280',
+                  fontSize: '11px', fontWeight: 800, letterSpacing: '0.04em',
                   cursor: 'pointer', fontFamily: 'inherit' }}>
-                {cat}
+                {cat === 'ALL' ? 'ALL' : CATEGORY_LABEL[cat as keyof typeof CATEGORY_LABEL]}
               </button>
             ))}
           </div>
@@ -257,7 +258,7 @@ export default function BadgeShopPage() {
             {activeTab === 'inventory' ? '보유한 배지가 없어요' : '배지가 없어요'}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
             {displayBadges.map(badge => {
               const myBadge = userBadges.find(ub => ub.badge_id === badge.id)
               const equippedSlot = myBadge?.equipped_slot ?? null

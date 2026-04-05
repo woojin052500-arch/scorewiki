@@ -5,12 +5,12 @@ import { supabase } from '@/lib/supabase'
 import { Zap, Copy, Check, MessageCircle } from 'lucide-react'
 
 const PACKAGES = [
-  { price: 1000,  points: 150,   base: 100,  bonus: 50,   bonusRate: '+50%',  label: null,            highlight: false, accent: '#3182f6' },
-  { price: 3000,  points: 450,   base: 300,  bonus: 150,  bonusRate: '+50%',  label: null,            highlight: false, accent: '#3182f6' },
-  { price: 5000,  points: 850,   base: 500,  bonus: 350,  bonusRate: '+70%',  label: '보너스 강조',   highlight: false, accent: '#8b5cf6' },
-  { price: 10000, points: 2000,  base: 1000, bonus: 1000, bonusRate: '+100%', label: '강력 추천',     highlight: true,  accent: '#3182f6' },
-  { price: 30000, points: 7500,  base: 3000, bonus: 4500, bonusRate: '+150%', label: '베스트 가성비', highlight: false, accent: '#059669' },
-  { price: 50000, points: 15000, base: 5000, bonus: 10000,bonusRate: '+200%', label: 'VVIP',          highlight: false, accent: '#d97706' },
+  { price: 500,   points: 150,   base: 100,  bonus: 50,   bonusRate: '+50%',  label: null,            highlight: false, accent: '#3182f6' },
+  { price: 1500,  points: 450,   base: 300,  bonus: 150,  bonusRate: '+50%',  label: null,            highlight: false, accent: '#3182f6' },
+  { price: 2500,  points: 850,   base: 500,  bonus: 350,  bonusRate: '+70%',  label: '보너스 강조',   highlight: false, accent: '#8b5cf6' },
+  { price: 5000,  points: 2000,  base: 1000, bonus: 1000, bonusRate: '+100%', label: '강력 추천',     highlight: true,  accent: '#3182f6' },
+  { price: 15000, points: 7500,  base: 3000, bonus: 4500, bonusRate: '+150%', label: '베스트 가성비', highlight: false, accent: '#059669' },
+  { price: 25000, points: 15000, base: 5000, bonus: 10000,bonusRate: '+200%', label: 'VVIP',          highlight: false, accent: '#d97706' },
 ]
 
 const ACCOUNT        = '3516376760453'
@@ -75,7 +75,6 @@ export default function PointsPage() {
     <div style={{ minHeight: '100vh', background: '#f8fafc',
       fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif", color: '#191f28' }}>
 
-      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
@@ -133,18 +132,9 @@ export default function PointsPage() {
           <div style={{ fontWeight: 800, color: '#4e5968', marginBottom: '4px' }}>
             충전 전 필수 확인사항
           </div>
-          <div>
-            · 포인트 소진 기한은 <b style={{ color: '#191f28' }}>결제 시점부터 1년 이내</b>이며,
-            미사용 포인트는 소멸됩니다.
-          </div>
-          <div>
-            · 챌린지 상금은 <b style={{ color: '#191f28' }}>ScoreWiki 내 포인트로 지급</b>되며,
-            현금 전환은 불가합니다.
-          </div>
-          <div>
-            · 모든 거래에 대한 책임과 환불, 민원 등은
-            <b style={{ color: '#191f28' }}> 우진에듀랩(WJedulab)</b>에서 진행합니다.
-          </div>
+          <div>· 포인트 소진 기한은 <b style={{ color: '#191f28' }}>결제 시점부터 1년 이내</b>이며, 미사용 포인트는 소멸됩니다.</div>
+          <div>· 챌린지 상금은 <b style={{ color: '#191f28' }}>ScoreWiki 내 포인트로 지급</b>되며, 현금 전환은 불가합니다.</div>
+          <div>· 모든 거래에 대한 책임과 환불, 민원 등은 <b style={{ color: '#191f28' }}>우진에듀랩(WJedulab)</b>에서 진행합니다.</div>
           <div>· 민원 담당자: 염우진 · woojin052501@gmail.com</div>
         </div>
 
@@ -333,28 +323,17 @@ export default function PointsPage() {
         {/* 링크 */}
         <div style={{ textAlign: 'center', marginBottom: '16px', display: 'flex',
           gap: '12px', justifyContent: 'center' }}>
-          <a href="/shop"
-            style={{ fontSize: '12px', color: '#3182f6', textDecoration: 'underline', fontWeight: 700 }}>
-            포인트 상점
-          </a>
+          <a href="/shop" style={{ fontSize: '12px', color: '#3182f6', textDecoration: 'underline', fontWeight: 700 }}>포인트 상점</a>
           <span style={{ color: '#e5e8eb' }}>|</span>
-          <a href="/points/history"
-            style={{ fontSize: '12px', color: '#3182f6', textDecoration: 'underline', fontWeight: 700 }}>
-            포인트 내역
-          </a>
+          <a href="/points/history" style={{ fontSize: '12px', color: '#3182f6', textDecoration: 'underline', fontWeight: 700 }}>포인트 내역</a>
           <span style={{ color: '#e5e8eb' }}>|</span>
-          <a href="/refund" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
-            환불 정책
-          </a>
+          <a href="/refund" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>환불 정책</a>
           <span style={{ color: '#e5e8eb' }}>|</span>
-          <a href="/terms" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>
-            이용약관
-          </a>
+          <a href="/terms" style={{ fontSize: '12px', color: '#8b95a1', textDecoration: 'underline' }}>이용약관</a>
         </div>
 
         {/* 안내 사항 */}
-        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff',
-          border: '1px solid #e5e8eb' }}>
+        <div style={{ borderRadius: '12px', padding: '16px', background: '#fff', border: '1px solid #e5e8eb' }}>
           <div style={{ fontSize: '11px', color: '#8b95a1', fontWeight: 600,
             letterSpacing: '0.05em', marginBottom: '10px' }}>안내 사항</div>
           {[
@@ -377,17 +356,13 @@ export default function PointsPage() {
           background: '#f8fafc', border: '1px solid #e5e8eb',
           fontSize: '11px', color: '#8b95a1', lineHeight: 1.9 }}>
           <div style={{ fontWeight: 800, color: '#4e5968', marginBottom: '4px' }}>거래 책임 고지</div>
-          <div>
-            모든 거래에 대한 책임과 환불, 민원 등은
-            <b style={{ color: '#191f28' }}> 우진에듀랩(WJedulab)</b>에서 진행합니다.
-          </div>
+          <div>모든 거래에 대한 책임과 환불, 민원 등은 <b style={{ color: '#191f28' }}>우진에듀랩(WJedulab)</b>에서 진행합니다.</div>
           <div>민원 담당자: 염우진 · woojin052501@gmail.com</div>
           <div style={{ marginTop: '4px', color: '#c7cdd4' }}>
             우진에듀랩 · 사업자등록번호: 243-09-03290 · 대표자: 염우진<br/>
             © 2026 WJedulab · ScoreWiki
           </div>
         </div>
-
       </div>
     </div>
   )

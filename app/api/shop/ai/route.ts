@@ -3,10 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import Anthropic from '@anthropic-ai/sdk'
 
-const supabase = createClient(
+const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
+
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
 const PRICES: Record<string, number> = {
@@ -36,19 +37,10 @@ ${input}
 자기소개서:
 ${input}
 
-다음 형식으로 응답하세요:
-
 ## 전체 총평
-(3-4문장으로 전체적인 평가)
-
 ## 강점
-(잘 된 부분 2-3가지)
-
 ## 개선 필요 사항
-(구체적인 개선점 3-5가지, 각각 원문 → 개선안 제시)
-
-## 최종 조언
-(면접관 관점에서 한마디)`
+## 최종 조언`
 
     case 'study_plan':
       return `당신은 특목고·영재학교 입시 전문 학습 플래너입니다.
@@ -57,19 +49,10 @@ ${input}
 학생 정보:
 ${input}
 
-다음 형식으로 응답하세요:
-
 ## 학습 진단
-(현재 상황 분석)
-
 ## 주차별 학습 플랜
-(Week 1~4 구체적 계획)
-
 ## 과목별 핵심 전략
-(각 과목 공부법)
-
-## 주의사항 & 체크포인트
-(실천 팁)`
+## 주의사항 & 체크포인트`
 
     case 'report':
       return `당신은 특목고·영재학교 합격생 자소서를 수백 편 분석한 전문가입니다.
@@ -78,19 +61,10 @@ ${input}
 분석할 자소서:
 ${input}
 
-다음 형식으로 응답하세요:
-
 ## 합격생 자소서 핵심 패턴
-(합격생들의 공통 특징 3-4가지)
-
 ## 현재 자소서 분석
-(합격 패턴 대비 현재 자소서 평가)
-
 ## Gap 분석
-(합격생과의 차이점, 보완해야 할 점)
-
-## 구체적 개선 방향
-(우선순위별 수정 제안)`
+## 구체적 개선 방향`
 
     case 'wrongnote':
       return `당신은 특목고·영재학교 입시 전문 학습 코치입니다.
@@ -99,19 +73,10 @@ ${input}
 오답 목록:
 ${input}
 
-다음 형식으로 응답하세요:
-
 ## 취약점 분석
-(과목·유형별 패턴 파악)
-
 ## 핵심 원인 진단
-(왜 이 유형에서 틀리는지)
-
 ## 우선순위 학습 전략
-(어떤 것부터 어떻게 공부할지)
-
-## 추천 문제 유형 & 풀이법
-(취약 유형 극복 방법)`
+## 추천 문제 유형 & 풀이법`
 
     default:
       return input
@@ -120,35 +85,63 @@ ${input}
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId, type, itemId, price, input, extra } = await req.json()
+    // ✅ 1. 서버에서 JWT로 유저 직접 검증 (클라이언트 userId 신뢰 X)
+    const authHeader = req.headers.get('authorization')
+    if (!authHeader) {
+      return NextResponse.json({ message: '로그인이 필요해요.' }, { status: 401 })
+    }
 
-    if (!userId || !type || !input) {
+    const supabaseUser = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { global: { headers: { Authorization: authHeader } } }
+    )
+    const { data: { user }, error: authError } = await supabaseUser.auth.getUser()
+    if (authError || !user) {
+      return NextResponse.json({ message: '인증에 실패했어요.' }, { status: 401 })
+    }
+
+    const { type, itemId, price, input, extra } = await req.json()
+
+    // ✅ 2. price 양수 체크
+    if (!price || typeof price !== 'number' || price <= 0) {
+      return NextResponse.json({ message: '유효하지 않은 가격이에요.' }, { status: 400 })
+    }
+
+    // ✅ 3. price가 실제 상품 가격과 일치하는지 검증
+    const expectedPrice = PRICES[itemId]
+    if (!expectedPrice || expectedPrice !== price) {
+      return NextResponse.json({ message: '유효하지 않은 상품이에요.' }, { status: 400 })
+    }
+
+    if (!type || !input) {
       return NextResponse.json({ message: '필수 파라미터 누락' }, { status: 400 })
     }
 
-    const expectedPrice = PRICES[itemId]
-    if (!expectedPrice || expectedPrice !== price) {
-      return NextResponse.json({ message: '유효하지 않은 상품' }, { status: 400 })
-    }
+    // ✅ 4. 서버에서 직접 포인트 조회 (검증된 user.id 사용)
+    const { data: profile } = await supabaseAdmin
+      .from('profiles').select('points').eq('id', user.id).single()
 
-    // 포인트 체크
-    const { data: profile } = await supabase
-      .from('profiles').select('points').eq('id', userId).single()
+    const currentPoints = profile?.points ?? 0
 
-    if (profile && profile.points < expectedPrice) {
+    // ✅ 5. 잔액이 가격보다 많은지 체크
+    if (currentPoints < expectedPrice) {
       return NextResponse.json(
-        { message: `포인트 부족 (보유: ${profile.points}P / 필요: ${expectedPrice}P)` },
+        { message: `포인트 부족 (보유: ${currentPoints}P / 필요: ${expectedPrice}P)` },
         { status: 400 }
       )
     }
 
     // 포인트 차감
-    const { error: deductErr } = await supabase.rpc('grant_points', {
-      p_user_id: userId,
+    const { error: deductErr } = await supabaseAdmin.rpc('grant_points', {
+      p_user_id: user.id,
       p_amount: -expectedPrice,
       p_desc: `상점: ${itemId}`,
     })
-    if (deductErr) console.error('[ai] deduct error:', deductErr)
+    if (deductErr) {
+      console.error('[ai] deduct error:', deductErr)
+      return NextResponse.json({ message: '포인트 차감 실패' }, { status: 500 })
+    }
 
     // Claude API 호출
     const prompt = getPrompt(type, input.trim(), extra?.trim() ?? '')
@@ -164,7 +157,6 @@ export async function POST(req: NextRequest) {
       .map(c => (c as any).text)
       .join('')
 
-    // 면접 질문은 JSON 파싱, 나머지는 텍스트
     if (type === 'interview') {
       const cleaned = raw.replace(/```json|```/g, '').trim()
       const parsed = JSON.parse(cleaned)
@@ -175,7 +167,7 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     console.error('[ai] error:', e)
     return NextResponse.json(
-      { message: 'AI 처리 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.' },
+      { message: 'AI 처리 중 오류가 발생했어요.' },
       { status: 500 }
     )
   }

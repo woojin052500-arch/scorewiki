@@ -57,8 +57,6 @@ export default function WikiList({
   useEffect(() => {
     const fetchPosts = async () => {
       setLoading(true)
-
-      // ✅ wiki_posts → wiki_posts_with_likes (DB 집계 likes_count)
       let q = supabase
         .from('wiki_posts_with_likes')
         .select('*, author_profile:profiles!author_id(total_likes, is_special, is_pioneer)', { count: 'exact' })
@@ -77,7 +75,6 @@ export default function WikiList({
       if (error) console.error('fetch error:', error)
       if (data) {
         setPosts(data)
-
         const authorIds = Array.from(new Set(data.map((p: any) => p.author_id).filter(Boolean)))
         if (authorIds.length > 0) {
           const { data: badgeRows } = await supabase
@@ -144,7 +141,6 @@ export default function WikiList({
       return
     }
     if (!confirm(`${UNLOCK_COST}P를 사용해 이 게시글을 열람할까요? (보유: ${myPoints}P)`)) return
-
     setUnlocking(post.id)
     const { error } = await supabase.rpc('unlock_post', {
       p_user_id: currentUser.id,
@@ -158,26 +154,29 @@ export default function WikiList({
     router.push(`/wiki/${post.id}`)
   }
 
-  // ✅ 좋아요: toggle_post_like RPC → DB 집계값으로 업데이트
   const handleLike = async (e: React.MouseEvent, post: any) => {
     e.stopPropagation()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
 
-    const { data, error } = await supabase.rpc('toggle_post_like', {
-      p_user_id: user.id,
-      p_post_id: post.id,
-    })
-    if (error) { console.error('like error:', error); return }
+    const isLiked = likedIds.has(post.id)
 
-    const result = data as { liked: boolean; count: number }
-    if (result.liked) {
-      setLikedIds(prev => new Set(prev).add(post.id))
-    } else {
+    if (isLiked) {
+      // 좋아요 취소
       setLikedIds(prev => { const s = new Set(prev); s.delete(post.id); return s })
+      setPosts(prev => prev.map(p => p.id === post.id
+        ? { ...p, likes_count: Math.max(0, (p.likes_count ?? 0) - 1) } : p))
+      await supabase.from('post_likes')
+        .delete().eq('user_id', user.id).eq('post_id', post.id)
+    } else {
+      // 좋아요 추가
+      setLikedIds(prev => new Set(prev).add(post.id))
+      setPosts(prev => prev.map(p => p.id === post.id
+        ? { ...p, likes_count: (p.likes_count ?? 0) + 1 } : p))
+      await supabase.from('post_likes')
+        .insert({ post_id: post.id, user_id: user.id })
+        .select().maybeSingle()
     }
-    // ✅ DB 집계값으로 업데이트
-    setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: result.count } : p))
   }
 
   const handleDeletePost = async (e: React.MouseEvent, postId: number) => {
@@ -218,15 +217,13 @@ export default function WikiList({
           const authorBadges = post.author_id ? (equippedBadgesByUser[post.author_id] ?? []) : []
           const isPostUnlocked = isUnlocked || unlockedIds.has(post.id) ||
             currentUser?.id === post.author_id || isAdmin
-          // ✅ likes_count가 undefined면 0으로 fallback
           const likesCount = post.likes_count ?? 0
 
           return (
             <React.Fragment key={post.id}>
               <div onClick={() => handlePostClick(post)}
                 style={{ background: '#fff', border: '1px solid #e5e8eb', borderRadius: '16px',
-                  padding: '18px', cursor: isPostUnlocked ? 'pointer' : 'default',
-                  transition: 'all .15s' }}
+                  padding: '18px', cursor: isPostUnlocked ? 'pointer' : 'default', transition: 'all .15s' }}
                 onMouseEnter={e => { if (isPostUnlocked) { e.currentTarget.style.borderColor = '#3182f6'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(49,130,246,0.08)' }}}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e8eb'; e.currentTarget.style.boxShadow = 'none' }}>
 
@@ -243,8 +240,7 @@ export default function WikiList({
 
                 <div style={{ position: 'relative', marginBottom: isPostUnlocked ? '14px' : '10px' }}>
                   <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.7,
-                    display: '-webkit-box',
-                    WebkitLineClamp: isPostUnlocked ? 3 : 2,
+                    display: '-webkit-box', WebkitLineClamp: isPostUnlocked ? 3 : 2,
                     WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {post.content}
                   </div>

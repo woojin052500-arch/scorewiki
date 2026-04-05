@@ -28,7 +28,8 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const [replyText, setReplyText] = useState('')
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [isAdmin, setIsAdmin] = useState(false)
-  const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
+  const [liked, setLiked] = useState(false)
+  const [likesCount, setLikesCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [editMode, setEditMode] = useState(false)
   const [editSchool, setEditSchool] = useState('')
@@ -37,9 +38,9 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const [isPostUnlocked, setIsPostUnlocked] = useState(false)
   const [myPoints, setMyPoints] = useState(0)
   const [unlocking, setUnlocking] = useState(false)
+  const [likeLoading, setLikeLoading] = useState(false)
   const [equippedBadgesByUser, setEquippedBadgesByUser] = useState<Record<string, string[]>>({})
 
-  // ✅ 모든 useEffect를 조건문/return 전에 선언
   useEffect(() => {
     const init = async () => {
       const { data: { user } } = await supabase.auth.getUser()
@@ -47,14 +48,16 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       const adminStatus = await getIsAdmin()
       setIsAdmin(adminStatus)
 
+      // ✅ wiki_posts_with_likes 뷰에서 조회 (likes_count가 DB 집계값)
       const { data } = await supabase
-        .from('wiki_posts')
+        .from('wiki_posts_with_likes')
         .select('*, author_profile:profiles!author_id(total_likes, is_special, is_pioneer)')
         .eq('id', params.id)
         .single()
 
       if (!data) { router.push('/wiki'); return }
       setPost(data)
+      setLikesCount(data.likes_count ?? 0)
       setEditSchool(data.school_name)
       setEditCategory(data.category)
       setEditContent(data.content)
@@ -64,11 +67,8 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
         setIsPostUnlocked(true)
       } else if (user) {
         const { data: unlock } = await supabase
-          .from('post_unlocks')
-          .select('id')
-          .eq('user_id', user.id)
-          .eq('post_id', params.id)
-          .maybeSingle()
+          .from('post_unlocks').select('id')
+          .eq('user_id', user.id).eq('post_id', params.id).maybeSingle()
         setIsPostUnlocked(!!unlock)
 
         const { data: profile } = await supabase
@@ -76,10 +76,12 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
         setMyPoints(profile?.points ?? 0)
       }
 
+      // ✅ 좋아요 여부: post_likes 테이블에서 직접 확인
       if (user) {
-        const { data: likes } = await supabase
-          .from('post_likes').select('post_id').eq('user_id', user.id)
-        if (likes) setLikedIds(new Set(likes.map((l: any) => l.post_id)))
+        const { data: likeRow } = await supabase
+          .from('post_likes').select('id')
+          .eq('user_id', user.id).eq('post_id', params.id).maybeSingle()
+        setLiked(!!likeRow)
       }
 
       fetchComments()
@@ -88,54 +90,42 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     init()
   }, [params.id])
 
-  // ✅ post.author_id useEffect도 조건문 전에 선언
   useEffect(() => {
     if (!post?.author_id) return
-    const loadPostAuthorBadges = async () => {
+    const loadAuthorBadges = async () => {
       const { data: badgeRows } = await supabase
-        .from('user_badges')
-        .select('user_id, badge_id, equipped_slot')
-        .eq('user_id', post.author_id)
-        .not('equipped_slot', 'is', null)
-        .order('equipped_slot')
+        .from('user_badges').select('user_id, badge_id, equipped_slot')
+        .eq('user_id', post.author_id).not('equipped_slot', 'is', null).order('equipped_slot')
       const badges = (badgeRows ?? []).map((row: any) => row.badge_id)
       setEquippedBadgesByUser(prev => ({ ...prev, [post.author_id]: badges }))
     }
-    void loadPostAuthorBadges()
+    void loadAuthorBadges()
   }, [post?.author_id])
 
   const fetchComments = async () => {
     const { data } = await supabase
       .from('comments')
       .select('*, profiles(nickname, role, total_likes, is_pioneer)')
-      .eq('post_id', params.id)
-      .is('parent_id', null)
+      .eq('post_id', params.id).is('parent_id', null)
       .order('created_at', { ascending: true })
     if (data) {
       const withReplies = await Promise.all(data.map(async (c: Comment) => {
         const { data: replies } = await supabase
           .from('comments')
           .select('*, profiles(nickname, role, total_likes, is_pioneer)')
-          .eq('parent_id', c.id)
-          .order('created_at', { ascending: true })
+          .eq('parent_id', c.id).order('created_at', { ascending: true })
         return { ...c, replies: replies || [] }
       }))
       setComments(withReplies)
 
       const userIds = Array.from(new Set(
-        withReplies.flatMap(comment => [
-          comment.author_id,
-          ...(comment.replies ?? []).map(reply => reply.author_id),
-        ]).filter(Boolean)
+        withReplies.flatMap(c => [c.author_id, ...(c.replies ?? []).map((r: any) => r.author_id)]).filter(Boolean)
       )) as string[]
 
       if (userIds.length > 0) {
         const { data: badgeRows } = await supabase
-          .from('user_badges')
-          .select('user_id, badge_id, equipped_slot')
-          .in('user_id', userIds)
-          .not('equipped_slot', 'is', null)
-          .order('equipped_slot')
+          .from('user_badges').select('user_id, badge_id, equipped_slot')
+          .in('user_id', userIds).not('equipped_slot', 'is', null).order('equipped_slot')
         const badgeMap: Record<string, string[]> = {}
         ;(badgeRows ?? []).forEach((row: any) => {
           badgeMap[row.user_id] ??= []
@@ -167,14 +157,22 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     setMyPoints(prev => prev - UNLOCK_COST)
   }
 
+  // ✅ 좋아요: DB 함수 호출 → 결과값(count)으로 상태 업데이트
   const handleLike = async () => {
-    if (!currentUser || !post) return
-    if (likedIds.has(post.id)) return
-    setLikedIds(prev => new Set(prev).add(post.id))
-    const newCount = post.likes_count + 1
-    setPost((prev: any) => prev ? { ...prev, likes_count: newCount } : null)
-    await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id })
-    await supabase.from('wiki_posts').update({ likes_count: newCount }).eq('id', post.id)
+    if (!currentUser || !post || likeLoading) return
+    setLikeLoading(true)
+
+    const { data, error } = await supabase.rpc('toggle_post_like', {
+      p_user_id: currentUser.id,
+      p_post_id: Number(params.id),
+    })
+
+    setLikeLoading(false)
+    if (error) { console.error('like error:', error); return }
+
+    const result = data as { liked: boolean; count: number }
+    setLiked(result.liked)
+    setLikesCount(result.count) // ✅ DB 집계값으로 업데이트
   }
 
   const handleDelete = async () => {
@@ -260,8 +258,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
             <div style={{ width: '16px', height: '16px', borderRadius: '50%',
               background: COLORS[c.id % COLORS.length], color: '#fff',
               fontSize: '8px', fontWeight: 700,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexShrink: 0 }}>
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               {nick[0].toUpperCase()}
             </div>
             <UserNickname nickname={nick} badges={commentBadges} size="sm" />
@@ -298,7 +295,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     )
   }
 
-  // ✅ early return은 모든 hook 선언 이후에만
   if (loading) return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', display: 'flex',
       alignItems: 'center', justifyContent: 'center' }}>
@@ -309,14 +305,12 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   if (!post) return null
 
   const isOwner = currentUser?.id === post.author_id
-  const isLiked = likedIds.has(post.id)
   const authorBadges = post.author_id ? (equippedBadgesByUser[post.author_id] ?? []) : []
 
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6',
       fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
-      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '12px',
         position: 'sticky', top: 0, zIndex: 50 }}>
@@ -343,8 +337,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       </nav>
 
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px' }}>
-
-        {/* 게시글 카드 */}
         <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
           marginBottom: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
 
@@ -383,9 +375,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                     <div style={{ fontSize: '12px', color: '#3b82f6', marginBottom: '16px' }}>
                       보유 <span style={{ fontWeight: 700 }}>{myPoints}P</span> ·
                       열람 비용 <span style={{ fontWeight: 700 }}>{UNLOCK_COST}P</span>
-                      {myPoints < UNLOCK_COST && (
-                        <span style={{ color: '#f04452', marginLeft: '6px' }}>(포인트 부족)</span>
-                      )}
+                      {myPoints < UNLOCK_COST && <span style={{ color: '#f04452', marginLeft: '6px' }}>(포인트 부족)</span>}
                     </div>
                     <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
                       <button onClick={handleUnlock} disabled={unlocking}
@@ -424,40 +414,39 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                 )}
               </div>
             </div>
+          ) : editMode ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input value={editSchool} onChange={e => setEditSchool(e.target.value)}
+                  placeholder="학교명" style={{ ...inputStyle, flex: 1 }} />
+                <select value={editCategory} onChange={e => setEditCategory(e.target.value)}
+                  style={{ ...inputStyle, width: '100px' }}>
+                  {['면접','내신','팁','잡담','합격후기','학교자랑','오늘의질문'].map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <textarea value={editContent} onChange={e => setEditContent(e.target.value)}
+                rows={8} style={{ ...inputStyle, resize: 'none', lineHeight: 1.7 }} />
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button onClick={handleSaveEdit}
+                  style={{ flex: 1, height: '44px', background: '#3182f6', color: '#fff',
+                    border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 700,
+                    cursor: 'pointer', fontFamily: 'inherit' }}>저장</button>
+                <button onClick={() => setEditMode(false)}
+                  style={{ flex: 1, height: '44px', background: '#f2f4f6', color: '#4e5968',
+                    border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 600,
+                    cursor: 'pointer', fontFamily: 'inherit' }}>취소</button>
+              </div>
+            </div>
           ) : (
-            editMode ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input value={editSchool} onChange={e => setEditSchool(e.target.value)}
-                    placeholder="학교명" style={{ ...inputStyle, flex: 1 }} />
-                  <select value={editCategory} onChange={e => setEditCategory(e.target.value)}
-                    style={{ ...inputStyle, width: '100px' }}>
-                    {['면접','내신','팁','잡담','합격후기','학교자랑','오늘의질문'].map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <textarea value={editContent} onChange={e => setEditContent(e.target.value)}
-                  rows={8} style={{ ...inputStyle, resize: 'none', lineHeight: 1.7 }} />
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={handleSaveEdit}
-                    style={{ flex: 1, height: '44px', background: '#3182f6', color: '#fff',
-                      border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 700,
-                      cursor: 'pointer', fontFamily: 'inherit' }}>저장</button>
-                  <button onClick={() => setEditMode(false)}
-                    style={{ flex: 1, height: '44px', background: '#f2f4f6', color: '#4e5968',
-                      border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 600,
-                      cursor: 'pointer', fontFamily: 'inherit' }}>취소</button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9,
-                whiteSpace: 'pre-wrap', marginBottom: '20px' }}>
-                {post.content}
-              </div>
-            )
+            <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9,
+              whiteSpace: 'pre-wrap', marginBottom: '20px' }}>
+              {post.content}
+            </div>
           )}
 
+          {/* 작성자 + 좋아요 */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             paddingTop: '16px', borderTop: '1px solid #f2f4f6',
             marginTop: isPostUnlocked ? 0 : '16px' }}>
@@ -478,14 +467,16 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                 </div>
               </div>
             </div>
-            <button onClick={handleLike}
+
+            {/* ✅ DB 집계값 표시 */}
+            <button onClick={handleLike} disabled={likeLoading}
               style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '38px',
                 padding: '0 16px', borderRadius: '10px',
-                border: `1.5px solid ${isLiked ? '#f04452' : '#e5e8eb'}`,
-                background: isLiked ? '#fff0f1' : '#fff',
-                color: isLiked ? '#f04452' : '#8b95a1', fontSize: '13px', fontWeight: 700,
-                cursor: isLiked ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-              {isLiked ? '♥' : '♡'} {post.likes_count}
+                border: `1.5px solid ${liked ? '#f04452' : '#e5e8eb'}`,
+                background: liked ? '#fff0f1' : '#fff',
+                color: liked ? '#f04452' : '#8b95a1', fontSize: '13px', fontWeight: 700,
+                cursor: likeLoading ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>
+              {liked ? '♥' : '♡'} {likesCount}
             </button>
           </div>
         </div>

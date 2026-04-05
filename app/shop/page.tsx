@@ -55,17 +55,17 @@ export default function ShopPage() {
     })
   }, [])
 
-  const msg = (m: string, ok: boolean) => {
-    setToast({ msg: m, ok })
+  const showMsg = (msg: string, ok: boolean) => {
+    setToast({ msg, ok })
     setTimeout(() => setToast(null), 3000)
   }
 
   const handleBuy = async (item: typeof ITEMS[0]) => {
     if (!user) { router.push('/wiki'); return }
-    if (item.action === 'soon') { msg('준비 중이에요.', false); return }
+    if (item.action === 'soon') { showMsg('준비 중이에요.', false); return }
     if (item.action === 'interview') { router.push('/shop/interview'); return }
     if (myPoints < item.price) {
-      msg(`포인트 부족 (${myPoints}P / 필요 ${item.price}P)`, false); return
+      showMsg(`포인트 부족 (${myPoints}P / 필요 ${item.price}P)`, false); return
     }
     setBusy(item.id)
     const res = await fetch('/api/shop/download', {
@@ -75,7 +75,8 @@ export default function ShopPage() {
     })
     if (!res.ok) {
       const e = await res.json()
-      msg(e.message ?? '오류', false); setBusy(null); return
+      showMsg(e.message ?? '오류가 발생했어요.', false)
+      setBusy(null); return
     }
     const blob = await res.blob()
     const url = URL.createObjectURL(blob)
@@ -83,7 +84,7 @@ export default function ShopPage() {
     a.href = url; a.download = 'scorewiki_wrong_note.pdf'; a.click()
     URL.revokeObjectURL(url)
     setMyPoints(p => p - item.price)
-    msg('다운로드 완료! 📒', true)
+    showMsg('다운로드 완료! 인쇄해서 사용하세요 📒', true)
     setBusy(null)
   }
 
@@ -91,7 +92,6 @@ export default function ShopPage() {
     <div style={{ minHeight: '100vh', background: '#f8fafc',
       fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
-      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '10px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
@@ -127,10 +127,10 @@ export default function ShopPage() {
         <div style={{ background: 'linear-gradient(135deg, #1e3a5f, #1e40af)',
           borderRadius: '16px', padding: '20px', marginBottom: '16px', color: '#fff' }}>
           <div style={{ fontSize: '20px', fontWeight: 900, marginBottom: '4px' }}>
-            학습 도구 상점
+            🛒 학습 도구 상점
           </div>
-          <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)', lineHeight: 1.7 }}>
-            포인트로 입시 도구를 구매하세요
+          <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.65)', lineHeight: 1.7 }}>
+            포인트로 입시에 도움이 되는 도구를 구매하세요
           </div>
           <div style={{ marginTop: '10px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {['출석 +10P', '글 등록 +25P', '가입 +100P'].map(t => (
@@ -148,7 +148,7 @@ export default function ShopPage() {
               background: '#fff', border: '1px solid #bfdbfe', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>포인트 충전</div>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e40af' }}>포인트 충전하기</div>
               <div style={{ fontSize: '11px', color: '#8b95a1' }}>현재 {myPoints}P</div>
             </div>
             <div style={{ fontSize: '12px', fontWeight: 700, color: '#3182f6',
@@ -161,17 +161,19 @@ export default function ShopPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {ITEMS.map(item => {
             const isBusy = busy === item.id
-            const canBuy = !!user && myPoints >= item.price && item.action !== 'soon'
+            const disabled = !user || myPoints < item.price || item.action === 'soon' || isBusy
             return (
               <div key={item.id}
                 style={{ background: '#fff', borderRadius: '14px', padding: '16px',
                   border: '1px solid #e5e8eb' }}>
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                  <div style={{ fontSize: '32px', lineHeight: 1, flexShrink: 0 }}>{item.emoji}</div>
+                  <div style={{ fontSize: '32px', lineHeight: 1, flexShrink: 0 }}>
+                    {item.emoji}
+                  </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px',
                       marginBottom: '4px' }}>
-                      <span style={{ fontSize: '14px', fontWeight: 800, color: '#191f28' }}>
+                      <span style={{ fontSize: '15px', fontWeight: 800, color: '#191f28' }}>
                         {item.title}
                       </span>
                       <span style={{ fontSize: '9px', fontWeight: 800,
@@ -181,19 +183,19 @@ export default function ShopPage() {
                       </span>
                     </div>
                     <div style={{ fontSize: '12px', color: '#8b95a1', lineHeight: 1.6,
-                      whiteSpace: 'pre-line' }}>
+                      whiteSpace: 'pre-line', marginBottom: '12px' }}>
                       {item.desc}
                     </div>
-                    <div style={{ marginTop: '12px', display: 'flex',
-                      alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center',
+                      justifyContent: 'space-between' }}>
                       <span style={{ fontSize: '18px', fontWeight: 900, color: '#3182f6' }}>
                         {item.price.toLocaleString()}P
                       </span>
-                      <button onClick={() => handleBuy(item)} disabled={isBusy}
+                      <button onClick={() => handleBuy(item)}
+                        disabled={isBusy || item.action === 'soon'}
                         style={{ height: '36px', padding: '0 16px', borderRadius: '8px',
                           border: 'none', fontSize: '13px', fontWeight: 800,
-                          cursor: isBusy || item.action === 'soon' ? 'not-allowed' : 'pointer',
-                          fontFamily: 'inherit',
+                          cursor: disabled ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
                           background: item.action === 'soon' ? '#f2f4f6'
                             : !user || myPoints < item.price ? '#f2f4f6'
                             : '#191f28',
@@ -212,6 +214,27 @@ export default function ShopPage() {
               </div>
             )
           })}
+        </div>
+
+        {/* 포인트 적립 안내 */}
+        <div style={{ marginTop: '20px', borderRadius: '12px', padding: '16px',
+          background: '#fff', border: '1px solid #e5e8eb' }}>
+          <div style={{ fontSize: '12px', fontWeight: 800, color: '#191f28', marginBottom: '10px' }}>
+            💡 포인트 무료로 모으는 방법
+          </div>
+          {[
+            ['📅', '매일 출석 체크', '+10P'],
+            ['✍️', '족보 게시글 등록', '+25P'],
+            ['🎁', '신규 가입 보너스', '+100P'],
+            ['🏆', '챌린지 우승', '+상금 포인트'],
+          ].map(([icon, label, pt]) => (
+            <div key={label as string}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '8px 0', borderBottom: '1px solid #f2f4f6', fontSize: '13px' }}>
+              <span style={{ color: '#4e5968' }}>{icon} {label}</span>
+              <span style={{ fontWeight: 700, color: '#059669' }}>{pt}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>

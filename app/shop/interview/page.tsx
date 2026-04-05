@@ -37,23 +37,17 @@ export default function InterviewPage() {
       setError(`포인트 부족 (보유 ${myPoints}P / 필요 ${PRICE}P)`); return
     }
     if (!confirm(`${PRICE}P를 사용해서 면접 질문을 생성할까요?`)) return
-
-    setLoading(true)
-    setQuestions([])
-
+    setLoading(true); setQuestions([])
     const res = await fetch('/api/shop/interview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId: user.id, essay, school }),
     })
-
     setLoading(false)
-
     if (!res.ok) {
       const e = await res.json()
       setError(e.message ?? '오류가 발생했어요.'); return
     }
-
     const data = await res.json()
     setQuestions(data.questions)
     setMyPoints(p => p - PRICE)
@@ -70,7 +64,6 @@ export default function InterviewPage() {
     <div style={{ minHeight: '100vh', background: '#f8fafc',
       fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif" }}>
 
-      {/* NAV */}
       <nav style={{ background: '#fff', borderBottom: '1px solid #e5e8eb', height: '56px',
         display: 'flex', alignItems: 'center', padding: '0 16px', gap: '10px',
         position: 'sticky', top: `${BANNER_HEIGHT}px`, zIndex: 50 }}>
@@ -91,10 +84,8 @@ export default function InterviewPage() {
       </nav>
 
       <div style={{ padding: '16px 14px 60px' }}>
-
         {questions.length === 0 ? (
           <>
-            {/* 헤더 */}
             <div style={{ background: 'linear-gradient(135deg, #4c1d95, #6d28d9)',
               borderRadius: '16px', padding: '20px', marginBottom: '16px', color: '#fff' }}>
               <div style={{ fontSize: '20px', fontWeight: 900, marginBottom: '4px' }}>
@@ -111,7 +102,6 @@ export default function InterviewPage() {
               </div>
             </div>
 
-            {/* 지원 학교 */}
             <div style={{ marginBottom: '12px' }}>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28',
                 marginBottom: '6px' }}>지원 학교 (선택)</div>
@@ -123,7 +113,6 @@ export default function InterviewPage() {
                   outline: 'none', background: '#fff' }} />
             </div>
 
-            {/* 자소서 */}
             <div style={{ marginBottom: '14px' }}>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28',
                 marginBottom: '6px' }}>
@@ -154,19 +143,18 @@ export default function InterviewPage() {
                 color: loading ? '#8b95a1' : '#fff', fontSize: '15px', fontWeight: 800,
                 cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
                 boxShadow: loading ? 'none' : '0 4px 16px rgba(109,40,217,0.3)' }}>
-              {loading ? '🤖 AI가 질문 생성 중...' : `🎤 질문 생성 (${PRICE.toLocaleString()}P)`}
+              {loading ? '🤖 AI가 질문 생성 중...' : `🎤 질문 생성하기 (${PRICE.toLocaleString()}P)`}
             </button>
 
             <div style={{ marginTop: '10px', fontSize: '11px', color: '#8b95a1',
-              textAlign: 'center' }}>
-              생성 후 결과를 꼭 복사해 두세요 · 포인트는 생성 시 차감됩니다
+              textAlign: 'center', lineHeight: 1.7 }}>
+              결과를 꼭 복사해 두세요 · 포인트는 생성 시 차감됩니다
             </div>
           </>
         ) : (
           <>
-            {/* 성공 배너 */}
             <div style={{ background: '#f0fdf4', borderRadius: '12px',
-              padding: '12px 14px', border: '1px solid #86efac', marginBottom: '16px',
+              padding: '12px 14px', border: '1px solid #86efac', marginBottom: '14px',
               display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span style={{ fontSize: '20px' }}>✅</span>
               <div>
@@ -179,9 +167,8 @@ export default function InterviewPage() {
               </div>
             </div>
 
-            {/* 질문 목록 */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px',
-              marginBottom: '16px' }}>
+              marginBottom: '14px' }}>
               {questions.map((q, i) => (
                 <div key={i} style={{ background: '#fff', borderRadius: '12px',
                   padding: '14px', border: '1px solid #e5e8eb' }}>
@@ -209,7 +196,6 @@ export default function InterviewPage() {
               ))}
             </div>
 
-            {/* 버튼 */}
             <div style={{ display: 'flex', gap: '8px' }}>
               <button onClick={copyAll}
                 style={{ flex: 1, height: '46px', borderRadius: '10px',

@@ -1,6 +1,3 @@
-// components/BannedGuard.tsx
-// 앱 최상단에서 is_banned 체크 후 차단 화면 표시
-
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
@@ -17,14 +14,11 @@ export default function BannedGuard({ children }: { children: React.ReactNode })
       const { data: profile } = await supabase
         .from('profiles').select('is_banned').eq('id', user.id).single()
 
-      if (profile?.is_banned) {
-        setIsBanned(true)
-      }
+      setIsBanned(!!profile?.is_banned)
       setChecked(true)
     }
     check()
 
-    // 로그인/로그아웃 시 재체크
     const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
       check()
     })
@@ -48,8 +42,7 @@ export default function BannedGuard({ children }: { children: React.ReactNode })
           marginBottom: '10px', letterSpacing: '-0.3px' }}>
           서비스 이용이 중지되었습니다
         </div>
-        <div style={{ fontSize: '14px', color: '#8b95a1', lineHeight: 1.8,
-          marginBottom: '24px' }}>
+        <div style={{ fontSize: '14px', color: '#8b95a1', lineHeight: 1.8, marginBottom: '24px' }}>
           운영 정책 위반으로 인해<br/>
           서비스 사용이 일시 중지되었습니다.<br/>
           문의사항은 아래 이메일로 연락해주세요.
@@ -62,7 +55,10 @@ export default function BannedGuard({ children }: { children: React.ReactNode })
           ✉️ woojin052501@gmail.com
         </a>
         <div style={{ marginTop: '16px' }}>
-          <button onClick={() => supabase.auth.signOut()}
+          <button onClick={async () => {
+            await supabase.auth.signOut()
+            window.location.href = '/wiki'
+          }}
             style={{ fontSize: '12px', color: '#8b95a1', background: 'none',
               border: 'none', cursor: 'pointer', fontFamily: 'inherit',
               textDecoration: 'underline' }}>

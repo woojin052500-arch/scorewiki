@@ -39,6 +39,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const [unlocking, setUnlocking] = useState(false)
   const [equippedBadgesByUser, setEquippedBadgesByUser] = useState<Record<string, string[]>>({})
 
+  // ✅ 모든 useEffect를 조건문/return 전에 선언
   useEffect(() => {
     const init = async () => {
       const { data: { user } } = await supabase.auth.getUser()
@@ -87,6 +88,22 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     init()
   }, [params.id])
 
+  // ✅ post.author_id useEffect도 조건문 전에 선언
+  useEffect(() => {
+    if (!post?.author_id) return
+    const loadPostAuthorBadges = async () => {
+      const { data: badgeRows } = await supabase
+        .from('user_badges')
+        .select('user_id, badge_id, equipped_slot')
+        .eq('user_id', post.author_id)
+        .not('equipped_slot', 'is', null)
+        .order('equipped_slot')
+      const badges = (badgeRows ?? []).map((row: any) => row.badge_id)
+      setEquippedBadgesByUser(prev => ({ ...prev, [post.author_id]: badges }))
+    }
+    void loadPostAuthorBadges()
+  }, [post?.author_id])
+
   const fetchComments = async () => {
     const { data } = await supabase
       .from('comments')
@@ -119,7 +136,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
           .in('user_id', userIds)
           .not('equipped_slot', 'is', null)
           .order('equipped_slot')
-
         const badgeMap: Record<string, string[]> = {}
         ;(badgeRows ?? []).forEach((row: any) => {
           badgeMap[row.user_id] ??= []
@@ -139,7 +155,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       return
     }
     if (!confirm(`${UNLOCK_COST}P를 사용해 이 게시글을 열람할까요? (보유: ${myPoints}P)`)) return
-
     setUnlocking(true)
     const { error } = await supabase.rpc('unlock_post', {
       p_user_id: currentUser.id,
@@ -147,7 +162,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       p_cost: UNLOCK_COST
     })
     setUnlocking(false)
-
     if (error) { alert('오류: ' + error.message); return }
     setIsPostUnlocked(true)
     setMyPoints(prev => prev - UNLOCK_COST)
@@ -284,6 +298,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     )
   }
 
+  // ✅ early return은 모든 hook 선언 이후에만
   if (loading) return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6', display: 'flex',
       alignItems: 'center', justifyContent: 'center' }}>
@@ -296,22 +311,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const isOwner = currentUser?.id === post.author_id
   const isLiked = likedIds.has(post.id)
   const authorBadges = post.author_id ? (equippedBadgesByUser[post.author_id] ?? []) : []
-
-  useEffect(() => {
-    const loadPostAuthorBadges = async () => {
-      if (!post?.author_id) return
-      const { data: badgeRows } = await supabase
-        .from('user_badges')
-        .select('user_id, badge_id, equipped_slot')
-        .eq('user_id', post.author_id)
-        .not('equipped_slot', 'is', null)
-        .order('equipped_slot')
-
-      const badges = (badgeRows ?? []).map((row: any) => row.badge_id)
-      setEquippedBadgesByUser(prev => ({ ...prev, [post.author_id]: badges }))
-    }
-    void loadPostAuthorBadges()
-  }, [post?.author_id])
 
   return (
     <div style={{ minHeight: '100vh', background: '#f2f4f6',
@@ -360,31 +359,25 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
             </span>
           </div>
 
-          {/* 잠금 상태 */}
           {!isPostUnlocked ? (
             <div>
-              {/* 미리보기 */}
               <div style={{ position: 'relative', marginBottom: '16px' }}>
                 <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9,
                   whiteSpace: 'pre-wrap', display: '-webkit-box',
                   WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {post.content}
                 </div>
-                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0,
-                  height: '48px',
+                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '48px',
                   background: 'linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1))',
                   pointerEvents: 'none' }} />
               </div>
-
-              {/* 잠금 CTA */}
               <div style={{ borderRadius: '16px', padding: '20px', textAlign: 'center',
                 background: currentUser ? '#f0f7ff' : 'linear-gradient(135deg, #f0fdf4, #ecfdf5)',
                 border: `1px solid ${currentUser ? '#bfdbfe' : '#86efac'}` }}>
                 {currentUser ? (
                   <>
                     <div style={{ fontSize: '20px', marginBottom: '8px' }}>🔒</div>
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#1e40af',
-                      marginBottom: '4px' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#1e40af', marginBottom: '4px' }}>
                       포인트로 전체 내용 열람하기
                     </div>
                     <div style={{ fontSize: '12px', color: '#3b82f6', marginBottom: '16px' }}>
@@ -402,8 +395,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                           border: 'none', fontSize: '13px', fontWeight: 700,
                           cursor: myPoints >= UNLOCK_COST && !unlocking ? 'pointer' : 'not-allowed',
                           fontFamily: 'inherit' }}>
-                        {unlocking ? '처리 중...' :
-                          myPoints >= UNLOCK_COST ? `🔓 ${UNLOCK_COST}P로 열람하기` : '포인트 부족'}
+                        {unlocking ? '처리 중...' : myPoints >= UNLOCK_COST ? `🔓 ${UNLOCK_COST}P로 열람하기` : '포인트 부족'}
                       </button>
                       {myPoints < UNLOCK_COST && (
                         <button onClick={() => router.push('/points')}
@@ -417,8 +409,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                 ) : (
                   <>
                     <div style={{ fontSize: '20px', marginBottom: '8px' }}>🎁</div>
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534',
-                      marginBottom: '4px' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '4px' }}>
                       회원가입하고 25P 무료로 받으세요!
                     </div>
                     <div style={{ fontSize: '12px', color: '#16a34a', marginBottom: '16px' }}>
@@ -467,7 +458,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
             )
           )}
 
-          {/* 작성자 + 좋아요 */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             paddingTop: '16px', borderTop: '1px solid #f2f4f6',
             marginTop: isPostUnlocked ? 0 : '16px' }}>
@@ -500,14 +490,13 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {/* 댓글 - 잠금 해제된 경우만 */}
+        {/* 댓글 */}
         {isPostUnlocked && (
           <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
             boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
             <div style={{ fontSize: '15px', fontWeight: 800, color: '#191f28', marginBottom: '16px' }}>
               댓글 {comments.length}개
             </div>
-
             {currentUser ? (
               <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
                 <input value={commentText} onChange={e => setCommentText(e.target.value)}
@@ -525,7 +514,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                 댓글을 달려면 로그인해주세요
               </div>
             )}
-
             {comments.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '24px', color: '#8b95a1', fontSize: '13px' }}>
                 첫 댓글을 남겨보세요!

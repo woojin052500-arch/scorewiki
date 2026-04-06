@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getIsAdmin } from '@/lib/supabase'
+import { fetchWithAuth } from '@/lib/fetchWithAuth'
 import VoteButtons from '@/components/VoteButtons'
 import KakaoAdFit from '@/components/KakaoAdFit'
 import UserNickname from '@/components/common/UserNickname'
@@ -78,11 +79,8 @@ export default function WikiList({
         const authorIds = Array.from(new Set(data.map((p: any) => p.author_id).filter(Boolean)))
         if (authorIds.length > 0) {
           const { data: badgeRows } = await supabase
-            .from('user_badges')
-            .select('user_id, badge_id, equipped_slot')
-            .in('user_id', authorIds)
-            .not('equipped_slot', 'is', null)
-            .order('equipped_slot')
+            .from('user_badges').select('user_id, badge_id, equipped_slot')
+            .in('user_id', authorIds).not('equipped_slot', 'is', null).order('equipped_slot')
           const badgeMap: Record<string, string[]> = {}
           ;(badgeRows ?? []).forEach((row: any) => {
             badgeMap[row.user_id] ??= []
@@ -105,20 +103,15 @@ export default function WikiList({
     const fetchLikesVotesUnlocks = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
-      const { data: likes } = await supabase
-        .from('post_likes').select('post_id').eq('user_id', user.id)
+      const { data: likes } = await supabase.from('post_likes').select('post_id').eq('user_id', user.id)
       if (likes) setLikedIds(new Set(likes.map((l: any) => l.post_id)))
-
-      const { data: votes } = await supabase
-        .from('post_votes').select('post_id, vote_type').eq('user_id', user.id)
+      const { data: votes } = await supabase.from('post_votes').select('post_id, vote_type').eq('user_id', user.id)
       if (votes) {
         const map: Record<number, 'up' | 'down'> = {}
         votes.forEach((v: any) => { map[v.post_id] = v.vote_type })
         setMyVotes(map)
       }
-
-      const { data: unlocks } = await supabase
-        .from('post_unlocks').select('post_id').eq('user_id', user.id)
+      const { data: unlocks } = await supabase.from('post_unlocks').select('post_id').eq('user_id', user.id)
       if (unlocks) setUnlockedIds(new Set(unlocks.map((u: any) => u.post_id)))
     }
     fetchLikesVotesUnlocks()
@@ -135,17 +128,13 @@ export default function WikiList({
     e.stopPropagation()
     if (!currentUser) return
     if (myPoints < UNLOCK_COST) {
-      if (confirm(`포인트가 부족해요. (보유: ${myPoints}P)\n충전 페이지로 이동할까요?`)) {
-        router.push('/points')
-      }
+      if (confirm(`포인트가 부족해요. (보유: ${myPoints}P)\n충전 페이지로 이동할까요?`)) router.push('/points')
       return
     }
-    if (!confirm(`${UNLOCK_COST}P를 사용해 이 게시글을 열람할까요? (보유: ${myPoints}P)`)) return
+    if (!confirm(`${UNLOCK_COST}P를 사용해 이 게시글을 열람할까요?`)) return
     setUnlocking(post.id)
     const { error } = await supabase.rpc('unlock_post', {
-      p_user_id: currentUser.id,
-      p_post_id: post.id,
-      p_cost: UNLOCK_COST
+      p_user_id: currentUser.id, p_post_id: post.id, p_cost: UNLOCK_COST
     })
     setUnlocking(null)
     if (error) { alert('오류: ' + error.message); return }
@@ -158,33 +147,29 @@ export default function WikiList({
     e.stopPropagation()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-
     const isLiked = likedIds.has(post.id)
-
     if (isLiked) {
-      // 좋아요 취소
       setLikedIds(prev => { const s = new Set(prev); s.delete(post.id); return s })
       setPosts(prev => prev.map(p => p.id === post.id
         ? { ...p, likes_count: Math.max(0, (p.likes_count ?? 0) - 1) } : p))
-      await supabase.from('post_likes')
-        .delete().eq('user_id', user.id).eq('post_id', post.id)
+      await supabase.from('post_likes').delete().eq('user_id', user.id).eq('post_id', post.id)
     } else {
-      // 좋아요 추가
       setLikedIds(prev => new Set(prev).add(post.id))
       setPosts(prev => prev.map(p => p.id === post.id
         ? { ...p, likes_count: (p.likes_count ?? 0) + 1 } : p))
-      await supabase.from('post_likes')
-        .insert({ post_id: post.id, user_id: user.id })
-        .select().maybeSingle()
+      await supabase.from('post_likes').insert({ post_id: post.id, user_id: user.id }).select().maybeSingle()
     }
   }
 
   const handleDeletePost = async (e: React.MouseEvent, postId: number) => {
     e.stopPropagation()
     if (!confirm('정말 삭제할까요?')) return
+    const res = await fetchWithAuth('/api/posts/delete', {
+      method: 'POST',
+      body: JSON.stringify({ postId }),
+    })
+    if (!res.ok) { const err = await res.json(); alert(err.message ?? '삭제 실패'); return }
     setPosts(prev => prev.filter(p => p.id !== postId))
-    const { error } = await supabase.from('wiki_posts').delete().eq('id', postId)
-    if (error) alert('삭제 실패: ' + error.message)
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
@@ -266,14 +251,12 @@ export default function WikiList({
                           <div style={{ fontSize: '11px', color: '#3b82f6' }}>
                             보유 <span style={{ fontWeight: 700 }}>{myPoints}P</span> ·
                             열람 비용 <span style={{ fontWeight: 700 }}>{UNLOCK_COST}P</span>
-                            {myPoints < UNLOCK_COST && (
-                              <span style={{ color: '#f04452', marginLeft: '4px' }}>(포인트 부족)</span>
-                            )}
+                            {myPoints < UNLOCK_COST && <span style={{ color: '#f04452', marginLeft: '4px' }}>(포인트 부족)</span>}
                           </div>
                         </>
                       ) : (
                         <>
-                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#166534', marginBottom: '2px' }}>
+                          <div style={{ fontSize: '12px', fontWeight: 800, color: '#166634', marginBottom: '2px' }}>
                             🎁 가입하면 100P 무료 지급!
                           </div>
                           <div style={{ fontSize: '11px', color: '#16a34a' }}>
@@ -344,20 +327,16 @@ export default function WikiList({
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}
                   onClick={e => e.stopPropagation()}>
                   <VoteButtons
-                    postId={post.id}
-                    authorId={post.author_id}
-                    upvotes={post.upvotes_count ?? 0}
-                    downvotes={post.downvotes_count ?? 0}
+                    postId={post.id} authorId={post.author_id}
+                    upvotes={post.upvotes_count ?? 0} downvotes={post.downvotes_count ?? 0}
                     myVote={myVotes[post.id] ?? null}
                   />
                 </div>
               </div>
 
               {(index + 1) % 5 === 0 && index !== posts.length - 1 && (
-                <div style={{ borderRadius: '16px', overflow: 'hidden',
-                  background: '#fff', border: '1px solid #f2f4f6' }}>
-                  <div style={{ fontSize: '10px', color: '#c7cdd4',
-                    textAlign: 'center', paddingTop: '8px' }}>광고</div>
+                <div style={{ borderRadius: '16px', overflow: 'hidden', background: '#fff', border: '1px solid #f2f4f6' }}>
+                  <div style={{ fontSize: '10px', color: '#c7cdd4', textAlign: 'center', paddingTop: '8px' }}>광고</div>
                   <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
                 </div>
               )}
@@ -367,21 +346,18 @@ export default function WikiList({
       </div>
 
       {totalPages > 1 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',
-          gap: '6px', marginTop: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '20px' }}>
           <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
             style={{ width: '32px', height: '32px', border: '1px solid #e5e8eb',
-              background: page === 1 ? '#f2f4f6' : '#fff', borderRadius: '8px',
-              fontSize: '14px', cursor: page === 1 ? 'not-allowed' : 'pointer',
-              color: page === 1 ? '#c7cdd4' : '#4e5968',
+              background: page === 1 ? '#f2f4f6' : '#fff', borderRadius: '8px', fontSize: '14px',
+              cursor: page === 1 ? 'not-allowed' : 'pointer', color: page === 1 ? '#c7cdd4' : '#4e5968',
               display: 'flex', alignItems: 'center', justifyContent: 'center' }}>‹</button>
 
           {Array.from({ length: totalPages }, (_, i) => i + 1)
             .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
             .reduce((acc: (number | string)[], p, idx, arr) => {
               if (idx > 0 && (p as number) - (arr[idx - 1] as number) > 1) acc.push('...')
-              acc.push(p)
-              return acc
+              acc.push(p); return acc
             }, [])
             .map((p, idx) => (
               p === '...'
@@ -390,16 +366,15 @@ export default function WikiList({
                     style={{ width: '32px', height: '32px', border: '1px solid #e5e8eb',
                       background: page === p ? '#3182f6' : '#fff', borderRadius: '8px',
                       fontSize: '13px', fontWeight: page === p ? 700 : 400,
-                      cursor: 'pointer', color: page === p ? '#fff' : '#4e5968',
-                      fontFamily: 'inherit' }}>
+                      cursor: 'pointer', color: page === p ? '#fff' : '#4e5968', fontFamily: 'inherit' }}>
                     {p}
                   </button>
             ))}
 
           <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
             style={{ width: '32px', height: '32px', border: '1px solid #e5e8eb',
-              background: page === totalPages ? '#f2f4f6' : '#fff', borderRadius: '8px',
-              fontSize: '14px', cursor: page === totalPages ? 'not-allowed' : 'pointer',
+              background: page === totalPages ? '#f2f4f6' : '#fff', borderRadius: '8px', fontSize: '14px',
+              cursor: page === totalPages ? 'not-allowed' : 'pointer',
               color: page === totalPages ? '#c7cdd4' : '#4e5968',
               display: 'flex', alignItems: 'center', justifyContent: 'center' }}>›</button>
         </div>

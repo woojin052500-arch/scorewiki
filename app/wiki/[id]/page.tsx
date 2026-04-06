@@ -1,6 +1,7 @@
 'use client'
 import React, { useEffect, useState } from 'react'
 import { supabase, getIsAdmin } from '@/lib/supabase'
+import { fetchWithAuth } from '@/lib/fetchWithAuth'
 import { useRouter } from 'next/navigation'
 import UserNickname from '@/components/common/UserNickname'
 
@@ -48,12 +49,10 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       const adminStatus = await getIsAdmin()
       setIsAdmin(adminStatus)
 
-      // ✅ wiki_posts_with_likes 뷰에서 조회 (likes_count가 DB 집계값)
       const { data } = await supabase
         .from('wiki_posts_with_likes')
         .select('*, author_profile:profiles!author_id(total_likes, is_special, is_pioneer)')
-        .eq('id', params.id)
-        .single()
+        .eq('id', params.id).single()
 
       if (!data) { router.push('/wiki'); return }
       setPost(data)
@@ -70,13 +69,11 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
           .from('post_unlocks').select('id')
           .eq('user_id', user.id).eq('post_id', params.id).maybeSingle()
         setIsPostUnlocked(!!unlock)
-
         const { data: profile } = await supabase
           .from('profiles').select('points').eq('id', user.id).single()
         setMyPoints(profile?.points ?? 0)
       }
 
-      // ✅ 좋아요 여부: post_likes 테이블에서 직접 확인
       if (user) {
         const { data: likeRow } = await supabase
           .from('post_likes').select('id')
@@ -111,8 +108,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     if (data) {
       const withReplies = await Promise.all(data.map(async (c: Comment) => {
         const { data: replies } = await supabase
-          .from('comments')
-          .select('*, profiles(nickname, role, total_likes, is_pioneer)')
+          .from('comments').select('*, profiles(nickname, role, total_likes, is_pioneer)')
           .eq('parent_id', c.id).order('created_at', { ascending: true })
         return { ...c, replies: replies || [] }
       }))
@@ -139,17 +135,13 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const handleUnlock = async () => {
     if (!currentUser) { router.push('/wiki'); return }
     if (myPoints < UNLOCK_COST) {
-      if (confirm(`포인트가 부족해요. (보유: ${myPoints}P)\n충전 페이지로 이동할까요?`)) {
-        router.push('/points')
-      }
+      if (confirm(`포인트가 부족해요. (보유: ${myPoints}P)\n충전 페이지로 이동할까요?`)) router.push('/points')
       return
     }
-    if (!confirm(`${UNLOCK_COST}P를 사용해 이 게시글을 열람할까요? (보유: ${myPoints}P)`)) return
+    if (!confirm(`${UNLOCK_COST}P를 사용해 열람할까요? (보유: ${myPoints}P)`)) return
     setUnlocking(true)
     const { error } = await supabase.rpc('unlock_post', {
-      p_user_id: currentUser.id,
-      p_post_id: Number(params.id),
-      p_cost: UNLOCK_COST
+      p_user_id: currentUser.id, p_post_id: Number(params.id), p_cost: UNLOCK_COST
     })
     setUnlocking(false)
     if (error) { alert('오류: ' + error.message); return }
@@ -157,27 +149,26 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
     setMyPoints(prev => prev - UNLOCK_COST)
   }
 
-  // ✅ 좋아요: DB 함수 호출 → 결과값(count)으로 상태 업데이트
   const handleLike = async () => {
     if (!currentUser || !post || likeLoading) return
     setLikeLoading(true)
-
-    const { data, error } = await supabase.rpc('toggle_post_like', {
-      p_user_id: currentUser.id,
-      p_post_id: Number(params.id),
-    })
-
+    if (liked) {
+      setLiked(false); setLikesCount(c => Math.max(0, c - 1))
+      await supabase.from('post_likes').delete().eq('user_id', currentUser.id).eq('post_id', post.id)
+    } else {
+      setLiked(true); setLikesCount(c => c + 1)
+      await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id }).select().maybeSingle()
+    }
     setLikeLoading(false)
-    if (error) { console.error('like error:', error); return }
-
-    const result = data as { liked: boolean; count: number }
-    setLiked(result.liked)
-    setLikesCount(result.count) // ✅ DB 집계값으로 업데이트
   }
 
   const handleDelete = async () => {
     if (!confirm('정말 삭제할까요?')) return
-    await supabase.from('wiki_posts').delete().eq('id', post.id)
+    const res = await fetchWithAuth('/api/posts/delete', {
+      method: 'POST',
+      body: JSON.stringify({ postId: post.id }),
+    })
+    if (!res.ok) { const err = await res.json(); alert(err.message ?? '삭제 실패'); return }
     router.push('/wiki')
   }
 
@@ -194,21 +185,17 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const handleComment = async () => {
     if (!commentText.trim() || !currentUser) return
     await supabase.from('comments').insert({
-      post_id: Number(params.id), author_id: currentUser.id,
-      parent_id: null, content: commentText.trim()
+      post_id: Number(params.id), author_id: currentUser.id, parent_id: null, content: commentText.trim()
     })
-    setCommentText('')
-    fetchComments()
+    setCommentText(''); fetchComments()
   }
 
   const handleReply = async (parentId: number) => {
     if (!replyText.trim() || !currentUser) return
     await supabase.from('comments').insert({
-      post_id: Number(params.id), author_id: currentUser.id,
-      parent_id: parentId, content: replyText.trim()
+      post_id: Number(params.id), author_id: currentUser.id, parent_id: parentId, content: replyText.trim()
     })
-    setReplyText(''); setReplyTo(null)
-    fetchComments()
+    setReplyText(''); setReplyTo(null); fetchComments()
   }
 
   const handleDeleteComment = async (commentId: number) => {
@@ -217,10 +204,10 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   }
 
   const catStyle: Record<string, { background: string; color: string }> = {
-    '면접':       { background: '#eef2ff', color: '#4f46e5' },
-    '내신':       { background: '#e8faf3', color: '#00875a' },
-    '팁':         { background: '#fff8eb', color: '#92510b' },
-    '잡담':       { background: '#f3f4f6', color: '#374151' },
+    '면접': { background: '#eef2ff', color: '#4f46e5' },
+    '내신': { background: '#e8faf3', color: '#00875a' },
+    '팁':   { background: '#fff8eb', color: '#92510b' },
+    '잡담': { background: '#f3f4f6', color: '#374151' },
     '합격후기':   { background: '#fdf2f8', color: '#9d174d' },
     '학교자랑':   { background: '#eff6ff', color: '#1d4ed8' },
     '오늘의질문': { background: '#f0fdf4', color: '#166534' },
@@ -235,8 +222,7 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const RoleBadge = ({ role }: { role?: string }) => {
     if (!role || role === 'user') return null
     return (
-      <span style={{ fontSize: '10px', fontWeight: 700, padding: '1px 6px',
-        borderRadius: '99px',
+      <span style={{ fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '99px',
         background: role === 'admin' ? '#191f28' : '#8b5cf6', color: '#fff' }}>
         {role === 'admin' ? '관리자' : '부관리자'}
       </span>
@@ -253,11 +239,9 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       <div style={{ marginLeft: depth > 0 ? '24px' : '0', marginBottom: '8px' }}>
         <div style={{ background: depth > 0 ? '#f8f9fa' : '#f2f4f6', borderRadius: '10px',
           padding: '10px 12px', borderLeft: depth > 0 ? '3px solid #3182f6' : 'none' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px',
-            marginBottom: '4px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px', flexWrap: 'wrap' }}>
             <div style={{ width: '16px', height: '16px', borderRadius: '50%',
-              background: COLORS[c.id % COLORS.length], color: '#fff',
-              fontSize: '8px', fontWeight: 700,
+              background: COLORS[c.id % COLORS.length], color: '#fff', fontSize: '8px', fontWeight: 700,
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               {nick[0].toUpperCase()}
             </div>
@@ -304,7 +288,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
 
   if (!post) return null
 
-  const isOwner = currentUser?.id === post.author_id
   const authorBadges = post.author_id ? (equippedBadgesByUser[post.author_id] ?? []) : []
 
   return (
@@ -316,22 +299,21 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
         position: 'sticky', top: 0, zIndex: 50 }}>
         <button onClick={() => router.back()}
           style={{ width: '32px', height: '32px', border: 'none', background: '#f2f4f6',
-            borderRadius: '8px', cursor: 'pointer', fontSize: '16px', display: 'flex',
-            alignItems: 'center', justifyContent: 'center' }}>←</button>
+            borderRadius: '8px', cursor: 'pointer', fontSize: '16px',
+            display: 'flex', alignItems: 'center', justifyContent: 'center' }}>←</button>
         <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.5px', flex: 1 }}>
           Score<span style={{ color: '#3182f6' }}>Wiki</span>
         </span>
         {isAdmin && !editMode && (
           <div style={{ display: 'flex', gap: '6px' }}>
             <button onClick={() => setEditMode(true)}
-              style={{ height: '32px', padding: '0 12px', background: '#f2f4f6',
-                border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
+              style={{ height: '32px', padding: '0 12px', background: '#f2f4f6', border: 'none',
+                borderRadius: '8px', fontSize: '12px', fontWeight: 600,
                 cursor: 'pointer', color: '#4e5968', fontFamily: 'inherit' }}>✏️ 수정</button>
             <button onClick={handleDelete}
               style={{ height: '32px', padding: '0 12px', background: '#fff5f5',
                 border: '1px solid #fecaca', borderRadius: '8px', fontSize: '12px',
-                fontWeight: 600, cursor: 'pointer', color: '#f04452',
-                fontFamily: 'inherit' }}>🗑 삭제</button>
+                fontWeight: 600, cursor: 'pointer', color: '#f04452', fontFamily: 'inherit' }}>🗑 삭제</button>
           </div>
         )}
       </nav>
@@ -354,9 +336,8 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
           {!isPostUnlocked ? (
             <div>
               <div style={{ position: 'relative', marginBottom: '16px' }}>
-                <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9,
-                  whiteSpace: 'pre-wrap', display: '-webkit-box',
-                  WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                <div style={{ fontSize: '14px', color: '#191f28', lineHeight: 1.9, whiteSpace: 'pre-wrap',
+                  display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {post.content}
                 </div>
                 <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '48px',
@@ -391,8 +372,9 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                         <button onClick={() => router.push('/points')}
                           style={{ height: '42px', padding: '0 20px', borderRadius: '12px',
                             background: '#3182f6', color: '#fff', border: 'none',
-                            fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-                            fontFamily: 'inherit' }}>⚡ 충전하기</button>
+                            fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          ⚡ 충전하기
+                        </button>
                       )}
                     </div>
                   </>
@@ -408,8 +390,9 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                     <button onClick={() => router.push('/wiki')}
                       style={{ height: '42px', padding: '0 24px', borderRadius: '12px',
                         background: '#16a34a', color: '#fff', border: 'none',
-                        fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-                        fontFamily: 'inherit' }}>무료 회원가입 →</button>
+                        fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      무료 회원가입 →
+                    </button>
                   </>
                 )}
               </div>
@@ -446,16 +429,13 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
             </div>
           )}
 
-          {/* 작성자 + 좋아요 */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            paddingTop: '16px', borderTop: '1px solid #f2f4f6',
-            marginTop: isPostUnlocked ? 0 : '16px' }}>
+            paddingTop: '16px', borderTop: '1px solid #f2f4f6', marginTop: isPostUnlocked ? 0 : '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
               onClick={() => post.author_id && router.push(`/profile/${post.author_id}`)}>
               <div style={{ width: '36px', height: '36px', borderRadius: '50%',
                 background: COLORS[post.id % COLORS.length], color: '#fff',
-                fontSize: '14px', fontWeight: 700, display: 'flex',
-                alignItems: 'center', justifyContent: 'center' }}>
+                fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {(post.author_nickname ?? '익명')[0].toUpperCase()}
               </div>
               <div>
@@ -467,8 +447,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                 </div>
               </div>
             </div>
-
-            {/* ✅ DB 집계값 표시 */}
             <button onClick={handleLike} disabled={likeLoading}
               style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '38px',
                 padding: '0 16px', borderRadius: '10px',
@@ -481,7 +459,6 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {/* 댓글 */}
         {isPostUnlocked && (
           <div style={{ background: '#fff', borderRadius: '20px', padding: '24px',
             boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>

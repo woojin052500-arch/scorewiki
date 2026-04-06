@@ -1,12 +1,13 @@
 // lib/validate.ts
-// 서버 사이드 공통 유효성 검사 유틸
+import { createClient } from '@supabase/supabase-js'
+import { NextRequest } from 'next/server'
 
-// ── 타입 ──────────────────────────────────────────────
-export type ValidationResult =
-  | { ok: true }
-  | { ok: false; message: string; status: number }
+export type ValidationResult = {
+  ok: boolean
+  message?: string
+  status?: number
+}
 
-// ── 문자열 검사 ───────────────────────────────────────
 export function validateString(
   value: unknown,
   field: string,
@@ -28,7 +29,6 @@ export function validateString(
   return { ok: true }
 }
 
-// ── 숫자 검사 ─────────────────────────────────────────
 export function validateNumber(
   value: unknown,
   field: string,
@@ -49,7 +49,6 @@ export function validateNumber(
   return { ok: true }
 }
 
-// ── 화이트리스트 검사 ─────────────────────────────────
 export function validateWhitelist(
   value: unknown,
   field: string,
@@ -58,18 +57,17 @@ export function validateWhitelist(
   if (typeof value !== 'string' || !allowed.includes(value)) {
     return {
       ok: false,
-      message: `${field}의 값이 유효하지 않아요. (허용: ${allowed.join(', ')})`,
+      message: `${field}의 값이 유효하지 않아요.`,
       status: 400,
     }
   }
   return { ok: true }
 }
 
-// ── XSS / 인젝션 방어 ────────────────────────────────
 const DANGEROUS_PATTERNS = [
   /<script[\s\S]*?>[\s\S]*?<\/script>/gi,
   /javascript:/gi,
-  /on\w+\s*=/gi,         // onclick= 등
+  /on\w+\s*=/gi,
   /data:text\/html/gi,
   /vbscript:/gi,
   /eval\s*\(/gi,
@@ -85,10 +83,12 @@ export function sanitizeInput(value: string): string {
 }
 
 export function hasDangerousContent(value: string): boolean {
-  return DANGEROUS_PATTERNS.some(p => p.test(value))
+  return DANGEROUS_PATTERNS.some(p => {
+    p.lastIndex = 0
+    return p.test(value)
+  })
 }
 
-// ── 금지어 필터 ───────────────────────────────────────
 const FORBIDDEN_WORDS = [
   '섹스', '성교', '야동', '포르노', '씨발', '개새끼', '존나', '병신',
 ]
@@ -97,10 +97,6 @@ export function hasForbiddenWords(value: string): boolean {
   const lower = value.toLowerCase()
   return FORBIDDEN_WORDS.some(w => lower.includes(w))
 }
-
-// ── JWT 인증 유틸 ─────────────────────────────────────
-import { createClient } from '@supabase/supabase-js'
-import { NextRequest } from 'next/server'
 
 export async function getVerifiedUser(req: NextRequest) {
   const authHeader = req.headers.get('authorization')

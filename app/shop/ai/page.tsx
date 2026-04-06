@@ -2,57 +2,58 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { fetchWithAuth } from '@/lib/fetchWithAuth'
 
 const BANNER_HEIGHT = 80
 
-const CONFIG: Record<string, {
-  emoji: string; title: string; price: number;
-  inputLabel: string; inputLabel2?: string;
-  placeholder: string; placeholder2?: string;
-  minLen: number; buttonLabel: string;
-  resultLabel: string;
+type AiType = 'interview' | 'essay_check' | 'study_plan' | 'report' | 'wrongnote'
+
+const CONFIG: Record<AiType, {
+  emoji: string; title: string; price: number
+  label1: string; placeholder1: string
+  label2?: string; placeholder2?: string
+  minLen: number; btnLabel: string; resultLabel: string
 }> = {
   interview: {
     emoji: '🎤', title: 'AI 예상 면접 질문', price: 1000,
-    inputLabel: '지원 학교 (선택)', inputLabel2: '자기소개서 *',
-    placeholder: '예: 한국과학영재학교',
-    placeholder2: '자기소개서를 붙여넣어 주세요. (100자 이상)',
-    minLen: 100, buttonLabel: '질문 생성하기', resultLabel: '예상 면접 질문 10선',
+    label1: '지원 학교 (선택)', placeholder1: '예: 한국과학영재학교, 경기과학고...',
+    label2: '자기소개서 *', placeholder2: '자소서를 붙여넣어 주세요. (100자 이상)',
+    minLen: 100, btnLabel: '질문 생성하기', resultLabel: '예상 면접 질문 10선',
   },
   essay_check: {
     emoji: '✍️', title: 'AI 자소서 첨삭', price: 1500,
-    inputLabel: '자기소개서 *',
-    placeholder: '첨삭받을 자소서를 붙여넣어 주세요. (100자 이상)',
-    minLen: 100, buttonLabel: '첨삭 시작', resultLabel: 'AI 첨삭 결과',
+    label1: '자기소개서 *', placeholder1: '첨삭받을 자소서를 붙여넣어 주세요. (100자 이상)',
+    minLen: 100, btnLabel: '첨삭 시작', resultLabel: 'AI 첨삭 결과',
   },
   study_plan: {
     emoji: '📅', title: 'AI 학습 플랜', price: 800,
-    inputLabel: '시험까지 남은 기간 & 과목별 현재 수준 *',
-    placeholder: '예: 시험 D-60, 수학 중상, 영어 중, 과학 하\n취약 단원: 수학 확통, 과학 화학',
-    minLen: 20, buttonLabel: '플랜 생성하기', resultLabel: 'AI 맞춤 학습 플랜',
+    label1: '시험까지 남은 기간 & 과목별 수준 *',
+    placeholder1: '예: 시험 D-60\n수학 중상, 영어 중, 과학 하\n취약 단원: 수학 확통',
+    minLen: 20, btnLabel: '플랜 생성하기', resultLabel: 'AI 맞춤 학습 플랜',
   },
   report: {
     emoji: '📊', title: '합격생 자소서 분석', price: 500,
-    inputLabel: '내 자기소개서 *',
-    placeholder: '내 자소서를 붙여넣으면 합격생 패턴과 비교 분석해드려요. (50자 이상)',
-    minLen: 50, buttonLabel: '분석 시작', resultLabel: '합격생 패턴 비교 리포트',
+    label1: '내 자기소개서 *',
+    placeholder1: '내 자소서를 붙여넣으면 합격생 패턴과 비교 분석해드려요. (50자 이상)',
+    minLen: 50, btnLabel: '분석 시작', resultLabel: '합격생 패턴 비교 리포트',
   },
   wrongnote: {
     emoji: '🔍', title: '오답노트 AI 분석', price: 1200,
-    inputLabel: '틀린 문제 목록 *',
-    placeholder: '예:\n수학: 확률 조건부확률, 수열 점화식\n영어: 빈칸추론 3문제, 순서배열\n과학: 화학반응식, 전기회로',
-    minLen: 20, buttonLabel: '취약점 분석하기', resultLabel: '취약점 분석 & 학습 전략',
+    label1: '틀린 문제 목록 *',
+    placeholder1: '예:\n수학: 확률 조건부확률, 수열 점화식\n영어: 빈칸추론 3문제, 순서배열',
+    minLen: 20, btnLabel: '취약점 분석하기', resultLabel: '취약점 분석 & 학습 전략',
   },
 }
 
-function AIPageInner() {
+function AIPageContent() {
   const router = useRouter()
   const params = useSearchParams()
-  const type = params.get('type') ?? 'interview'
-  const itemId = params.get('id') ?? 'ai_interview'
-  const price = Number(params.get('price') ?? 1000)
 
-  const cfg = CONFIG[type] ?? CONFIG.interview
+  const rawType = params.get('type') ?? 'interview'
+  const type: AiType = (Object.keys(CONFIG).includes(rawType) ? rawType : 'interview') as AiType
+  const itemId = params.get('id') ?? `ai_${type}`
+  const price = Number(params.get('price') ?? CONFIG[type].price)
+  const cfg = CONFIG[type]
 
   const [user, setUser] = useState<any>(null)
   const [myPoints, setMyPoints] = useState(0)
@@ -61,6 +62,10 @@ function AIPageInner() {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    setInput1(''); setInput2(''); setResult(null); setError('')
+  }, [type])
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -72,10 +77,7 @@ function AIPageInner() {
     })
   }, [])
 
-  // 타입 바뀌면 초기화
-  useEffect(() => { setInput1(''); setInput2(''); setResult(null); setError('') }, [type])
-
-  const mainInput = cfg.inputLabel2 ? input2 : input1
+  const mainInput = cfg.label2 ? input2 : input1
 
   const handleSubmit = async () => {
     setError('')
@@ -89,16 +91,13 @@ function AIPageInner() {
 
     setLoading(true); setResult(null)
 
-    const res = await fetch('/api/shop/ai', {
+    // ✅ fetchWithAuth 사용 → Authorization 헤더 자동 포함
+    const res = await fetchWithAuth('/api/shop/ai', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        userId: user.id,
-        type,
-        itemId,
-        price,
+        type, itemId, price,
         input: mainInput,
-        extra: input1, // school or extra info
+        extra: input1,
       }),
     })
 
@@ -147,10 +146,8 @@ function AIPageInner() {
       </nav>
 
       <div style={{ padding: '16px 14px 60px' }}>
-
         {!result ? (
           <>
-            {/* 헤더 */}
             <div style={{ background: 'linear-gradient(135deg, #4c1d95, #6d28d9)',
               borderRadius: '16px', padding: '20px', marginBottom: '16px', color: '#fff' }}>
               <div style={{ fontSize: '20px', fontWeight: 900, marginBottom: '4px' }}>
@@ -164,12 +161,13 @@ function AIPageInner() {
             </div>
 
             {/* 첫 번째 입력 (선택/보조) */}
-            {cfg.inputLabel2 && (
+            {cfg.label2 && (
               <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28',
-                  marginBottom: '6px' }}>{cfg.inputLabel}</div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28', marginBottom: '6px' }}>
+                  {cfg.label1}
+                </div>
                 <input value={input1} onChange={e => setInput1(e.target.value)}
-                  placeholder={cfg.placeholder}
+                  placeholder={cfg.placeholder1}
                   style={{ width: '100%', boxSizing: 'border-box', height: '46px',
                     borderRadius: '10px', padding: '0 14px', border: '1.5px solid #e5e8eb',
                     fontSize: '14px', color: '#191f28', fontFamily: 'inherit',
@@ -179,16 +177,16 @@ function AIPageInner() {
 
             {/* 메인 입력 */}
             <div style={{ marginBottom: '14px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28',
-                marginBottom: '6px' }}>
-                {cfg.inputLabel2 ?? cfg.inputLabel}
-                <span style={{ fontSize: '11px', fontWeight: 400, color: '#8b95a1',
-                  marginLeft: '6px' }}>({mainInput.length}자)</span>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28', marginBottom: '6px' }}>
+                {cfg.label2 ?? cfg.label1}
+                <span style={{ fontSize: '11px', fontWeight: 400, color: '#8b95a1', marginLeft: '6px' }}>
+                  ({mainInput.length}자)
+                </span>
               </div>
               <textarea
-                value={cfg.inputLabel2 ? input2 : input1}
-                onChange={e => cfg.inputLabel2 ? setInput2(e.target.value) : setInput1(e.target.value)}
-                placeholder={cfg.placeholder2 ?? cfg.placeholder}
+                value={cfg.label2 ? input2 : input1}
+                onChange={e => cfg.label2 ? setInput2(e.target.value) : setInput1(e.target.value)}
+                placeholder={cfg.placeholder2 ?? cfg.placeholder1}
                 rows={8}
                 style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px',
                   padding: '12px 14px', border: '1.5px solid #e5e8eb',
@@ -210,19 +208,17 @@ function AIPageInner() {
                 color: loading ? '#8b95a1' : '#fff', fontSize: '15px', fontWeight: 800,
                 cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
                 boxShadow: loading ? 'none' : '0 4px 16px rgba(109,40,217,0.3)' }}>
-              {loading ? `🤖 AI 분석 중...` : `${cfg.emoji} ${cfg.buttonLabel} (${price.toLocaleString()}P)`}
+              {loading ? '🤖 AI 분석 중...' : `${cfg.emoji} ${cfg.btnLabel} (${price.toLocaleString()}P)`}
             </button>
 
-            <div style={{ marginTop: '10px', fontSize: '11px', color: '#8b95a1',
-              textAlign: 'center' }}>
+            <div style={{ marginTop: '10px', fontSize: '11px', color: '#8b95a1', textAlign: 'center' }}>
               결과를 꼭 복사해 두세요 · 포인트는 생성 시 차감됩니다
             </div>
           </>
         ) : (
           <>
-            {/* 성공 */}
-            <div style={{ background: '#f0fdf4', borderRadius: '12px',
-              padding: '12px 14px', border: '1px solid #86efac', marginBottom: '14px',
+            <div style={{ background: '#f0fdf4', borderRadius: '12px', padding: '12px 14px',
+              border: '1px solid #86efac', marginBottom: '14px',
               display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span style={{ fontSize: '20px' }}>✅</span>
               <div>
@@ -235,25 +231,25 @@ function AIPageInner() {
               </div>
             </div>
 
-            {/* 결과 렌더링 */}
             <div style={{ background: '#fff', borderRadius: '14px', padding: '16px',
               border: '1px solid #e5e8eb', marginBottom: '14px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#191f28',
-                marginBottom: '12px' }}>{cfg.resultLabel}</div>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#191f28', marginBottom: '12px' }}>
+                {cfg.resultLabel}
+              </div>
 
-              {/* 면접 질문: 배열 형태 */}
               {Array.isArray(result) ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {result.map((q: any, i: number) => (
-                    <div key={i} style={{ background: '#f8fafc', borderRadius: '10px',
-                      padding: '12px' }}>
+                    <div key={i} style={{ background: '#f8fafc', borderRadius: '10px', padding: '12px' }}>
                       <div style={{ display: 'flex', gap: '8px', marginBottom: '6px' }}>
                         <div style={{ width: '22px', height: '22px', borderRadius: '6px',
                           background: '#6d28d9', color: '#fff', fontSize: '11px', fontWeight: 800,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          flexShrink: 0 }}>{i+1}</div>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28',
-                          lineHeight: 1.6 }}>{q.question}</div>
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          {i+1}
+                        </div>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#191f28', lineHeight: 1.6 }}>
+                          {q.question}
+                        </div>
                       </div>
                       {q.tip && (
                         <div style={{ marginLeft: '30px', padding: '6px 10px', borderRadius: '8px',
@@ -266,7 +262,6 @@ function AIPageInner() {
                   ))}
                 </div>
               ) : (
-                // 텍스트 형태 (첨삭, 플랜, 분석 등)
                 <div style={{ fontSize: '13px', color: '#191f28', lineHeight: 1.9,
                   whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                   {typeof result === 'string' ? result : JSON.stringify(result, null, 2)}
@@ -298,10 +293,10 @@ function AIPageInner() {
 
 export default function AIPage() {
   return (
-    <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#8b95a1' }}>
-      로딩 중...
-    </div>}>
-      <AIPageInner />
+    <Suspense fallback={
+      <div style={{ padding: '40px', textAlign: 'center', color: '#8b95a1' }}>로딩 중...</div>
+    }>
+      <AIPageContent />
     </Suspense>
   )
 }

@@ -1,7 +1,7 @@
 // app/api/posts/delete/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { getVerifiedUser } from '@/lib/validate'
+import { getVerifiedActiveUser, checkRateLimit } from '@/lib/validate'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -10,11 +10,15 @@ const supabaseAdmin = createClient(
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getVerifiedUser(req)
+    const user = await getVerifiedActiveUser(req)
     if (!user) return NextResponse.json({ message: '로그인이 필요해요.' }, { status: 401 })
 
+    if (!checkRateLimit(`delete:${user.id}`, 10, 60_000)) {
+      return NextResponse.json({ message: '요청이 너무 많아요.' }, { status: 429 })
+    }
+
     const { postId } = await req.json()
-    if (!postId || typeof postId !== 'number') {
+    if (!postId || typeof postId !== 'number' || postId <= 0) {
       return NextResponse.json({ message: '유효하지 않은 게시글 ID예요.' }, { status: 400 })
     }
 
@@ -33,7 +37,7 @@ export async function POST(req: NextRequest) {
 
     const { error } = await supabaseAdmin
       .from('wiki_posts').delete().eq('id', postId)
-    if (error) return NextResponse.json({ message: '삭제 실패: ' + error.message }, { status: 500 })
+    if (error) return NextResponse.json({ message: '삭제 실패' }, { status: 500 })
 
     return NextResponse.json({ success: true })
   } catch (e) {

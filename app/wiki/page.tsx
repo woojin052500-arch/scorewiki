@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getIsAdmin } from '@/lib/supabase'
 import WikiList from '@/components/WikiList'
@@ -37,6 +37,7 @@ export default function WikiPage() {
   const [totalSales, setTotalSales] = useState(0)
   const [buyerCount, setBuyerCount] = useState(0)
   const [showSearch, setShowSearch] = useState(false)
+  const [attendedToday, setAttendedToday] = useState(false)
 
   useEffect(() => {
     const init = async () => {
@@ -47,6 +48,16 @@ export default function WikiPage() {
         setProfile(p)
         setMyPoints(p?.points ?? 0)
         getIsAdmin().then(setIsAdmin)
+
+        // 오늘 출석 여부 확인
+        const today = new Date().toISOString().slice(0, 10)
+        const { data: att } = await supabase
+          .from('daily_attendance')
+          .select('id')
+          .eq('user_id', u.id)
+          .eq('date', today)
+          .maybeSingle()
+        setAttendedToday(!!att)
       }
       const { data: sales } = await supabase
         .from('point_requests').select('amount').eq('status', 'completed')
@@ -61,13 +72,30 @@ export default function WikiPage() {
 
   const handleAttendance = async () => {
     if (!user) return
+    if (attendedToday) { alert('오늘은 이미 출석했어요!'); return }
+
     const today = new Date().toISOString().slice(0, 10)
-    const { data: existing } = await supabase
-      .from('attendance').select('id').eq('user_id', user.id).eq('date', today).maybeSingle()
-    if (existing) { alert('오늘은 이미 출석했어요!'); return }
-    await supabase.from('attendance').insert({ user_id: user.id, date: today })
-    await supabase.rpc('grant_points', { p_user_id: user.id, p_amount: 10, p_desc: '출석 체크' })
+
+    // daily_attendance에 오늘 행 삽입 (중복 방지)
+    const { error: insertErr } = await supabase
+      .from('daily_attendance')
+      .insert({ user_id: user.id, date: today })
+
+    if (insertErr) {
+      // unique constraint 위반 = 이미 출석
+      alert('오늘은 이미 출석했어요!')
+      setAttendedToday(true)
+      return
+    }
+
+    // 포인트 지급
+    await supabase.rpc('grant_points', {
+      p_user_id: user.id,
+      p_amount: 10,
+      p_desc: '출석 체크',
+    })
     setMyPoints(p => p + 10)
+    setAttendedToday(true)
     alert('출석 완료! +10P 지급됐어요 🎉')
   }
 
@@ -180,16 +208,21 @@ export default function WikiPage() {
                   </div>
                 </div>
               </div>
+
+              {/* 출석 버튼 */}
               <button onClick={handleAttendance}
                 style={{ width: '42px', height: '42px', borderRadius: '12px', border: 'none',
-                  background: 'rgba(251,191,36,0.15)', cursor: 'pointer',
+                  background: attendedToday ? 'rgba(255,255,255,0.08)' : 'rgba(251,191,36,0.15)',
+                  cursor: attendedToday ? 'default' : 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '20px', position: 'relative' }}>
-                ⭐
-                <div style={{ position: 'absolute', top: '-4px', right: '-4px', width: '14px',
-                  height: '14px', borderRadius: '50%', background: '#10b981',
-                  border: `2px solid ${C.navy}`, fontSize: '7px', color: C.white,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>+</div>
+                  fontSize: '20px', position: 'relative', opacity: attendedToday ? 0.5 : 1 }}>
+                {attendedToday ? '✅' : '⭐'}
+                {!attendedToday && (
+                  <div style={{ position: 'absolute', top: '-4px', right: '-4px', width: '14px',
+                    height: '14px', borderRadius: '50%', background: '#10b981',
+                    border: `2px solid ${C.navy}`, fontSize: '7px', color: C.white,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>+</div>
+                )}
               </button>
             </div>
 
@@ -221,8 +254,8 @@ export default function WikiPage() {
               )}
               <span style={{ fontSize: '10px', fontWeight: 600, padding: '3px 9px',
                 borderRadius: '99px', background: 'rgba(255,255,255,0.1)',
-                color: 'rgba(255,255,255,0.5)' }}>
-                ⭐ 출석 +10P
+                color: attendedToday ? 'rgba(16,185,129,0.8)' : 'rgba(255,255,255,0.5)' }}>
+                {attendedToday ? '✅ 오늘 출석 완료' : '⭐ 출석 +10P'}
               </span>
             </div>
           </div>
@@ -255,10 +288,10 @@ export default function WikiPage() {
         {/* 빠른 메뉴 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
           {[
-            { icon:'🏫', label:'입시 족보', desc:'면접·내신·합격후기', bg:'#ede9fe', color:'#7c3aed', action:()=>setBoard('입시') },
-            { icon:'💬', label:'자유 게시판', desc:'잡담·질문·정보공유', bg:'#e0f2fe', color:'#0369a1', action:()=>setBoard('자유') },
-            { icon:'🛒', label:'포인트 상점', desc:'AI 도구 · PDF 자료', bg:'#fef3c7', color:'#d97706', action:()=>router.push('/shop') },
-            { icon:'🏆', label:'챌린지', desc:'참여하고 포인트 받기', bg:'#dcfce7', color:'#16a34a', action:()=>router.push('/challenge') },
+            { icon:'🏫', label:'입시 족보', desc:'면접·내신·합격후기', bg:'#ede9fe', action:()=>setBoard('입시') },
+            { icon:'💬', label:'자유 게시판', desc:'잡담·질문·정보공유', bg:'#e0f2fe', action:()=>setBoard('자유') },
+            { icon:'🛒', label:'포인트 상점', desc:'AI 도구 · PDF 자료', bg:'#fef3c7', action:()=>router.push('/shop') },
+            { icon:'🏆', label:'챌린지', desc:'참여하고 포인트 받기', bg:'#dcfce7', action:()=>router.push('/challenge') },
           ].map((item, i) => (
             <div key={i} onClick={item.action}
               style={{ background: C.white, borderRadius: '12px', padding: '14px 16px',
@@ -306,12 +339,12 @@ export default function WikiPage() {
           {(['입시', '자유'] as Board[]).map(b => (
             <button key={b} onClick={() => { setBoard(b); setActiveTab('전체') }}
               style={{ flex: 1, height: '36px', borderRadius: '9px', border: 'none',
-                background: board === b ? C.white : 'transparent',
-                color: board === b ? C.navy : C.gray3,
-                fontSize: '13px', fontWeight: board === b ? 800 : 500,
+                background: board===b ? C.white : 'transparent',
+                color: board===b ? C.navy : C.gray3,
+                fontSize: '13px', fontWeight: board===b ? 800 : 500,
                 cursor: 'pointer', fontFamily: 'inherit',
-                boxShadow: board === b ? SHADOW : 'none', transition: 'all 0.15s' }}>
-              {b === '입시' ? '📚 입시 족보' : '💬 자유 게시판'}
+                boxShadow: board===b ? SHADOW : 'none', transition: 'all 0.15s' }}>
+              {b==='입시' ? '📚 입시 족보' : '💬 자유 게시판'}
             </button>
           ))}
         </div>

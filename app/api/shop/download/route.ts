@@ -1,7 +1,7 @@
 // app/api/shop/download/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { getVerifiedUser, validateWhitelist, validateNumber } from '@/lib/validate'
+import { getVerifiedActiveUser, validateWhitelist, validateNumber, checkRateLimit } from '@/lib/validate'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -19,18 +19,21 @@ const FILE_NAMES: Record<string, string> = {
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. JWT 인증
-    const user = await getVerifiedUser(req)
+    // 1. JWT + ban 체크
+    const user = await getVerifiedActiveUser(req)
     if (!user) return NextResponse.json({ message: '로그인이 필요해요.' }, { status: 401 })
 
-    const body = await req.json()
-    const { itemId, price } = body
+    // 2. Rate limit
+    if (!checkRateLimit(`download:${user.id}`, 10, 60_000)) {
+      return NextResponse.json({ message: '요청이 너무 많아요.' }, { status: 429 })
+    }
 
-    // 2. itemId 화이트리스트
+    const { itemId, price } = await req.json()
+
+    // 3. 화이트리스트 + 가격 검증
     const itemCheck = validateWhitelist(itemId, '상품 ID', Object.keys(PRICES))
     if (!itemCheck.ok) return NextResponse.json({ message: itemCheck.message }, { status: itemCheck.status })
 
-    // 3. price 검증
     const priceCheck = validateNumber(price, '가격', { min: 1, integer: true })
     if (!priceCheck.ok) return NextResponse.json({ message: priceCheck.message }, { status: priceCheck.status })
     if (PRICES[itemId] !== price) return NextResponse.json({ message: '유효하지 않은 가격이에요.' }, { status: 400 })
@@ -42,7 +45,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: `포인트 부족 (보유: ${profile?.points ?? 0}P)` }, { status: 400 })
     }
 
-    // 5. 포인트 차감
+    // 5. 차감
     const { error } = await supabaseAdmin.rpc('grant_points', {
       p_user_id: user.id, p_amount: -PRICES[itemId], p_desc: `상점 구매: ${itemId}`,
     })

@@ -16,28 +16,7 @@ const BOARD_TABS = {
   자유: ['전체', '잡담', '합격후기', '학교자랑', '오늘의질문'],
 }
 
-// 신규가입 보너스 마감 D-day 기준일 (원하는 날짜로 수정)
-const BONUS_DEADLINE = new Date('2026-05-31T23:59:59')
-
 type BoardKey = '입시' | '자유'
-
-function useCountdown(target: Date) {
-  const calc = () => {
-    const diff = target.getTime() - Date.now()
-    if (diff <= 0) return { days: 0, hours: 0, mins: 0, secs: 0 }
-    const days = Math.floor(diff / 86400000)
-    const hours = Math.floor((diff % 86400000) / 3600000)
-    const mins = Math.floor((diff % 3600000) / 60000)
-    const secs = Math.floor((diff % 60000) / 1000)
-    return { days, hours, mins, secs }
-  }
-  const [t, setT] = useState(calc)
-  useEffect(() => {
-    const id = setInterval(() => setT(calc()), 1000)
-    return () => clearInterval(id)
-  }, [])
-  return t
-}
 
 export default function WikiPage() {
   const router = useRouter()
@@ -57,7 +36,6 @@ export default function WikiPage() {
   const [totalRevenue, setTotalRevenue] = useState(0)
   const [totalBuyers, setTotalBuyers] = useState(0)
 
-  const countdown = useCountdown(BONUS_DEADLINE)
   const isFreeBoard = board === '자유'
 
   useEffect(() => {
@@ -74,7 +52,6 @@ export default function WikiPage() {
     else setMyPoints(0)
   }, [user])
 
-  // 누적 결제액 / 구매자 수 조회 (테이블명은 실제 프로젝트에 맞게 수정)
   useEffect(() => {
     supabase.from('point_purchases')
       .select('amount, user_id')
@@ -117,9 +94,6 @@ export default function WikiPage() {
   }, [])
 
   const initials = (user?.user_metadata?.nickname?.[0] ?? user?.email?.[0] ?? 'U').toUpperCase()
-  const displayName = user?.user_metadata?.nickname ?? user?.email?.split('@')[0] ?? ''
-
-  const pad = (n: number) => String(n).padStart(2, '0')
 
   return (
     <div style={{
@@ -128,45 +102,6 @@ export default function WikiPage() {
       fontFamily: "-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif",
       paddingBottom: '70px',
     }}>
-
-      {/* ── 상단 카운트다운 배너 ── */}
-      <div style={{
-        background: 'linear-gradient(90deg, #1a56db 0%, #3b82f6 100%)',
-        padding: '9px 16px',
-        textAlign: 'center',
-        fontSize: '13px',
-        color: '#fff',
-        fontWeight: 600,
-        letterSpacing: '-0.2px',
-      }}>
-        신규 가입 3배 보너스 혜택 마감까지&nbsp;
-        <span style={{ fontWeight: 900, fontSize: '15px' }}>
-          {countdown.days}일 {pad(countdown.hours)}:{pad(countdown.mins)}:{pad(countdown.secs)}
-        </span>
-      </div>
-
-      {/* ── 누적 결제액 바 ── */}
-      <div style={{
-        background: '#fff',
-        borderBottom: '1px solid #e5e8eb',
-        display: 'flex',
-        alignItems: 'center',
-        padding: '7px 20px',
-        fontSize: '12px',
-        color: '#8b95a1',
-        gap: '0',
-      }}>
-        <span style={{ flex: 1 }}>
-          누적 결제액&nbsp;
-          <span style={{ color: '#4e5968', fontWeight: 700 }}>
-            {totalRevenue === 0 ? '—' : `${Math.floor(totalRevenue / 10000)}만 ${totalRevenue % 10000}원`}
-          </span>
-        </span>
-        <div style={{ width: '1px', height: '12px', background: '#e5e8eb', margin: '0 14px' }} />
-        <span>
-          <span style={{ color: '#4e5968', fontWeight: 700 }}>{totalBuyers}</span>명 구매
-        </span>
-      </div>
 
       {/* ── NAV ── */}
       <nav style={{
@@ -185,7 +120,6 @@ export default function WikiPage() {
           Score<span style={{ color: '#3b82f6' }}>Wiki</span>
         </span>
 
-        {/* 검색 아이콘 버튼 */}
         <button
           onClick={() => document.getElementById('search-input')?.focus()}
           style={{
@@ -576,7 +510,7 @@ export default function WikiPage() {
           <div style={{ fontSize: '10px', color: '#c7cdd4', marginTop: '2px' }}>본 서비스의 포인트는 디지털 재화이며, 소진 기한은 결제일로부터 1년입니다.</div>
         </div>
 
-      </div>{/* /padding wrapper */}
+      </div>
 
       {/* ── FAB ── */}
       <button

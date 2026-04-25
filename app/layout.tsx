@@ -1,81 +1,54 @@
-'use client'
-import { useEffect, useRef } from 'react'
+import type { Metadata } from 'next'
+import Script from 'next/script'
+import PaymentBanner from '@/components/PaymentBanner'
+import CountdownBanner from '@/components/CountdownBanner'
+import BannedGuard from '@/components/BannedGuard'
 
-interface Props {
-  adUnitId: string
-  width: number
-  height: number
-  style?: React.CSSProperties
+export const metadata: Metadata = {
+  title: 'ScoreWiki - 고등학교 입시 족보 공유',
+  description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
+  keywords: '과학고, 외국어고, 국제고, 자사고, 특목고, 입시, 면접, 내신, 합격, 족보',
+  authors: [{ name: '염우진' }],
+  openGraph: {
+    title: 'ScoreWiki - 고등학교 입시 족보 공유',
+    description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
+    url: 'https://scorewiki.vercel.app',
+    siteName: 'ScoreWiki',
+    locale: 'ko_KR',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'ScoreWiki - 고등학교 입시 족보 공유',
+    description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
+  },
+  metadataBase: new URL('https://scorewiki.vercel.app'),
+  robots: {
+    index: true,
+    follow: true,
+  },
 }
 
-export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const insRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (!containerRef.current) return
-
-    // 1. ba.min.js 스크립트 주입 (중복 방지)
-    if (!document.querySelector('script[src*="ba.min.js"]')) {
-      const script = document.createElement('script')
-      script.src = '//t1.daumcdn.net/kas/static/ba.min.js'
-      script.async = true
-      document.head.appendChild(script)
-    }
-
-    // 2. 이전 광고 인스턴스 정리
-    if (insRef.current) {
-      insRef.current.remove()
-      insRef.current = null
-    }
-
-    // 3. ins 태그 생성
-    const ins = document.createElement('ins')
-    ins.className = 'kakao_ad_area'
-    ins.setAttribute('data-ad-unit', adUnitId)
-    ins.setAttribute('data-ad-width', String(width))
-    ins.setAttribute('data-ad-height', String(height))
-    containerRef.current.appendChild(ins)
-    insRef.current = ins
-
-    // 4. adfit.run() — 로드 완료 후 실행
-    const w = window as any
-    const tryRun = () => {
-      if (w.adfit && typeof w.adfit.run === 'function') {
-        try { w.adfit.run() } catch (_) {}
-      }
-    }
-
-    const existingScript = document.querySelector('script[src*="ba.min.js"]') as HTMLScriptElement
-    if (existingScript && existingScript.dataset.loaded) {
-      tryRun()
-    } else if (existingScript) {
-      existingScript.addEventListener('load', () => {
-        existingScript.dataset.loaded = 'true'
-        tryRun()
-      }, { once: true })
-    }
-
-    return () => {
-      if (insRef.current) {
-        insRef.current.remove()
-        insRef.current = null
-      }
-    }
-  }, [adUnitId, width, height])
-
+export default function RootLayout({ children }: { children: any }) {
   return (
-    <div
-      ref={containerRef}
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        width: '100%',
-        minHeight: `${height}px`,
-        overflow: 'hidden',
-        ...style,
-      }}
-    />
+    <html lang="ko">
+      <head>
+        <meta name="google-site-verification" content="E5TEsQNn_l2dxapkL1Vjq-2hWVeVh7csifgYXS1CUZo" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#3182f6" />
+        <link rel="icon" href="/favicon.ico" />
+      </head>
+      <body style={{ margin: 0, padding: 0 }}>
+        <Script
+          src="https://t1.daumcdn.net/kas/static/ba.min.js"
+          strategy="afterInteractive"
+        />
+        <CountdownBanner />
+        <PaymentBanner />
+        <BannedGuard>
+          {children}
+        </BannedGuard>
+      </body>
+    </html>
   )
 }

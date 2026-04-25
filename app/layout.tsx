@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Script from 'next/script'
 import PaymentBanner from '@/components/PaymentBanner'
 import CountdownBanner from '@/components/CountdownBanner'
 import BannedGuard from '@/components/BannedGuard'
@@ -36,15 +37,13 @@ export default function RootLayout({ children }: { children: any }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#3182f6" />
         <link rel="icon" href="/favicon.ico" />
-        {/* ✅ crossOrigin 추가 — SRI 대체 보안 조치 */}
-        <script
-          type="text/javascript"
-          src="https://t1.daumcdn.net/kas/static/ba.min.js"
-          async
-          crossOrigin="anonymous"
-        />
       </head>
       <body style={{ margin: 0, padding: 0 }}>
+        {/* 카카오 애드핏 — crossOrigin 제거, next/script 사용 */}
+        <Script
+          src="https://t1.daumcdn.net/kas/static/ba.min.js"
+          strategy="afterInteractive"
+        />
         <CountdownBanner />
         <PaymentBanner />
         <BannedGuard>

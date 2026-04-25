@@ -10,51 +10,35 @@ interface Props {
 
 export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const insRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    if (!containerRef.current) return
+    const container = containerRef.current
+    if (!container) return
 
-    // 이전 광고 인스턴스 정리
-    if (insRef.current) {
-      insRef.current.remove()
-      insRef.current = null
-    }
+    // 완전히 초기화
+    container.innerHTML = ''
 
-    // ins 태그 생성 — display:none 절대 금지, style 속성 없이 생성
+    // AdFit 원본 스크립트 코드를 그대로 동적 삽입
+    // ins 태그 — style 없이 (display:none 금지)
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
     ins.setAttribute('data-ad-unit', adUnitId)
     ins.setAttribute('data-ad-width', String(width))
     ins.setAttribute('data-ad-height', String(height))
-    containerRef.current.appendChild(ins)
-    insRef.current = ins
+    container.appendChild(ins)
 
-    // adfit.run()을 폴링으로 기다림 (최대 5초)
-    const w = window as any
-    let attempts = 0
-    const maxAttempts = 50
-
-    const interval = setInterval(() => {
-      attempts++
-      if (w.adfit && typeof w.adfit.run === 'function') {
-        clearInterval(interval)
-        try { w.adfit.run() } catch (_) {}
-      } else if (attempts >= maxAttempts) {
-        clearInterval(interval)
-      }
-    }, 100)
+    // ba.min.js 스크립트를 매번 새로 삽입 (adfit.run() 자동 실행됨)
+    const script = document.createElement('script')
+    script.type = 'text/javascript'
+    script.src = '//t1.daumcdn.net/kas/static/ba.min.js'
+    script.async = true
+    container.appendChild(script)
 
     return () => {
-      clearInterval(interval)
-      if (insRef.current) {
-        insRef.current.remove()
-        insRef.current = null
-      }
+      container.innerHTML = ''
     }
   }, [adUnitId, width, height])
 
-  // overflow:hidden 제거, 최소한의 스타일만
   return (
     <div
       ref={containerRef}

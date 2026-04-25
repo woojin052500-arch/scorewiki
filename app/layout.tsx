@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Script from 'next/script'
 import PaymentBanner from '@/components/PaymentBanner'
 import CountdownBanner from '@/components/CountdownBanner'
 import BannedGuard from '@/components/BannedGuard'
@@ -29,7 +28,11 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({ children }: { children: any }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   return (
     <html lang="ko">
       <head>
@@ -39,10 +42,6 @@ export default function RootLayout({ children }: { children: any }) {
         <link rel="icon" href="/favicon.ico" />
       </head>
       <body style={{ margin: 0, padding: 0 }}>
-        <Script
-          src="https://t1.daumcdn.net/kas/static/ba.min.js"
-          strategy="afterInteractive"
-        />
         <CountdownBanner />
         <PaymentBanner />
         <BannedGuard>

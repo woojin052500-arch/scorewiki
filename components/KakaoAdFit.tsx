@@ -15,21 +15,13 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
   useEffect(() => {
     if (!containerRef.current) return
 
-    // 1. ba.min.js 스크립트 주입 (중복 방지)
-    if (!document.querySelector('script[src*="ba.min.js"]')) {
-      const script = document.createElement('script')
-      script.src = '//t1.daumcdn.net/kas/static/ba.min.js'
-      script.async = true
-      document.head.appendChild(script)
-    }
-
-    // 2. 이전 광고 인스턴스 정리
+    // 이전 광고 인스턴스 정리
     if (insRef.current) {
       insRef.current.remove()
       insRef.current = null
     }
 
-    // 3. ins 태그 생성
+    // ins 태그 생성
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
     ins.setAttribute('data-ad-unit', adUnitId)
@@ -38,25 +30,23 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
     containerRef.current.appendChild(ins)
     insRef.current = ins
 
-    // 4. adfit.run() — 로드 완료 후 실행
+    // adfit.run()을 폴링으로 기다림 (최대 5초)
     const w = window as any
-    const tryRun = () => {
-      if (w.adfit && typeof w.adfit.run === 'function') {
-        try { w.adfit.run() } catch (_) {}
-      }
-    }
+    let attempts = 0
+    const maxAttempts = 50 // 100ms × 50 = 5초
 
-    const existingScript = document.querySelector('script[src*="ba.min.js"]') as HTMLScriptElement
-    if (existingScript && existingScript.dataset.loaded) {
-      tryRun()
-    } else if (existingScript) {
-      existingScript.addEventListener('load', () => {
-        existingScript.dataset.loaded = 'true'
-        tryRun()
-      }, { once: true })
-    }
+    const interval = setInterval(() => {
+      attempts++
+      if (w.adfit && typeof w.adfit.run === 'function') {
+        clearInterval(interval)
+        try { w.adfit.run() } catch (_) {}
+      } else if (attempts >= maxAttempts) {
+        clearInterval(interval)
+      }
+    }, 100)
 
     return () => {
+      clearInterval(interval)
       if (insRef.current) {
         insRef.current.remove()
         insRef.current = null

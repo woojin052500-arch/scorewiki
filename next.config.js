@@ -13,18 +13,17 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://t1.daumcdn.net https://ka-f.kakao.com",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ka-f.kakao.com",
-              "img-src 'self' data: blob: https://*.supabase.co https://kakaocdn.net",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://t1.daumcdn.net https://t1.kakaocdn.net https://ka-f.kakao.com",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ka-f.kakao.com https://t1.kakaocdn.net",
+              "img-src 'self' data: blob: https://*.supabase.co https://kakaocdn.net https://*.kakaocdn.net",
               "style-src 'self' 'unsafe-inline'",
               "font-src 'self' data:",
-              "frame-src https://ka-f.kakao.com",
+              "frame-src https://ka-f.kakao.com https://t1.kakaocdn.net https://*.kakaocdn.net",
               "worker-src 'self' blob:",
             ].join('; '),
           },
         ],
       },
-      // ✅ API Route CORS: scorewiki.vercel.app만 허용
       {
         source: '/api/(.*)',
         headers: [

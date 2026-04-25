@@ -8,9 +8,6 @@ interface Props {
   style?: React.CSSProperties
 }
 
-// Module-level flag to prevent duplicate script injection
-let scriptInjected = false
-
 export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const insRef = useRef<HTMLElement | null>(null)
@@ -18,13 +15,13 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
   useEffect(() => {
     if (!containerRef.current) return
 
-    // Clean up previous ad instance on re-render
+    // 이전 광고 인스턴스 정리
     if (insRef.current) {
       insRef.current.remove()
       insRef.current = null
     }
 
-    // Create ins element dynamically to avoid SSR/hydration mismatch
+    // ins 태그 동적 생성 (SSR/hydration mismatch 방지)
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
     ins.style.display = 'none'
@@ -34,27 +31,17 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
     containerRef.current.appendChild(ins)
     insRef.current = ins
 
-    // Inject script only once per page lifecycle
-    if (!scriptInjected) {
-      scriptInjected = true
-      const script = document.createElement('script')
-      script.type = 'text/javascript'
-      script.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'
-      script.async = true
-      document.head.appendChild(script)
-    } else {
-      // If script already loaded, manually trigger ad rendering
-      try {
-        const w = window as any
-        if (w.adfit && typeof w.adfit.run === 'function') {
-          w.adfit.run()
-        }
-      } catch (e) {
-        // Silently fail - ad will render when script loads
+    // 스크립트는 layout.tsx의 <Script>가 담당
+    // 이미 로드된 경우 adfit.run()으로 광고 수동 트리거
+    try {
+      const w = window as any
+      if (w.adfit && typeof w.adfit.run === 'function') {
+        w.adfit.run()
       }
+    } catch (e) {
+      // 스크립트 로드 전이면 ba.min.js가 자동으로 처리
     }
 
-    // Cleanup on unmount
     return () => {
       if (insRef.current) {
         insRef.current.remove()

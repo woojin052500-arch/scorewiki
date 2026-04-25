@@ -411,7 +411,7 @@ export default function WikiPage() {
               key={b}
               onClick={() => { setBoard(b); setActiveTab('전체') }}
               style={{
-                padding: '13px 12px', borderRadius: '14px', border: 'none',
+                padding: '13px 12px', borderRadius: '14px',
                 background: board === b ? '#191f28' : '#fff',
                 boxShadow: board === b ? '0 4px 16px rgba(25,31,40,0.18)' : 'none',
                 cursor: 'pointer', fontFamily: 'inherit',

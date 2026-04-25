@@ -22,9 +22,9 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
     }
 
     // ins 태그 동적 생성
+    // ❌ display: none 절대 넣으면 안 됨 — AdFit이 렌더 건너뜀
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
-    // ❌ ins.style.display = 'none'  ← 이게 광고 안 뜨는 원인! 절대 넣으면 안 됨
     ins.setAttribute('data-ad-unit', adUnitId)
     ins.setAttribute('data-ad-width', String(width))
     ins.setAttribute('data-ad-height', String(height))
@@ -32,7 +32,6 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
     insRef.current = ins
 
     // ba.min.js가 이미 로드된 경우 수동 트리거
-    // 로드 전이면 스크립트가 자동으로 ins를 찾아서 처리
     const w = window as any
     if (w.adfit && typeof w.adfit.run === 'function') {
       try { w.adfit.run() } catch (_) {}

@@ -21,25 +21,21 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
       insRef.current = null
     }
 
-    // ins 태그 동적 생성 (SSR/hydration mismatch 방지)
+    // ins 태그 동적 생성
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
-    ins.style.display = 'none'
+    // ❌ ins.style.display = 'none'  ← 이게 광고 안 뜨는 원인! 절대 넣으면 안 됨
     ins.setAttribute('data-ad-unit', adUnitId)
     ins.setAttribute('data-ad-width', String(width))
     ins.setAttribute('data-ad-height', String(height))
     containerRef.current.appendChild(ins)
     insRef.current = ins
 
-    // 스크립트는 layout.tsx의 <Script>가 담당
-    // 이미 로드된 경우 adfit.run()으로 광고 수동 트리거
-    try {
-      const w = window as any
-      if (w.adfit && typeof w.adfit.run === 'function') {
-        w.adfit.run()
-      }
-    } catch (e) {
-      // 스크립트 로드 전이면 ba.min.js가 자동으로 처리
+    // ba.min.js가 이미 로드된 경우 수동 트리거
+    // 로드 전이면 스크립트가 자동으로 ins를 찾아서 처리
+    const w = window as any
+    if (w.adfit && typeof w.adfit.run === 'function') {
+      try { w.adfit.run() } catch (_) {}
     }
 
     return () => {

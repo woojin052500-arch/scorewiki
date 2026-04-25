@@ -21,7 +21,7 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
       insRef.current = null
     }
 
-    // ins 태그 생성
+    // ins 태그 생성 — display:none 절대 금지, style 속성 없이 생성
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
     ins.setAttribute('data-ad-unit', adUnitId)
@@ -33,7 +33,7 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
     // adfit.run()을 폴링으로 기다림 (최대 5초)
     const w = window as any
     let attempts = 0
-    const maxAttempts = 50 // 100ms × 50 = 5초
+    const maxAttempts = 50
 
     const interval = setInterval(() => {
       attempts++
@@ -54,16 +54,14 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
     }
   }, [adUnitId, width, height])
 
+  // overflow:hidden 제거, 최소한의 스타일만
   return (
     <div
       ref={containerRef}
       style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        width: '100%',
+        width: `${width}px`,
         minHeight: `${height}px`,
-        overflow: 'hidden',
+        margin: '0 auto',
         ...style,
       }}
     />

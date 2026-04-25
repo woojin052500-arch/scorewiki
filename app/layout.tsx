@@ -39,7 +39,6 @@ export default function RootLayout({ children }: { children: any }) {
         <link rel="icon" href="/favicon.ico" />
       </head>
       <body style={{ margin: 0, padding: 0 }}>
-        {/* 카카오 애드핏 — crossOrigin 제거, next/script 사용 */}
         <Script
           src="https://t1.daumcdn.net/kas/static/ba.min.js"
           strategy="afterInteractive"

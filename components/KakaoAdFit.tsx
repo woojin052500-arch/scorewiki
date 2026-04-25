@@ -15,14 +15,21 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
   useEffect(() => {
     if (!containerRef.current) return
 
-    // 이전 광고 인스턴스 정리
+    // 1. ba.min.js 스크립트 주입 (중복 방지)
+    if (!document.querySelector('script[src*="ba.min.js"]')) {
+      const script = document.createElement('script')
+      script.src = '//t1.daumcdn.net/kas/static/ba.min.js'
+      script.async = true
+      document.head.appendChild(script)
+    }
+
+    // 2. 이전 광고 인스턴스 정리
     if (insRef.current) {
       insRef.current.remove()
       insRef.current = null
     }
 
-    // ins 태그 동적 생성
-    // ❌ display: none 절대 넣으면 안 됨 — AdFit이 렌더 건너뜀
+    // 3. ins 태그 생성
     const ins = document.createElement('ins')
     ins.className = 'kakao_ad_area'
     ins.setAttribute('data-ad-unit', adUnitId)
@@ -31,10 +38,22 @@ export default function KakaoAdFit({ adUnitId, width, height, style }: Props) {
     containerRef.current.appendChild(ins)
     insRef.current = ins
 
-    // ba.min.js가 이미 로드된 경우 수동 트리거
+    // 4. adfit.run() — 로드 완료 후 실행
     const w = window as any
-    if (w.adfit && typeof w.adfit.run === 'function') {
-      try { w.adfit.run() } catch (_) {}
+    const tryRun = () => {
+      if (w.adfit && typeof w.adfit.run === 'function') {
+        try { w.adfit.run() } catch (_) {}
+      }
+    }
+
+    const existingScript = document.querySelector('script[src*="ba.min.js"]') as HTMLScriptElement
+    if (existingScript && existingScript.dataset.loaded) {
+      tryRun()
+    } else if (existingScript) {
+      existingScript.addEventListener('load', () => {
+        existingScript.dataset.loaded = 'true'
+        tryRun()
+      }, { once: true })
     }
 
     return () => {

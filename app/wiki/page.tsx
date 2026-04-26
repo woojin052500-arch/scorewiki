@@ -258,7 +258,7 @@ export default function WikiPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
           {[
             { icon: '📅', label: '출석+10P', action: handleAttendance, done: attendanceChecked },
-            { icon: '🛒', label: '학습 상점', action: () => router.push('/points') },
+            { icon: '🛒', label: '학습 상점', action: () => router.push('/shop') },
             { icon: '🏆', label: '챌린지', action: () => router.push('/challenge') },
             { icon: '🎨', label: '아바타', action: () => router.push('/profile/customize') },
           ].map((item) => (
@@ -538,7 +538,7 @@ export default function WikiPage() {
         {[
           { icon: '🏠', label: '홈', action: () => router.push('/'), active: true },
           { icon: '🏆', label: '챌린지', action: () => router.push('/challenge') },
-          { icon: '🛒', label: '상점',   action: () => router.push('/points') },
+          { icon: '🛒', label: '상점',   action: () => router.push('/shop') },
           { icon: '👤', label: '프로필', action: () => user ? router.push(`/profile/${user.id}`) : setAuthOpen(true) },
         ].map((item) => (
           <button

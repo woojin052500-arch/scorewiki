@@ -254,13 +254,14 @@ export default function WikiPage() {
           </div>
         )}
 
-        {/* ── 퀵 메뉴 아이콘 ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
+        {/* ── 퀵 메뉴 아이콘 (5개) ── */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', marginBottom: '12px' }}>
           {[
-            { icon: '📅', label: '출석+10P', action: handleAttendance, done: attendanceChecked },
+            { icon: '📅', label: '출석+10P',  action: handleAttendance,                    done: attendanceChecked },
             { icon: '🛒', label: '학습 상점', action: () => router.push('/shop') },
-            { icon: '🏆', label: '챌린지', action: () => router.push('/challenge') },
-            { icon: '🎨', label: '아바타', action: () => router.push('/profile/customize') },
+            { icon: '💎', label: '포인트 상점', action: () => router.push('/points/shop') },
+            { icon: '🏆', label: '챌린지',    action: () => router.push('/challenge') },
+            { icon: '🎨', label: '아바타',    action: () => router.push('/profile/customize') },
           ].map((item) => (
             <button
               key={item.label}
@@ -268,13 +269,15 @@ export default function WikiPage() {
               disabled={item.done}
               style={{
                 background: '#fff', border: '1px solid #e5e8eb', borderRadius: '14px',
-                padding: '14px 8px', display: 'flex', flexDirection: 'column',
-                alignItems: 'center', gap: '6px', cursor: item.done ? 'default' : 'pointer',
+                padding: '12px 4px', display: 'flex', flexDirection: 'column',
+                alignItems: 'center', gap: '5px', cursor: item.done ? 'default' : 'pointer',
                 fontFamily: 'inherit', transition: 'box-shadow 0.15s',
                 opacity: item.done ? 0.55 : 1,
               }}>
-              <span style={{ fontSize: '24px' }}>{item.icon}</span>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: '#4e5968' }}>{item.done ? '출석완료' : item.label}</span>
+              <span style={{ fontSize: '22px' }}>{item.icon}</span>
+              <span style={{ fontSize: '10px', fontWeight: 700, color: '#4e5968', textAlign: 'center', lineHeight: 1.3 }}>
+                {item.done ? '출석완료' : item.label}
+              </span>
             </button>
           ))}
         </div>

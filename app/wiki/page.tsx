@@ -259,7 +259,7 @@ export default function WikiPage() {
           {[
             { icon: '📅', label: '출석+10P',  action: handleAttendance,                    done: attendanceChecked },
             { icon: '🛒', label: '학습 상점', action: () => router.push('/shop') },
-            { icon: '💎', label: '포인트 상점', action: () => router.push('/points/shop') },
+            { icon: '💎', label: '포인트 상점', action: () => router.push('/points') },
             { icon: '🏆', label: '챌린지',    action: () => router.push('/challenge') },
             { icon: '🎨', label: '아바타',    action: () => router.push('/profile/customize') },
           ].map((item) => (

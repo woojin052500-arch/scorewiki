@@ -96,7 +96,7 @@ export default function PaymentBanner() {
       <div
         style={{
           position: "fixed",
-          top: 36,
+          top: 0,
           left: 0,
           right: 0,
           zIndex: 9998,
@@ -105,36 +105,43 @@ export default function PaymentBanner() {
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",
-          background: flash ? "#fef9c3" : "#fff",
-          borderBottom: `1px solid ${flash ? "#fde68a" : "#e5e8eb"}`,
+          background: flash ? "#1c2533" : "#111827",
+          borderBottom: "1px solid rgba(255,255,255,0.08)",
           transition: "background 0.3s ease",
           fontFamily: "-apple-system,'Apple SD Gothic Neo',sans-serif",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <span style={{ fontSize: "12px", fontWeight: 600, color: "#8b95a1" }}>
+          <span style={{ fontSize: "11px", fontWeight: 500, color: "rgba(255,255,255,0.55)" }}>
             누적 결제액
           </span>
           <span
             style={{
-              fontSize: "16px",
-              fontWeight: 900,
-              letterSpacing: "-0.5px",
-              color: flash ? "#92400e" : "#3182f6",
-              minWidth: "90px",
+              fontSize: "15px",
+              fontWeight: 700,
+              letterSpacing: "-0.4px",
+              color: "#fff",
+              minWidth: "82px",
               textAlign: "center",
-              transition: "color 0.3s",
+              fontVariantNumeric: "tabular-nums",
             }}
           >
-            {total === 0 ? "–" : formatKRW(animatedTotal)}
+            {formatKRW(animatedTotal)}
           </span>
-          <div style={{ width: "1px", height: "14px", background: "#e5e8eb" }} />
-          <span style={{ fontSize: "12px", fontWeight: 600, color: "#8b95a1" }}>
+          <div style={{ width: "1px", height: "12px", background: "rgba(255,255,255,0.16)" }} />
+          <span
+            style={{
+              fontSize: "11px",
+              fontWeight: 500,
+              color: "rgba(255,255,255,0.55)",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
             {buyerCount}명 구매
           </span>
         </div>
       </div>
-      {/* top 36(CountdownBanner) + 44(PaymentBanner) = 80px total */}
+      {/* 상단 고정 바 자리 확보 (CountdownBanner가 비활성일 때도 동일 높이 유지) */}
       <div style={{ height: "44px" }} />
     </>
   );

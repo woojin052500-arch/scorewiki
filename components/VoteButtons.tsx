@@ -1,6 +1,8 @@
 'use client'
 import React, { useState } from 'react'
+import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { P } from '@/lib/theme'
 
 interface Props {
   postId: number
@@ -53,35 +55,47 @@ export default function VoteButtons({ postId, authorId, upvotes, downvotes, myVo
 
   const score = localUp - localDown
 
+  const base: React.CSSProperties = {
+    display: 'flex', alignItems: 'center', gap: '4px',
+    height: '26px', padding: '0 8px', borderRadius: '7px',
+    border: `1px solid ${P.line}`, background: 'transparent',
+    fontSize: '11.5px', fontWeight: 600,
+    fontVariantNumeric: 'tabular-nums',
+    fontFamily: 'inherit',
+  }
+
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
       <button onClick={() => handleVote('up')} disabled={loading}
-        style={{ display: 'flex', alignItems: 'center', gap: '4px',
-          height: '28px', padding: '0 10px', borderRadius: '8px',
-          border: `1.5px solid ${localMyVote === 'up' ? '#3182f6' : '#e5e8eb'}`,
-          background: localMyVote === 'up' ? '#ebf3fe' : 'transparent',
-          color: localMyVote === 'up' ? '#3182f6' : '#8b95a1',
-          fontSize: '12px', fontWeight: 600,
+        aria-label="추천"
+        style={{
+          ...base,
+          borderColor: localMyVote === 'up' ? P.ink : P.line,
+          color: localMyVote === 'up' ? P.ink : P.mute,
           cursor: loading ? 'not-allowed' : 'pointer',
-          fontFamily: 'inherit' }}>
-        👍 <span>{localUp}</span>
+        }}>
+        <ThumbsUp size={12} strokeWidth={1.8}/>
+        <span>{localUp}</span>
       </button>
 
-      <span style={{ fontSize: '11px', fontWeight: 700, minWidth: '24px', textAlign: 'center',
-        color: score > 0 ? '#3182f6' : score < 0 ? '#f04452' : '#c7cdd4' }}>
+      <span style={{
+        fontSize: '11px', fontWeight: 700, minWidth: '26px', textAlign: 'center',
+        color: score === 0 ? P.faint : P.body,
+        fontVariantNumeric: 'tabular-nums',
+      }}>
         {score > 0 ? `+${score}` : score}
       </span>
 
       <button onClick={() => handleVote('down')} disabled={loading}
-        style={{ display: 'flex', alignItems: 'center', gap: '4px',
-          height: '28px', padding: '0 10px', borderRadius: '8px',
-          border: `1.5px solid ${localMyVote === 'down' ? '#f04452' : '#e5e8eb'}`,
-          background: localMyVote === 'down' ? '#fff0f1' : 'transparent',
-          color: localMyVote === 'down' ? '#f04452' : '#8b95a1',
-          fontSize: '12px', fontWeight: 600,
+        aria-label="비추천"
+        style={{
+          ...base,
+          borderColor: localMyVote === 'down' ? P.ink : P.line,
+          color: localMyVote === 'down' ? P.ink : P.mute,
           cursor: loading ? 'not-allowed' : 'pointer',
-          fontFamily: 'inherit' }}>
-        👎 <span>{localDown}</span>
+        }}>
+        <ThumbsDown size={12} strokeWidth={1.8}/>
+        <span>{localDown}</span>
       </button>
     </div>
   )

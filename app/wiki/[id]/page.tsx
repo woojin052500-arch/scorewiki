@@ -1,37 +1,27 @@
 'use client'
 import React, { useEffect, useState } from 'react'
+import { ArrowLeft, Heart, Lock, Pencil, Trash2 } from 'lucide-react'
 import { supabase, getIsAdmin } from '@/lib/supabase'
 import { fetchWithAuth } from '@/lib/fetchWithAuth'
 import { useRouter } from 'next/navigation'
 import UserNickname from '@/components/common/UserNickname'
+import { P, R, FONT } from '@/lib/theme'
 
-const C = {
-  navy:'#1a1c2e', navy2:'#252847', purple:'#6366f1', purpleL:'#818cf8',
-  gold:'#fbbf24', bg:'#f9fafb', white:'#ffffff',
-  gray1:'#f3f4f6', gray2:'#e5e7eb', gray3:'#9ca3af', gray4:'#6b7280', dark:'#111827',
-  red:'#f43f5e', green:'#10b981',
-}
-const SHADOW = '0 2px 12px rgba(0,0,0,0.07)'
-const SHADOW_MD = '0 4px 20px rgba(0,0,0,0.10)'
 const UNLOCK_COST = 50
-const BANNER_HEIGHT = 80
-
-const CAT: Record<string, {bg:string;color:string;emoji:string}> = {
-  '면접':       {bg:'#ede9fe',color:'#7c3aed',emoji:'🎤'},
-  '내신':       {bg:'#dcfce7',color:'#16a34a',emoji:'📝'},
-  '팁':         {bg:'#fef3c7',color:'#d97706',emoji:'💡'},
-  '잡담':       {bg:'#f3f4f6',color:'#374151',emoji:'💬'},
-  '합격후기':   {bg:'#fce7f3',color:'#be185d',emoji:'🎉'},
-  '학교자랑':   {bg:'#dbeafe',color:'#1d4ed8',emoji:'🏫'},
-  '오늘의질문': {bg:'#d1fae5',color:'#065f46',emoji:'❓'},
-}
-const COLORS = ['#6366f1','#10b981','#f59e0b','#ef4444','#3b82f6']
+const BANNER_HEIGHT = 44
 
 interface Comment {
   id: number; post_id: number; author_id: string|null
   parent_id: number|null; content: string; created_at: string
   profiles?: { nickname:string; role:string; total_likes:number; is_pioneer:boolean }
   replies?: Comment[]
+}
+
+const cardStyle: React.CSSProperties = {
+  background: P.surface,
+  border: `1px solid ${P.line}`,
+  borderRadius: '16px',
+  padding: '20px',
 }
 
 export default function PostDetailPage({ params }: { params: { id: string } }) {
@@ -211,16 +201,19 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   }
 
   const inputStyle: React.CSSProperties = {
-    width:'100%', boxSizing:'border-box', background:C.gray1,
-    border:`1.5px solid ${C.gray2}`, borderRadius:'12px', padding:'12px 14px',
-    fontSize:'14px', color:C.dark, fontFamily:'inherit', outline:'none',
+    width:'100%', boxSizing:'border-box', background:P.fill,
+    border:`1px solid ${P.line}`, borderRadius:R.md, padding:'12px 13px',
+    fontSize:'13.5px', color:P.ink, fontFamily:'inherit', outline:'none',
   }
 
   const RoleBadge = ({role}:{role?:string}) => {
     if (!role||role==='user') return null
     return (
-      <span style={{fontSize:'10px',fontWeight:700,padding:'2px 7px',borderRadius:'99px',
-        background:role==='admin'?C.navy:C.purple,color:C.white}}>
+      <span style={{
+        fontSize:'9.5px',fontWeight:700,padding:'2px 6px',borderRadius:'99px',
+        background:role==='admin'?P.ink:P.fillStrong,color:role==='admin'?'#fff':P.sub,
+        border:role==='admin'?'none':`1px solid ${P.line}`,
+      }}>
         {role==='admin'?'관리자':'부관리자'}
       </span>
     )
@@ -229,47 +222,64 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   const CommentItem = ({c,depth=0}:{c:Comment,depth?:number}) => {
     const nick = c.profiles?.nickname??'익명'
     const date = new Date(c.created_at)
-    const dateStr = `${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`
+    const dateStr = `${date.getMonth()+1}.${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`
     const isOwn = currentUser?.id===c.author_id
     const badges = c.author_id?(equippedBadgesByUser[c.author_id]??[]):[]
     return (
-      <div style={{marginLeft:depth>0?'20px':'0',marginBottom:'8px'}}>
-        <div style={{background:depth>0?'#f8fafc':C.gray1,borderRadius:'12px',padding:'12px 14px',
-          borderLeft:depth>0?`3px solid ${C.purple}`:'none'}}>
-          <div style={{display:'flex',alignItems:'center',gap:'6px',marginBottom:'6px',flexWrap:'wrap'}}>
-            <div style={{width:'22px',height:'22px',borderRadius:'50%',flexShrink:0,
-              background:COLORS[c.id%COLORS.length],color:C.white,fontSize:'9px',fontWeight:700,
-              display:'flex',alignItems:'center',justifyContent:'center'}}>
-              {nick[0].toUpperCase()}
+      <div style={{marginLeft:depth>0?'18px':'0',marginTop:'12px'}}>
+        <div style={{
+          background:depth>0?P.surface:P.fill,
+          borderRadius:'12px',padding:'13px 14px',
+          border:depth>0?`1px solid ${P.line}`:'none',
+        }}>
+          <div style={{display:'flex',alignItems:'center',gap:'7px',marginBottom:'7px',flexWrap:'wrap'}}>
+            <div style={{
+              width:'22px',height:'22px',borderRadius:'50%',flexShrink:0,
+              background:depth>0?P.fill:P.surface,
+              color:P.sub,fontSize:'9.5px',fontWeight:700,
+              display:'flex',alignItems:'center',justifyContent:'center',
+            }}>
+              {nick[0]?.toUpperCase()}
             </div>
             <UserNickname nickname={nick} badges={badges} size="sm"/>
             <RoleBadge role={c.profiles?.role}/>
-            <span style={{fontSize:'11px',color:C.gray3,marginLeft:'auto'}}>{dateStr}</span>
+            <span style={{
+              fontSize:'10.5px',color:P.mute,marginLeft:'auto',
+              fontVariantNumeric:'tabular-nums',
+            }}>{dateStr}</span>
             {(isOwn||isAdmin)&&(
               <button onClick={()=>handleDeleteComment(c.id)}
-                style={{fontSize:'11px',color:C.red,border:'none',background:'transparent',cursor:'pointer',padding:'0'}}>
+                style={{
+                  fontSize:'10.5px',color:P.mute,border:'none',background:'transparent',
+                  cursor:'pointer',padding:'0',
+                }}>
                 삭제
               </button>
             )}
           </div>
-          <div style={{fontSize:'13px',color:'#374151',lineHeight:1.7}}>{c.content}</div>
+          <div style={{fontSize:'13px',color:P.body,lineHeight:1.7}}>{c.content}</div>
           {depth===0&&currentUser&&(
             <button onClick={()=>setReplyTo(replyTo===c.id?null:c.id)}
-              style={{fontSize:'11px',color:C.purple,border:'none',background:'transparent',
-                cursor:'pointer',marginTop:'6px',padding:'0',fontWeight:600}}>
-              {replyTo===c.id?'취소':'↩ 답글'}
+              style={{
+                fontSize:'11px',color:P.sub,border:'none',background:'transparent',
+                cursor:'pointer',marginTop:'7px',padding:'0',fontWeight:600,
+              }}>
+              {replyTo===c.id?'취소':'답글'}
             </button>
           )}
         </div>
         {replyTo===c.id&&(
-          <div style={{display:'flex',gap:'6px',marginTop:'6px',marginLeft:'20px'}}>
+          <div style={{display:'flex',gap:'6px',marginTop:'8px',marginLeft:'18px'}}>
             <input value={replyText} onChange={e=>setReplyText(e.target.value)}
-              placeholder="답글 입력..." onKeyDown={e=>e.key==='Enter'&&handleReply(c.id)}
-              style={{...inputStyle,fontSize:'13px',padding:'8px 12px',flex:1}}/>
+              placeholder="답글 입력"
+              onKeyDown={e=>e.key==='Enter'&&handleReply(c.id)}
+              style={{...inputStyle,fontSize:'12.5px',padding:'9px 11px',flex:1}}/>
             <button onClick={()=>handleReply(c.id)}
-              style={{height:'40px',padding:'0 14px',background:C.purple,color:C.white,border:'none',
-                borderRadius:'10px',fontSize:'12px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',
-                whiteSpace:'nowrap'}}>등록</button>
+              style={{
+                height:'38px',padding:'0 14px',background:P.ink,color:'#fff',border:'none',
+                borderRadius:'8px',fontSize:'12px',fontWeight:700,cursor:'pointer',
+                fontFamily:'inherit',whiteSpace:'nowrap',
+              }}>등록</button>
           </div>
         )}
         {c.replies?.map(r=><div key={r.id}><CommentItem c={r} depth={1}/></div>)}
@@ -278,130 +288,167 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
   }
 
   if (loading) return (
-    <div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',
-      justifyContent:'center',fontFamily:"'Apple SD Gothic Neo',sans-serif"}}>
+    <div style={{
+      minHeight:'100vh',background:P.bg,display:'flex',alignItems:'center',
+      justifyContent:'center',fontFamily:FONT,
+    }}>
       <div style={{textAlign:'center'}}>
-        <div style={{width:'40px',height:'40px',borderRadius:'50%',border:`3px solid ${C.gray2}`,
-          borderTopColor:C.purple,margin:'0 auto 12px',animation:'spin 0.8s linear infinite'}}/>
-        <div style={{fontSize:'13px',color:C.gray3}}>불러오는 중...</div>
+        <div style={{
+          width:'26px',height:'26px',borderRadius:'50%',
+          border:`2px solid ${P.line}`, borderTopColor:P.ink,
+          margin:'0 auto 12px',animation:'spin 0.8s linear infinite',
+        }}/>
+        <div style={{fontSize:'12px',color:P.mute}}>불러오는 중</div>
       </div>
     </div>
   )
 
   if (!post) return null
 
-  const cat = CAT[post.category]??{bg:C.gray1,color:C.gray4,emoji:'📄'}
   const authorBadges = post.author_id?(equippedBadgesByUser[post.author_id]??[]):[]
 
   return (
-    <div style={{minHeight:'100vh',background:C.bg,fontFamily:"'Apple SD Gothic Neo',sans-serif"}}>
+    <div style={{minHeight:'100vh',background:P.bg,fontFamily:FONT}}>
 
       {/* NAV */}
-      <nav style={{background:C.white,borderBottom:`1px solid ${C.gray2}`,height:'56px',
-        display:'flex',alignItems:'center',padding:'0 16px',gap:'12px',
+      <nav style={{
+        background:'rgba(255,255,255,0.94)',backdropFilter:'blur(10px)',
+        WebkitBackdropFilter:'blur(10px)',
+        borderBottom:`1px solid ${P.line}`,height:'56px',
+        display:'flex',alignItems:'center',padding:'0 16px',gap:'10px',
         position:'sticky',top:`${BANNER_HEIGHT}px`,zIndex:50,
-        boxShadow:'0 1px 8px rgba(0,0,0,0.04)'}}>
-        <button onClick={()=>router.back()}
-          style={{width:'36px',height:'36px',border:'none',background:C.gray1,
-            borderRadius:'10px',cursor:'pointer',fontSize:'16px',
-            display:'flex',alignItems:'center',justifyContent:'center'}}>←</button>
-        <span style={{fontSize:'16px',fontWeight:900,letterSpacing:'-0.5px',flex:1,color:C.navy}}>
-          Score<span style={{color:C.purple}}>Wiki</span>
-        </span>
-        {isAdmin&&!editMode&&(
-          <div style={{display:'flex',gap:'6px'}}>
-            <button onClick={()=>setEditMode(true)}
-              style={{height:'32px',padding:'0 12px',background:C.gray1,border:'none',
-                borderRadius:'8px',fontSize:'12px',fontWeight:600,cursor:'pointer',
-                color:C.gray4,fontFamily:'inherit'}}>✏️ 수정</button>
-            <button onClick={handleDelete}
-              style={{height:'32px',padding:'0 12px',background:'#fff1f2',
-                border:`1px solid #fecdd3`,borderRadius:'8px',fontSize:'12px',
-                fontWeight:600,cursor:'pointer',color:C.red,fontFamily:'inherit'}}>🗑 삭제</button>
-          </div>
-        )}
+      }}>
+        <div style={{maxWidth:'560px',margin:'0 auto',width:'100%',display:'flex',alignItems:'center',gap:'10px'}}>
+          <button onClick={()=>router.back()}
+            aria-label="뒤로"
+            style={{
+              width:'32px',height:'32px',border:'none',background:'transparent',
+              borderRadius:R.sm,cursor:'pointer',color:P.body,
+              display:'flex',alignItems:'center',justifyContent:'center',
+            }}>
+            <ArrowLeft size={18} strokeWidth={1.8}/>
+          </button>
+          <span
+            onClick={()=>router.push('/')}
+            style={{
+              fontSize:'16px',fontWeight:800,letterSpacing:'-0.6px',flex:1,
+              color:P.ink,cursor:'pointer',
+            }}>
+            Score<span style={{color:P.faint,fontWeight:700}}>Wiki</span>
+          </span>
+          {isAdmin&&!editMode&&(
+            <div style={{display:'flex',gap:'4px'}}>
+              <button onClick={()=>setEditMode(true)}
+                style={{
+                  display:'flex',alignItems:'center',gap:'4px',
+                  height:'30px',padding:'0 10px',background:P.surface,
+                  border:`1px solid ${P.line}`,borderRadius:'7px',
+                  fontSize:'11.5px',fontWeight:600,cursor:'pointer',
+                  color:P.sub,fontFamily:'inherit',
+                }}>
+                <Pencil size={12} strokeWidth={1.8}/>수정
+              </button>
+              <button onClick={handleDelete}
+                style={{
+                  display:'flex',alignItems:'center',gap:'4px',
+                  height:'30px',padding:'0 10px',background:P.surface,
+                  border:`1px solid ${P.line}`,borderRadius:'7px',
+                  fontSize:'11.5px',fontWeight:600,cursor:'pointer',
+                  color:P.danger,fontFamily:'inherit',
+                }}>
+                <Trash2 size={12} strokeWidth={1.8}/>삭제
+              </button>
+            </div>
+          )}
+        </div>
       </nav>
 
-      <div style={{maxWidth:'640px',margin:'0 auto',padding:'16px 14px 60px'}}>
+      <div style={{maxWidth:'560px',margin:'0 auto',padding:'20px 16px 64px'}}>
 
         {/* 게시글 카드 */}
-        <div style={{background:C.white,borderRadius:'20px',padding:'20px',
-          marginBottom:'12px',boxShadow:SHADOW,border:`1px solid ${C.gray1}`}}>
+        <article style={{...cardStyle,marginBottom:'12px'}}>
 
           {/* 태그 */}
-          <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'14px',flexWrap:'wrap'}}>
-            <span style={{background:'#dbeafe',color:'#1d4ed8',fontSize:'12px',
-              fontWeight:700,padding:'4px 10px',borderRadius:'8px'}}>
-              {post.school_name}
-            </span>
-            <span style={{...{background:cat.bg,color:cat.color},fontSize:'11px',fontWeight:700,
-              padding:'4px 10px',borderRadius:'99px',
-              display:'flex',alignItems:'center',gap:'4px'}}>
-              {cat.emoji} {post.category}
+          <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'16px',flexWrap:'wrap'}}>
+            <span style={{fontSize:'13px',fontWeight:700,color:P.ink}}>{post.school_name}</span>
+            <span style={{fontSize:'11px',color:P.faint}}>·</span>
+            <span style={{fontSize:'12px',color:P.mute}}>{post.category}</span>
+            <div style={{flex:1}}/>
+            <span style={{
+              fontSize:'11px',color:P.mute,fontVariantNumeric:'tabular-nums',
+            }}>
+              {new Date(post.created_at).toLocaleDateString('ko-KR')}
             </span>
           </div>
 
           {/* 본문 */}
           {!isPostUnlocked ? (
             <>
-              <div style={{position:'relative',marginBottom:'16px'}}>
-                <div style={{fontSize:'14px',color:C.gray3,lineHeight:1.9,whiteSpace:'pre-wrap',
-                  display:'-webkit-box',WebkitLineClamp:3,WebkitBoxOrient:'vertical',overflow:'hidden'}}>
+              <div style={{marginBottom:'18px'}}>
+                <div style={{
+                  fontSize:'13.5px',color:P.sub,lineHeight:1.9,whiteSpace:'pre-wrap',
+                  display:'-webkit-box',WebkitLineClamp:3,WebkitBoxOrient:'vertical',overflow:'hidden',
+                  wordBreak:'keep-all',overflowWrap:'break-word',
+                }}>
                   {post.content}
                 </div>
-                <div style={{position:'absolute',bottom:0,left:0,right:0,height:'48px',
-                  background:'linear-gradient(transparent, white)',pointerEvents:'none'}}/>
               </div>
 
               {/* 잠금 CTA */}
-              <div style={{borderRadius:'16px',padding:'20px',textAlign:'center',
-                background:currentUser?'linear-gradient(135deg,#f5f3ff,#ede9fe)':'linear-gradient(135deg,#f0fdf4,#dcfce7)',
-                border:`1px solid ${currentUser?'#ddd6fe':'#86efac'}`}}>
+              <div style={{
+                borderRadius:'12px',padding:'22px 20px',textAlign:'center',
+                background:P.fill, border:`1px solid ${P.line}`,
+              }}>
                 {currentUser ? (
                   <>
-                    <div style={{fontSize:'28px',marginBottom:'10px'}}>🔒</div>
-                    <div style={{fontSize:'15px',fontWeight:800,color:C.purple,marginBottom:'4px'}}>
+                    <Lock size={18} strokeWidth={1.6} color={P.sub} style={{marginBottom:'10px'}}/>
+                    <div style={{fontSize:'14px',fontWeight:700,color:P.ink,marginBottom:'4px'}}>
                       포인트로 전체 내용 열람
                     </div>
-                    <div style={{fontSize:'12px',color:'#7c3aed',marginBottom:'16px'}}>
-                      보유 <b>{myPoints}P</b> · 열람 비용 <b>{UNLOCK_COST}P</b>
-                      {myPoints<UNLOCK_COST&&<span style={{color:C.red,marginLeft:'6px'}}>(부족)</span>}
+                    <div style={{
+                      fontSize:'12px',color:P.mute,marginBottom:'16px',
+                      fontVariantNumeric:'tabular-nums',
+                    }}>
+                      보유 <b style={{color:P.body,fontWeight:700}}>{myPoints}P</b> · 열람 비용 <b style={{color:P.body,fontWeight:700}}>{UNLOCK_COST}P</b>
+                      {myPoints<UNLOCK_COST&&<span style={{color:P.danger,marginLeft:'6px'}}>(부족)</span>}
                     </div>
                     <div style={{display:'flex',gap:'8px',justifyContent:'center'}}>
                       <button onClick={handleUnlock} disabled={unlocking}
-                        style={{height:'44px',padding:'0 24px',borderRadius:'12px',
-                          background:myPoints>=UNLOCK_COST?C.purple:'#e5e7eb',
-                          color:myPoints>=UNLOCK_COST?C.white:C.gray3,border:'none',
-                          fontSize:'14px',fontWeight:700,
+                        style={{
+                          height:'42px',padding:'0 22px',borderRadius:R.md,
+                          background:myPoints>=UNLOCK_COST?P.ink:P.fillStrong,
+                          color:myPoints>=UNLOCK_COST?'#fff':P.mute,border:'none',
+                          fontSize:'13px',fontWeight:700,
                           cursor:myPoints>=UNLOCK_COST&&!unlocking?'pointer':'not-allowed',
                           fontFamily:'inherit',
-                          boxShadow:myPoints>=UNLOCK_COST?'0 4px 14px rgba(99,102,241,0.4)':'none'}}>
-                        {unlocking?'처리 중...':myPoints>=UNLOCK_COST?`🔓 ${UNLOCK_COST}P 열람`:'포인트 부족'}
+                        }}>
+                        {unlocking?'처리 중...':myPoints>=UNLOCK_COST?`${UNLOCK_COST}P로 열람`:'포인트 부족'}
                       </button>
                       {myPoints<UNLOCK_COST&&(
                         <button onClick={()=>router.push('/points')}
-                          style={{height:'44px',padding:'0 20px',borderRadius:'12px',
-                            background:C.purple,color:C.white,border:'none',
-                            fontSize:'14px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',
-                            boxShadow:'0 4px 14px rgba(99,102,241,0.4)'}}>⚡ 충전</button>
+                          style={{
+                            height:'42px',padding:'0 18px',borderRadius:R.md,
+                            background:P.surface,color:P.body,border:`1px solid ${P.line}`,
+                            fontSize:'13px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',
+                          }}>충전</button>
                       )}
                     </div>
                   </>
                 ) : (
                   <>
-                    <div style={{fontSize:'28px',marginBottom:'10px'}}>🎁</div>
-                    <div style={{fontSize:'15px',fontWeight:800,color:'#166534',marginBottom:'4px'}}>
-                      가입하면 100P 무료!
+                    <div style={{fontSize:'14px',fontWeight:700,color:P.ink,marginBottom:'4px'}}>
+                      가입하면 100P 무료
                     </div>
-                    <div style={{fontSize:'12px',color:'#16a34a',marginBottom:'16px'}}>
-                      가입 즉시 100P → 족보 2개 바로 열람 가능
+                    <div style={{fontSize:'12px',color:P.mute,marginBottom:'16px'}}>
+                      가입 즉시 100P로 족보 2개를 바로 열람할 수 있어요
                     </div>
                     <button onClick={()=>router.push('/wiki')}
-                      style={{height:'44px',padding:'0 28px',borderRadius:'12px',
-                        background:'#16a34a',color:C.white,border:'none',
-                        fontSize:'14px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',
-                        boxShadow:'0 4px 14px rgba(22,163,74,0.35)'}}>
-                      무료 회원가입 →
+                      style={{
+                        height:'42px',padding:'0 24px',borderRadius:R.md,
+                        background:P.ink,color:'#fff',border:'none',
+                        fontSize:'13px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',
+                      }}>
+                      무료 회원가입
                     </button>
                   </>
                 )}
@@ -423,91 +470,123 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
                 rows={8} style={{...inputStyle,resize:'none',lineHeight:1.7}}/>
               <div style={{display:'flex',gap:'8px'}}>
                 <button onClick={handleSaveEdit}
-                  style={{flex:1,height:'46px',background:C.purple,color:C.white,border:'none',
-                    borderRadius:'12px',fontSize:'14px',fontWeight:700,cursor:'pointer',
-                    fontFamily:'inherit',boxShadow:'0 4px 12px rgba(99,102,241,0.35)'}}>저장</button>
+                  style={{
+                    flex:1,height:'44px',background:P.ink,color:'#fff',border:'none',
+                    borderRadius:R.md,fontSize:'13px',fontWeight:700,cursor:'pointer',
+                    fontFamily:'inherit',
+                  }}>저장</button>
                 <button onClick={()=>setEditMode(false)}
-                  style={{flex:1,height:'46px',background:C.gray1,color:C.gray4,border:'none',
-                    borderRadius:'12px',fontSize:'14px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>취소</button>
+                  style={{
+                    flex:1,height:'44px',background:P.surface,color:P.sub,
+                    border:`1px solid ${P.line}`,
+                    borderRadius:R.md,fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',
+                  }}>취소</button>
               </div>
             </div>
           ) : (
-            <div style={{fontSize:'14px',color:'#374151',lineHeight:1.9,
-              whiteSpace:'pre-wrap',marginBottom:'16px',wordBreak:'break-word'}}>
+            <div style={{
+              fontSize:'13.5px',color:P.body,lineHeight:1.9,
+              whiteSpace:'pre-wrap',marginBottom:'20px',
+              wordBreak:'keep-all',overflowWrap:'break-word',
+            }}>
               {post.content}
             </div>
           )}
 
           {/* 작성자 + 좋아요 */}
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',
-            paddingTop:'14px',borderTop:`1px solid ${C.gray1}`,marginTop:isPostUnlocked?0:'16px'}}>
+          <div style={{
+            display:'flex',alignItems:'center',justifyContent:'space-between',
+            paddingTop:'16px',borderTop:`1px solid ${P.hairline}`,marginTop:isPostUnlocked?0:'18px',
+          }}>
             <div style={{display:'flex',alignItems:'center',gap:'10px',cursor:'pointer'}}
               onClick={()=>post.author_id&&router.push(`/profile/${post.author_id}`)}>
-              <div style={{width:'38px',height:'38px',borderRadius:'50%',flexShrink:0,
-                background:COLORS[post.id%COLORS.length],color:C.white,
-                fontSize:'15px',fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center'}}>
+              <div style={{
+                width:'34px',height:'34px',borderRadius:'50%',flexShrink:0,
+                background:P.fill,color:P.sub,
+                fontSize:'13px',fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',
+              }}>
                 {(post.author_nickname??'익명')[0].toUpperCase()}
               </div>
               <div>
                 <div style={{display:'flex',alignItems:'center',gap:'6px',marginBottom:'2px'}}>
                   <UserNickname nickname={post.author_nickname??'익명'} badges={authorBadges} size="md"/>
                 </div>
-                <div style={{fontSize:'11px',color:C.gray3}}>
+                <div style={{fontSize:'10.5px',color:P.mute}}>
                   {new Date(post.created_at).toLocaleDateString('ko-KR')}
                 </div>
               </div>
             </div>
             <button onClick={handleLike} disabled={likeLoading}
-              style={{display:'flex',alignItems:'center',gap:'6px',height:'38px',
-                padding:'0 16px',borderRadius:'99px',
-                border:`1.5px solid ${liked?C.red:C.gray2}`,
-                background:liked?'#fff1f2':C.white,
-                color:liked?C.red:C.gray3,fontSize:'13px',fontWeight:700,
+              style={{
+                display:'flex',alignItems:'center',gap:'5px',height:'34px',
+                padding:'0 14px',borderRadius:'99px',
+                border:`1px solid ${liked?P.ink:P.line}`,
+                background:P.surface,
+                color:liked?P.ink:P.mute,fontSize:'12px',fontWeight:600,
                 cursor:likeLoading?'not-allowed':'pointer',fontFamily:'inherit',
-                transition:'all 0.15s'}}>
-              {liked?'♥':'♡'} {likesCount}
+                fontVariantNumeric:'tabular-nums',
+              }}>
+              <Heart size={13} strokeWidth={1.8} fill={liked?'currentColor':'none'}/>
+              {likesCount}
             </button>
           </div>
+        </article>
+
+        {/* 목록으로 */}
+        <div style={{display:'flex',justifyContent:'center',marginTop:'18px'}}>
+          <button onClick={()=>router.push('/wiki')}
+            style={{
+              border:'none',background:'transparent',padding:'6px 10px',
+              fontSize:'12px',fontWeight:600,color:P.sub,cursor:'pointer',fontFamily:'inherit',
+            }}>
+            ← 족보 목록으로
+          </button>
         </div>
 
         {/* 댓글 */}
         {isPostUnlocked&&(
-          <div style={{background:C.white,borderRadius:'20px',padding:'20px',
-            boxShadow:SHADOW,border:`1px solid ${C.gray1}`}}>
-            <div style={{fontSize:'15px',fontWeight:800,color:C.navy,marginBottom:'16px'}}>
-              댓글 <span style={{color:C.purple}}>{comments.length}</span>
+          <section style={cardStyle}>
+            <div style={{
+              display:'flex',alignItems:'baseline',gap:'6px',marginBottom:'16px',
+            }}>
+              <span style={{fontSize:'13.5px',fontWeight:700,color:P.ink}}>댓글</span>
+              <span style={{
+                fontSize:'12px',color:P.mute,fontVariantNumeric:'tabular-nums',
+              }}>{comments.length}</span>
             </div>
 
             {currentUser ? (
-              <div style={{display:'flex',gap:'8px',marginBottom:'20px'}}>
+              <div style={{display:'flex',gap:'8px',marginBottom:'18px'}}>
                 <input value={commentText} onChange={e=>setCommentText(e.target.value)}
-                  placeholder="댓글을 입력하세요..."
+                  placeholder="댓글을 입력하세요"
                   onKeyDown={e=>e.key==='Enter'&&handleComment()}
                   style={{...inputStyle,flex:1}}/>
                 <button onClick={handleComment}
-                  style={{height:'46px',padding:'0 16px',background:C.purple,color:C.white,
-                    border:'none',borderRadius:'12px',fontSize:'13px',fontWeight:700,
+                  style={{
+                    height:'44px',padding:'0 16px',background:P.ink,color:'#fff',
+                    border:'none',borderRadius:R.md,fontSize:'12.5px',fontWeight:700,
                     cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap',
-                    boxShadow:'0 3px 10px rgba(99,102,241,0.3)'}}>등록</button>
+                  }}>등록</button>
               </div>
             ) : (
-              <div style={{fontSize:'13px',color:C.gray3,marginBottom:'16px',padding:'14px',
-                background:C.gray1,borderRadius:'12px',textAlign:'center'}}>
+              <div style={{
+                fontSize:'12px',color:P.mute,marginBottom:'16px',padding:'14px',
+                background:P.fill,borderRadius:R.md,textAlign:'center',
+              }}>
                 댓글을 달려면 로그인해주세요
               </div>
             )}
 
             {comments.length===0 ? (
-              <div style={{textAlign:'center',padding:'32px',color:C.gray3,fontSize:'13px'}}>
-                <div style={{fontSize:'32px',marginBottom:'8px'}}>💬</div>
-                첫 댓글을 남겨보세요!
+              <div style={{textAlign:'center',padding:'28px 0',color:P.mute,fontSize:'12px'}}>
+                첫 댓글을 남겨보세요.
               </div>
             ) : (
-              <div style={{display:'flex',flexDirection:'column',gap:'0'}}>
+              <div style={{display:'flex',flexDirection:'column',marginTop:'-12px'}}>
                 {comments.map(c=><div key={c.id}><CommentItem c={c}/></div>)}
               </div>
             )}
-          </div>
+          </section>
         )}
       </div>
     </div>

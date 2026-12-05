@@ -8,7 +8,8 @@ import UserNickname from '@/components/common/UserNickname'
 import { P, R, FONT } from '@/lib/theme'
 
 const UNLOCK_COST = 50
-const BANNER_HEIGHT = 44
+// 상단 고정 배너 없음 (누적 결제액 바 제거)
+const BANNER_HEIGHT = 0
 
 interface Comment {
   id: number; post_id: number; author_id: string|null
@@ -66,7 +67,9 @@ export default function PostDetailPage({ params }: { params: { id: string } }) {
       setEditContent(data.content)
 
       const isOwner = user?.id === data.author_id
-      if (isOwner || adminStatus) {
+      // 무료 게시판(자유) 글은 비로그인·미열람 상태에서도 본문을 바로 보여준다.
+      const isFreePost = data.board === '자유'
+      if (isOwner || adminStatus || isFreePost) {
         setIsPostUnlocked(true)
       } else if (user) {
         const { data: unlock } = await supabase

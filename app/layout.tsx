@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import PaymentBanner from '@/components/PaymentBanner'
 import CountdownBanner from '@/components/CountdownBanner'
 import BannedGuard from '@/components/BannedGuard'
 import { P, FONT } from '@/lib/theme'
@@ -53,7 +52,6 @@ export default function RootLayout({
         }}
       >
         <CountdownBanner />
-        <PaymentBanner />
         <BannedGuard>
           {children}
         </BannedGuard>

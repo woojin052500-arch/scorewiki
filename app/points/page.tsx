@@ -13,7 +13,7 @@ const C = {
   green:'#10b981', red:'#f43f5e',
 }
 const SHADOW = '0 2px 12px rgba(0,0,0,0.07)'
-const BANNER_HEIGHT = 80
+const BANNER_HEIGHT = 0 // 상단 고정 배너 없음 (누적 결제액 바 제거)
 
 const PACKAGES = [
   { price:500,   points:150,   base:100,  bonus:50,   bonusRate:'+50%',  label:null,           highlight:false, accent:C.purple },

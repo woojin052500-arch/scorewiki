@@ -46,8 +46,6 @@ export default function WikiPage() {
   const [myPoints, setMyPoints] = useState(0)
   const [attendanceChecked, setAttendanceChecked] = useState(false)
   const [attendanceMsg, setAttendanceMsg] = useState('')
-  const [totalRevenue, setTotalRevenue] = useState(0)
-  const [totalBuyers, setTotalBuyers] = useState(0)
 
   const isFreeBoard = board === '자유'
 
@@ -64,16 +62,6 @@ export default function WikiPage() {
     if (user) { refreshPoints(); checkTodayAttendance() }
     else setMyPoints(0)
   }, [user])
-
-  useEffect(() => {
-    supabase.from('point_purchases')
-      .select('amount, user_id')
-      .then(({ data }) => {
-        if (!data) return
-        setTotalRevenue(data.reduce((s, r) => s + (r.amount || 0), 0))
-        setTotalBuyers(new Set(data.map((r: any) => r.user_id)).size)
-      })
-  }, [])
 
   const refreshPoints = async () => setMyPoints(await getMyPoints())
 
@@ -395,7 +383,7 @@ export default function WikiPage() {
           })}
         </section>
 
-        {/* ── 요약 (누적 결제액 · 글쓰기) ── */}
+        {/* ── 액션 (포인트 충전 · 글쓰기) ── */}
         <section style={{
           background: P.surface, border: `1px solid ${P.line}`,
           borderRadius: R.xl, marginBottom: '16px', overflow: 'hidden',
@@ -405,18 +393,10 @@ export default function WikiPage() {
             padding: '14px 16px',
           }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '11px', color: P.mute, marginBottom: '3px' }}>누적 결제액</div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                <span style={{
-                  fontSize: '17px', fontWeight: 700, color: P.ink,
-                  letterSpacing: '-0.5px', fontVariantNumeric: 'tabular-nums',
-                }}>
-                  {totalRevenue === 0
-                    ? '0원'
-                    : `${Math.floor(totalRevenue / 10000)}만 ${(totalRevenue % 10000).toLocaleString()}원`}
-                </span>
-                <span style={{ fontSize: '12px', color: P.mute }}>{totalBuyers}명</span>
+              <div style={{ fontSize: '12.5px', fontWeight: 600, color: P.ink, marginBottom: '2px' }}>
+                포인트 충전
               </div>
+              <div style={{ fontSize: '11.5px', color: P.mute }}>충전한 포인트로 잠긴 족보를 열람해요</div>
             </div>
             <button onClick={() => router.push('/points')} style={ghostBtn}>
               충전

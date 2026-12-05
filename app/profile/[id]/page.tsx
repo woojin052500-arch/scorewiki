@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import AvatarRenderer, { AvatarConfig, DEFAULT_AVATAR } from '@/components/avatar/AvatarRenderer'
 import { getBadgeMeta } from '@/constants/badgeList'
 
-const BANNER_HEIGHT = 80
+const BANNER_HEIGHT = 0 // 상단 고정 배너 없음 (누적 결제액 바 제거)
 
 interface Profile {
   id: string

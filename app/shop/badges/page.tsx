@@ -10,7 +10,7 @@ import UserNickname from '@/components/common/UserNickname'
 
 type StoreTab = 'shop' | 'inventory'
 
-const BANNER_HEIGHT = 80
+const BANNER_HEIGHT = 0 // 상단 고정 배너 없음 (누적 결제액 바 제거)
 
 export default function BadgeShopPage() {
   const router = useRouter()

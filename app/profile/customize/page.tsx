@@ -7,7 +7,7 @@ import AvatarRenderer, { AvatarConfig, DEFAULT_AVATAR } from '@/components/avata
 import { invalidateAvatarCache } from '@/components/avatar/AvatarPreview'
 import { EFFECT_OPTIONS, FRAME_OPTIONS, NAME_COLOR_OPTIONS, UNIFORM_PRESETS } from '@/constants/shopCatalog'
 
-const BANNER_HEIGHT = 80
+const BANNER_HEIGHT = 0 // 상단 고정 배너 없음 (누적 결제액 바 제거)
 
 // ── 아이템 카탈로그 ──────────────────────────────────────────
 const HAIR_STYLES = [

@@ -55,6 +55,12 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
+  verification: {
+    google: [
+      'E5TEsQNn_l2dxapkL1Vjq-2hWVeVh7csifgYXS1CUZo',
+      'b0Re8bRLomPAxLK_kvgfXX3lUafJtuijBWUQxdNVnTw',
+    ],
+  },
 }
 
 export default function RootLayout({
@@ -65,7 +71,6 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <head>
-        <meta name="google-site-verification" content="E5TEsQNn_l2dxapkL1Vjq-2hWVeVh7csifgYXS1CUZo" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#111827" />
         <link rel="icon" href="/favicon.ico" />

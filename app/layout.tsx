@@ -2,29 +2,58 @@ import type { Metadata } from 'next'
 import CountdownBanner from '@/components/CountdownBanner'
 import BannedGuard from '@/components/BannedGuard'
 import { P, FONT } from '@/lib/theme'
+import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from '@/lib/site'
+
+const websiteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE_NAME,
+  alternateName: '스코어위키',
+  url: `${SITE_URL}/`,
+  description: SITE_DESCRIPTION,
+  inLanguage: 'ko-KR',
+  publisher: {
+    '@type': 'Organization',
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+  },
+}
 
 export const metadata: Metadata = {
-  title: 'ScoreWiki - 고등학교 입시 족보 공유',
-  description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
-  keywords: '과학고, 외국어고, 국제고, 자사고, 특목고, 입시, 면접, 내신, 합격, 족보',
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
+  title: {
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
   authors: [{ name: '염우진' }],
+  creator: '염우진',
+  publisher: SITE_NAME,
+  category: 'education',
   openGraph: {
-    title: 'ScoreWiki - 고등학교 입시 족보 공유',
-    description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
-    url: 'https://scorewiki.vercel.app',
-    siteName: 'ScoreWiki',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    siteName: SITE_NAME,
     locale: 'ko_KR',
     type: 'website',
   },
   twitter: {
     card: 'summary',
-    title: 'ScoreWiki - 고등학교 입시 족보 공유',
-    description: '과학고, 외국어고, 국제고, 자사고 면접 질문, 내신 컷, 합격 팁을 공유하는 입시 커뮤니티',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
-  metadataBase: new URL('https://scorewiki.vercel.app'),
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
   },
 }
 
@@ -40,6 +69,10 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#111827" />
         <link rel="icon" href="/favicon.ico" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
       </head>
       <body
         style={{

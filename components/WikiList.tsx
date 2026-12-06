@@ -324,7 +324,7 @@ export default function WikiList({
                   border:`1px solid ${P.line}`,textAlign:'center',
                 }}>
                   <div style={{fontSize:'9px',letterSpacing:'0.16em',color:P.faint,paddingTop:'8px'}}>AD</div>
-                  <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100}/>
+                  <KakaoAdFit adUnitId="DAN-iDAEIZmkth6ucvYs" width={320} height={100}/>
                 </div>
               )}
             </React.Fragment>

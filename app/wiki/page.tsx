@@ -429,7 +429,7 @@ export default function WikiPage() {
           }}>
             AD
           </div>
-          <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+          <KakaoAdFit adUnitId="DAN-iDAEIZmkth6ucvYs" width={320} height={100} />
         </div>
 
         {/* ── 게시판 전환 ── */}
@@ -597,7 +597,7 @@ export default function WikiPage() {
             <div style={{ fontSize: '9px', letterSpacing: '0.16em', color: P.faint, paddingTop: '8px' }}>
               AD
             </div>
-            <KakaoAdFit adUnitId="DAN-Kt2y8MBm5gK6HGPE" width={300} height={250} />
+            <KakaoAdFit adUnitId="DAN-G0LCq3FbTf2ZfOBI" width={300} height={250} />
           </div>
         )}
 
@@ -621,7 +621,7 @@ export default function WikiPage() {
           <div style={{ fontSize: '9px', letterSpacing: '0.16em', color: P.faint, paddingTop: '7px' }}>
             AD
           </div>
-          <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100} />
+          <KakaoAdFit adUnitId="DAN-iDAEIZmkth6ucvYs" width={320} height={100} />
         </div>
 
         {/* ── 푸터 ── */}

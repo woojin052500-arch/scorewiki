@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { fetchWithAuth } from '@/lib/fetchWithAuth'
 
-const BANNER_HEIGHT = 80
+const BANNER_HEIGHT = 0 // 상단 고정 배너 없음 (누적 결제액 바 제거)
 
 type AiType = 'interview' | 'essay_check' | 'study_plan' | 'report' | 'wrongnote'
 

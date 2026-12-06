@@ -1,19 +1,13 @@
 'use client'
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Heart, Lock, Trash2 } from 'lucide-react'
 import { supabase, getIsAdmin } from '@/lib/supabase'
 import { fetchWithAuth } from '@/lib/fetchWithAuth'
+import { P } from '@/lib/theme'
 import VoteButtons from '@/components/VoteButtons'
 import KakaoAdFit from '@/components/KakaoAdFit'
 import UserNickname from '@/components/common/UserNickname'
-
-const C = {
-  navy:'#1a1c2e', purple:'#6366f1', purpleL:'#818cf8', gold:'#fbbf24',
-  bg:'#f9fafb', white:'#ffffff', gray1:'#f3f4f6', gray2:'#e5e7eb',
-  gray3:'#9ca3af', gray4:'#6b7280', dark:'#111827',
-}
-const SHADOW = '0 2px 12px rgba(0,0,0,0.07)'
-const SHADOW_MD = '0 4px 20px rgba(0,0,0,0.10)'
 
 interface Props {
   refreshTrigger: number; search: string; activeTab: string
@@ -24,16 +18,12 @@ interface Props {
 const PAGE_SIZE = 10
 const UNLOCK_COST = 50
 
-const CAT: Record<string, {bg:string;color:string;emoji:string}> = {
-  '면접':       {bg:'#ede9fe',color:'#7c3aed',emoji:'🎤'},
-  '내신':       {bg:'#dcfce7',color:'#16a34a',emoji:'📝'},
-  '팁':         {bg:'#fef3c7',color:'#d97706',emoji:'💡'},
-  '잡담':       {bg:'#f3f4f6',color:'#374151',emoji:'💬'},
-  '합격후기':   {bg:'#fce7f3',color:'#be185d',emoji:'🎉'},
-  '학교자랑':   {bg:'#dbeafe',color:'#1d4ed8',emoji:'🏫'},
-  '오늘의질문': {bg:'#d1fae5',color:'#065f46',emoji:'❓'},
+const cardStyle: React.CSSProperties = {
+  background: P.surface,
+  border: `1px solid ${P.line}`,
+  borderRadius: '14px',
+  padding: '18px',
 }
-const COLORS = ['#6366f1','#10b981','#f59e0b','#ef4444','#3b82f6']
 
 export default function WikiList({
   refreshTrigger,search,activeTab,sort,isUnlocked,board,myPoints,onPointsChange
@@ -155,16 +145,24 @@ export default function WikiList({
   if (loading) return (
     <div style={{display:'flex',flexDirection:'column',gap:'10px'}}>
       {[1,2,3].map(i=>(
-        <div key={i} style={{height:'130px',background:'linear-gradient(90deg,#f3f4f6 25%,#e5e7eb 50%,#f3f4f6 75%)',
-          borderRadius:'16px',animation:'shimmer 1.5s infinite'}}/>
+        <div key={i} style={{...cardStyle,height:'132px'}}>
+          <div style={{height:'12px',width:'38%',background:P.fill,borderRadius:'99px',marginBottom:'14px'}}/>
+          <div style={{height:'10px',width:'92%',background:P.fill,borderRadius:'99px',marginBottom:'8px'}}/>
+          <div style={{height:'10px',width:'74%',background:P.fill,borderRadius:'99px'}}/>
+        </div>
       ))}
     </div>
   )
 
   if (posts.length===0) return (
-    <div style={{textAlign:'center',padding:'60px 20px',color:C.gray3,fontSize:'13px'}}>
-      <div style={{fontSize:'40px',marginBottom:'12px'}}>📭</div>
-      아직 게시글이 없어요. 첫 글을 남겨보세요!
+    <div style={{
+      textAlign:'center',padding:'64px 20px',color:P.mute,fontSize:'13px',
+      background:P.surface,border:`1px solid ${P.line}`,borderRadius:'14px',
+    }}>
+      <div style={{fontSize:'14px',fontWeight:600,color:P.body,marginBottom:'6px'}}>
+        아직 등록된 족보가 없어요
+      </div>
+      <div style={{fontSize:'12px',color:P.mute}}>첫 번째 족보를 남겨보세요.</div>
     </div>
   )
 
@@ -173,131 +171,142 @@ export default function WikiList({
       <div style={{display:'flex',flexDirection:'column',gap:'10px'}}>
         {posts.map((post,index)=>{
           const isLiked = likedIds.has(post.id)
-          const color = COLORS[post.id%COLORS.length]
           const nickname = post.author_nickname??'익명'
           const date = new Date(post.created_at)
-          const dateStr = `${date.getMonth()+1}/${date.getDate()}`
-          const cat = CAT[post.category]??{bg:C.gray1,color:C.gray4,emoji:'📄'}
+          const dateStr = `${date.getMonth()+1}.${date.getDate()}`
           const authorBadges = post.author_id?(equippedBadgesByUser[post.author_id]??[]):[]
           const isPostUnlocked = isUnlocked||unlockedIds.has(post.id)||currentUser?.id===post.author_id||isAdmin
           const likesCount = post.likes_count??0
 
           return (
             <React.Fragment key={post.id}>
-              <div onClick={()=>handlePostClick(post)}
-                style={{background:C.white,borderRadius:'16px',padding:'16px',
+              <article
+                onClick={()=>handlePostClick(post)}
+                style={{
+                  ...cardStyle,
                   cursor:isPostUnlocked?'pointer':'default',
-                  boxShadow:SHADOW,border:`1px solid ${C.gray1}`,
-                  transition:'all 0.15s'}}
-                onMouseEnter={e=>{if(isPostUnlocked){e.currentTarget.style.boxShadow=SHADOW_MD;e.currentTarget.style.borderColor=C.gray2}}}
-                onMouseLeave={e=>{e.currentTarget.style.boxShadow=SHADOW;e.currentTarget.style.borderColor=C.gray1}}>
+                  transition:'border-color 0.15s',
+                }}
+                onMouseEnter={e=>{if(isPostUnlocked){e.currentTarget.style.borderColor=P.faint}}}
+                onMouseLeave={e=>{e.currentTarget.style.borderColor=P.line}}>
 
                 {/* 헤더 */}
-                <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'10px'}}>
-                  <span style={{background:'#dbeafe',color:'#1d4ed8',fontSize:'11px',
-                    fontWeight:700,padding:'3px 9px',borderRadius:'6px',flexShrink:0}}>
+                <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'12px'}}>
+                  <span style={{
+                    fontSize:'12.5px',fontWeight:700,color:P.ink,
+                    whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',
+                  }}>
                     {post.school_name}
                   </span>
-                  <span style={{...{background:cat.bg,color:cat.color},fontSize:'11px',
-                    fontWeight:600,padding:'3px 9px',borderRadius:'99px',flexShrink:0,
-                    display:'flex',alignItems:'center',gap:'3px'}}>
-                    {cat.emoji} {post.category}
-                  </span>
+                  <span style={{fontSize:'11px',color:P.faint}}>·</span>
+                  <span style={{fontSize:'12px',color:P.mute,flexShrink:0}}>{post.category}</span>
                   <div style={{flex:1}}/>
-                  {isPostUnlocked&&(
-                    <span style={{fontSize:'10px',color:C.gray3}}>{dateStr}</span>
-                  )}
+                  <span style={{fontSize:'11px',color:P.mute,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
+                    {dateStr}
+                  </span>
                 </div>
 
                 {/* 본문 */}
-                <div style={{position:'relative',marginBottom:isPostUnlocked?'12px':'8px'}}>
-                  <div style={{fontSize:'13px',color:isPostUnlocked?'#374151':C.gray3,lineHeight:1.75,
+                <div style={{marginBottom:isPostUnlocked?'14px':'10px'}}>
+                  <div style={{
+                    fontSize:'13.5px',lineHeight:1.75,
+                    color:isPostUnlocked?P.body:P.sub,
                     display:'-webkit-box',WebkitLineClamp:isPostUnlocked?3:2,
-                    WebkitBoxOrient:'vertical',overflow:'hidden'}}>
+                    WebkitBoxOrient:'vertical',overflow:'hidden',
+                    wordBreak:'keep-all',overflowWrap:'break-word',
+                  }}>
                     {post.content}
                   </div>
-                  {!isPostUnlocked&&(
-                    <div style={{position:'absolute',bottom:0,left:0,right:0,height:'32px',
-                      background:'linear-gradient(transparent,#fff)',pointerEvents:'none'}}/>
-                  )}
                 </div>
 
                 {/* 잠금 CTA */}
                 {!isPostUnlocked&&(
                   <div onClick={e=>e.stopPropagation()}
-                    style={{marginBottom:'12px',borderRadius:'12px',padding:'12px 14px',
-                      background:currentUser?'#f5f3ff':'linear-gradient(135deg,#f0fdf4,#dcfce7)',
-                      border:`1px solid ${currentUser?'#ddd6fe':'#86efac'}`,
-                      display:'flex',alignItems:'center',justifyContent:'space-between',gap:'10px'}}>
-                    <div>
-                      {currentUser?(
-                        <>
-                          <div style={{fontSize:'12px',fontWeight:800,color:C.purple,marginBottom:'2px'}}>
-                            🔒 포인트로 전체 열람하기
-                          </div>
-                          <div style={{fontSize:'11px',color:'#7c3aed'}}>
-                            보유 <b>{myPoints}P</b> · 필요 <b>{UNLOCK_COST}P</b>
-                            {myPoints<UNLOCK_COST&&<span style={{color:'#dc2626',marginLeft:'4px'}}>(부족)</span>}
-                          </div>
-                        </>
-                      ):(
-                        <>
-                          <div style={{fontSize:'12px',fontWeight:800,color:'#166534',marginBottom:'2px'}}>
-                            🎁 가입하면 100P 무료!
-                          </div>
-                          <div style={{fontSize:'11px',color:'#16a34a'}}>족보 2개 바로 열람 가능</div>
-                        </>
-                      )}
+                    style={{
+                      marginBottom:'14px',borderRadius:'10px',padding:'12px 14px',
+                      background:P.fill,border:`1px solid ${P.line}`,
+                      display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',
+                    }}>
+                    <div style={{minWidth:0}}>
+                      <div style={{
+                        display:'flex',alignItems:'center',gap:'5px',
+                        fontSize:'12px',fontWeight:600,color:P.ink,marginBottom:'2px',
+                      }}>
+                        <Lock size={12} strokeWidth={1.8} color={P.sub}/>
+                        {currentUser?'포인트로 전체 열람':'가입하고 전체 열람'}
+                      </div>
+                      <div style={{fontSize:'11px',color:P.mute,fontVariantNumeric:'tabular-nums'}}>
+                        {currentUser
+                          ? <>보유 <b style={{fontWeight:700,color:P.body}}>{myPoints}P</b> · 필요 {UNLOCK_COST}P</>
+                          : <>가입 즉시 100P · 족보 2개 열람</>}
+                      </div>
                     </div>
                     {currentUser?(
                       <button onClick={e=>handleUnlock(e,post)} disabled={unlocking===post.id}
-                        style={{flexShrink:0,height:'34px',padding:'0 14px',borderRadius:'10px',
-                          background:myPoints>=UNLOCK_COST?C.purple:'#e5e7eb',
-                          color:myPoints>=UNLOCK_COST?C.white:C.gray3,
-                          border:'none',fontSize:'12px',fontWeight:700,
+                        style={{
+                          flexShrink:0,height:'32px',padding:'0 12px',borderRadius:'8px',
+                          background:myPoints>=UNLOCK_COST?P.ink:P.fillStrong,
+                          color:myPoints>=UNLOCK_COST?'#fff':P.mute,
+                          border:'none',fontSize:'11.5px',fontWeight:700,
                           cursor:myPoints>=UNLOCK_COST&&unlocking!==post.id?'pointer':'not-allowed',
                           fontFamily:'inherit',whiteSpace:'nowrap',
-                          boxShadow:myPoints>=UNLOCK_COST?'0 3px 10px rgba(99,102,241,0.35)':'none'}}>
-                        {unlocking===post.id?'처리중..':myPoints>=UNLOCK_COST?`${UNLOCK_COST}P 열람`:'충전하기'}
+                        }}>
+                        {unlocking===post.id?'처리 중':myPoints>=UNLOCK_COST?`${UNLOCK_COST}P 열람`:'충전'}
                       </button>
                     ):(
                       <button onClick={()=>router.push('/wiki')}
-                        style={{flexShrink:0,height:'34px',padding:'0 14px',borderRadius:'10px',
-                          background:'#16a34a',color:C.white,border:'none',
-                          fontSize:'12px',fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>
-                        무료 가입 →
+                        style={{
+                          flexShrink:0,height:'32px',padding:'0 12px',borderRadius:'8px',
+                          background:P.ink,color:'#fff',border:'none',
+                          fontSize:'11.5px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',
+                          whiteSpace:'nowrap',
+                        }}>
+                        무료 가입
                       </button>
                     )}
                   </div>
                 )}
 
                 {/* 하단 */}
-                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',
-                  paddingTop:'10px',borderTop:`1px solid ${C.gray1}`}}>
-                  <div style={{display:'flex',alignItems:'center',gap:'6px',fontSize:'12px',color:C.gray3}}>
-                    <div style={{width:'20px',height:'20px',borderRadius:'50%',
-                      background:color,color:C.white,fontSize:'9px',fontWeight:700,
-                      display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      {nickname[0].toUpperCase()}
+                <div style={{
+                  display:'flex',alignItems:'center',justifyContent:'space-between',
+                  paddingTop:'12px',borderTop:`1px solid ${P.hairline}`,
+                }}>
+                  <div style={{display:'flex',alignItems:'center',gap:'7px',fontSize:'12px',color:P.mute,minWidth:0}}>
+                    <div style={{
+                      width:'22px',height:'22px',borderRadius:'50%',
+                      background:P.fill,color:P.sub,fontSize:'9.5px',fontWeight:700,
+                      display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,
+                    }}>
+                      {nickname[0]?.toUpperCase()}
                     </div>
                     <UserNickname nickname={nickname} badges={authorBadges} size="sm"/>
-                    {!isPostUnlocked&&<><span>·</span><span>{dateStr}</span></>}
                   </div>
-                  <div style={{display:'flex',alignItems:'center',gap:'6px'}} onClick={e=>e.stopPropagation()}>
+                  <div style={{display:'flex',alignItems:'center',gap:'8px'}} onClick={e=>e.stopPropagation()}>
                     {isAdmin&&(
                       <button onClick={e=>handleDeletePost(e,post.id)}
-                        style={{height:'26px',padding:'0 8px',borderRadius:'6px',
-                          border:'1px solid #fecaca',background:'#fff5f5',color:'#dc2626',
-                          fontSize:'11px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>🗑</button>
+                        aria-label="삭제"
+                        style={{
+                          width:'28px',height:'28px',borderRadius:'8px',border:'none',
+                          background:'transparent',color:P.mute,
+                          display:'flex',alignItems:'center',justifyContent:'center',
+                          cursor:'pointer',
+                        }}>
+                        <Trash2 size={13} strokeWidth={1.8}/>
+                      </button>
                     )}
                     <button onClick={e=>handleLike(e,post)}
-                      style={{display:'flex',alignItems:'center',gap:'4px',height:'28px',
-                        padding:'0 10px',borderRadius:'99px',
-                        border:`1.5px solid ${isLiked?'#f43f5e':C.gray2}`,
-                        background:isLiked?'#fff1f2':C.white,
-                        color:isLiked?'#f43f5e':C.gray3,fontSize:'12px',fontWeight:600,
-                        cursor:'pointer',fontFamily:'inherit'}}>
-                      {isLiked?'♥':'♡'} {likesCount}
+                      style={{
+                        display:'flex',alignItems:'center',gap:'4px',height:'28px',
+                        padding:'0 9px',borderRadius:'99px',
+                        border:`1px solid ${isLiked?P.ink:P.line}`,
+                        background:P.surface,
+                        color:isLiked?P.ink:P.mute,fontSize:'11.5px',fontWeight:600,
+                        cursor:'pointer',fontFamily:'inherit',
+                        fontVariantNumeric:'tabular-nums',
+                      }}>
+                      <Heart size={12} strokeWidth={1.8} fill={isLiked?'currentColor':'none'}/>
+                      {likesCount}
                     </button>
                   </div>
                 </div>
@@ -307,11 +316,14 @@ export default function WikiList({
                     upvotes={post.upvotes_count??0} downvotes={post.downvotes_count??0}
                     myVote={myVotes[post.id]??null}/>
                 </div>
-              </div>
+              </article>
 
               {(index+1)%5===0&&index!==posts.length-1&&(
-                <div style={{borderRadius:'16px',overflow:'hidden',background:C.white,border:`1px solid ${C.gray1}`}}>
-                  <div style={{fontSize:'10px',color:C.gray3,textAlign:'center',paddingTop:'8px'}}>광고</div>
+                <div style={{
+                  borderRadius:'14px',overflow:'hidden',background:P.bg,
+                  border:`1px solid ${P.line}`,textAlign:'center',
+                }}>
+                  <div style={{fontSize:'9px',letterSpacing:'0.16em',color:P.faint,paddingTop:'8px'}}>AD</div>
                   <KakaoAdFit adUnitId="DAN-7PA0fLrVXKXNsol4" width={320} height={100}/>
                 </div>
               )}
@@ -322,12 +334,14 @@ export default function WikiList({
 
       {/* 페이지네이션 */}
       {totalPages>1&&(
-        <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:'6px',marginTop:'20px'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:'4px',marginTop:'24px'}}>
           <button onClick={()=>setPage(p=>Math.max(1,p-1))} disabled={page===1}
-            style={{width:'34px',height:'34px',border:`1px solid ${C.gray2}`,
-              background:page===1?C.gray1:C.white,borderRadius:'10px',
-              cursor:page===1?'not-allowed':'pointer',color:page===1?C.gray3:C.dark,
-              fontSize:'14px',display:'flex',alignItems:'center',justifyContent:'center'}}>‹</button>
+            style={{
+              width:'32px',height:'32px',border:`1px solid ${P.line}`,
+              background:P.surface,borderRadius:'8px',color:page===1?P.faint:P.sub,
+              cursor:page===1?'not-allowed':'pointer',
+              fontSize:'13px',display:'flex',alignItems:'center',justifyContent:'center',
+            }}>‹</button>
           {Array.from({length:totalPages},(_,i)=>i+1)
             .filter(p=>p===1||p===totalPages||Math.abs(p-page)<=1)
             .reduce((acc:(number|string)[],p,idx,arr)=>{
@@ -336,22 +350,30 @@ export default function WikiList({
             },[])
             .map((p,idx)=>(
               p==='...'
-                ?<span key={`d${idx}`} style={{fontSize:'13px',color:C.gray3,padding:'0 4px'}}>...</span>
+                ?<span key={`d${idx}`} style={{fontSize:'12px',color:P.faint,padding:'0 4px'}}>···</span>
                 :<button key={p} onClick={()=>setPage(p as number)}
-                    style={{width:'34px',height:'34px',border:`1px solid ${page===p?C.purple:C.gray2}`,
-                      background:page===p?C.purple:C.white,borderRadius:'10px',
-                      fontSize:'13px',fontWeight:page===p?700:400,
-                      cursor:'pointer',color:page===p?C.white:C.dark,fontFamily:'inherit'}}>{p}</button>
+                    style={{
+                      width:'32px',height:'32px',border:`1px solid ${page===p?P.ink:P.line}`,
+                      background:page===p?P.ink:P.surface,borderRadius:'8px',
+                      fontSize:'12px',fontWeight:page===p?700:500,
+                      cursor:'pointer',color:page===p?'#fff':P.body,fontFamily:'inherit',
+                      fontVariantNumeric:'tabular-nums',
+                    }}>{p}</button>
             ))}
           <button onClick={()=>setPage(p=>Math.min(totalPages,p+1))} disabled={page===totalPages}
-            style={{width:'34px',height:'34px',border:`1px solid ${C.gray2}`,
-              background:page===totalPages?C.gray1:C.white,borderRadius:'10px',
+            style={{
+              width:'32px',height:'32px',border:`1px solid ${P.line}`,
+              background:P.surface,borderRadius:'8px',
               cursor:page===totalPages?'not-allowed':'pointer',
-              color:page===totalPages?C.gray3:C.dark,
-              fontSize:'14px',display:'flex',alignItems:'center',justifyContent:'center'}}>›</button>
+              color:page===totalPages?P.faint:P.sub,
+              fontSize:'13px',display:'flex',alignItems:'center',justifyContent:'center',
+            }}>›</button>
         </div>
       )}
-      <div style={{textAlign:'center',fontSize:'11px',color:C.gray3,marginTop:'8px'}}>
+      <div style={{
+        textAlign:'center',fontSize:'11px',color:P.mute,marginTop:'12px',
+        fontVariantNumeric:'tabular-nums',
+      }}>
         전체 {total}개 · {page}/{totalPages} 페이지
       </div>
     </>

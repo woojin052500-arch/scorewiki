@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
-import PaymentBanner from '@/components/PaymentBanner'
 import CountdownBanner from '@/components/CountdownBanner'
 import BannedGuard from '@/components/BannedGuard'
+import { P, FONT } from '@/lib/theme'
 
 export const metadata: Metadata = {
   title: 'ScoreWiki - 고등학교 입시 족보 공유',
@@ -38,12 +38,20 @@ export default function RootLayout({
       <head>
         <meta name="google-site-verification" content="E5TEsQNn_l2dxapkL1Vjq-2hWVeVh7csifgYXS1CUZo" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#3182f6" />
+        <meta name="theme-color" content="#111827" />
         <link rel="icon" href="/favicon.ico" />
       </head>
-      <body style={{ margin: 0, padding: 0 }}>
+      <body
+        style={{
+          margin: 0,
+          padding: 0,
+          background: P.bg,
+          color: P.ink,
+          fontFamily: FONT,
+          WebkitFontSmoothing: 'antialiased',
+        }}
+      >
         <CountdownBanner />
-        <PaymentBanner />
         <BannedGuard>
           {children}
         </BannedGuard>

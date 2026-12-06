@@ -1,6 +1,7 @@
 'use client'
 import React, { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { P, R, SHADOW } from '@/lib/theme'
 
 interface Notice {
   id: number
@@ -45,54 +46,75 @@ export default function NoticePopup() {
   const notice = notices[current]
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-      zIndex: 90, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div style={{ background: '#fff', borderRadius: '20px', padding: '28px',
-        width: '100%', maxWidth: '380px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+    <div style={{
+      position: 'fixed', inset: 0, background: 'rgba(17,24,39,0.46)',
+      zIndex: 90, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px',
+    }}>
+      <div style={{
+        background: P.surface, borderRadius: '18px', padding: '24px',
+        width: '100%', maxWidth: '372px', boxShadow: SHADOW.pop,
+      }}>
 
         {/* 헤더 */}
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px',
-            background: '#3182f6', color: '#fff', borderRadius: '99px', marginRight: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '14px' }}>
+          <span style={{
+            fontSize: '9.5px', fontWeight: 700, letterSpacing: '0.08em',
+            padding: '3px 7px', background: P.ink, color: '#fff',
+            borderRadius: '5px', marginTop: '2px', flexShrink: 0,
+          }}>
             공지
           </span>
-          <span style={{ fontSize: '15px', fontWeight: 800, color: '#191f28', flex: 1 }}>
+          <span style={{
+            fontSize: '14px', fontWeight: 700, color: P.ink, flex: 1,
+            lineHeight: 1.45, letterSpacing: '-0.2px',
+          }}>
             {notice.title}
           </span>
           {notices.length > 1 && (
-            <span style={{ fontSize: '11px', color: '#8b95a1' }}>
+            <span style={{
+              fontSize: '11px', color: P.mute, flexShrink: 0, marginTop: '3px',
+              fontVariantNumeric: 'tabular-nums',
+            }}>
               {current + 1}/{notices.length}
             </span>
           )}
         </div>
 
         {/* 내용 */}
-        <div style={{ fontSize: '13px', color: '#4e5968', lineHeight: 1.8,
-          whiteSpace: 'pre-wrap', marginBottom: '20px',
-          padding: '14px', background: '#f8f9fa', borderRadius: '10px' }}>
+        <div style={{
+          fontSize: '12.5px', color: P.body, lineHeight: 1.8,
+          whiteSpace: 'pre-wrap', marginBottom: '18px',
+          padding: '14px', background: P.fill, borderRadius: R.md,
+        }}>
           {notice.content}
         </div>
 
         {/* 버튼 */}
         <div style={{ display: 'flex', gap: '8px' }}>
           <button onClick={handleHideToday}
-            style={{ flex: 1, height: '42px', background: '#f2f4f6', color: '#8b95a1',
-              border: 'none', borderRadius: '10px', fontSize: '12px', fontWeight: 600,
-              cursor: 'pointer', fontFamily: 'inherit' }}>
+            style={{
+              flex: 1, height: '42px', background: P.surface, color: P.sub,
+              border: `1px solid ${P.line}`, borderRadius: R.md, fontSize: '12px', fontWeight: 600,
+              cursor: 'pointer', fontFamily: 'inherit',
+            }}>
             오늘 안 보기
           </button>
           {notices.length > 1 && current < notices.length - 1 && (
             <button onClick={() => setCurrent(c => c + 1)}
-              style={{ flex: 1, height: '42px', background: '#f2f4f6', color: '#4e5968',
-                border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: 600,
-                cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{
+                flex: 1, height: '42px', background: P.surface, color: P.body,
+                border: `1px solid ${P.line}`, borderRadius: R.md, fontSize: '12px', fontWeight: 600,
+                cursor: 'pointer', fontFamily: 'inherit',
+              }}>
               다음 공지
             </button>
           )}
           <button onClick={handleClose}
-            style={{ flex: 1, height: '42px', background: '#3182f6', color: '#fff',
-              border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: 700,
-              cursor: 'pointer', fontFamily: 'inherit' }}>
+            style={{
+              flex: 1, height: '42px', background: P.ink, color: '#fff',
+              border: 'none', borderRadius: R.md, fontSize: '12.5px', fontWeight: 700,
+              cursor: 'pointer', fontFamily: 'inherit',
+            }}>
             확인
           </button>
         </div>

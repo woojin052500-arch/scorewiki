@@ -16,7 +16,7 @@ interface Room {
   created_at: string
 }
 
-const BANNER_HEIGHT = 80
+const BANNER_HEIGHT = 0 // 상단 고정 배너 없음 (누적 결제액 바 제거)
 
 export default function ChallengePage() {
   const router = useRouter()
